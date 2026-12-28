@@ -11,7 +11,7 @@
 //   given      () => has the dose been given, or the reading taken?
 //   after      [{ do, why }], optional: always shown at the end. Without slips, tries or shows, or with the id of a step that is not there, a run does not begin, and the error says why
 //   act        { [key]: () => Promise }, what a finger does, refusals included; for the tests
-export const FORM = '';       // the address of the feedback form. While it is empty, "Tell us what you think" is left out
+export const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSfwTTnlY-QcCysyOe1boxtzYTvvdWKZICApZsBJjem9L5b7Dw/viewform';       // the address of the feedback form: put your own here if you run a copy. While it is empty, "Tell us what you think" is left out
 
 export class Run {
   constructor(spec) {

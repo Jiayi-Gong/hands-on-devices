@@ -41,7 +41,7 @@ Fifteen recorded sounds were made with ElevenLabs. Its terms allow them inside a
 
 ## Licence
 
-© 2026 Jay Gong. You may use, change and share this for any non-commercial purpose, teaching included, if you keep the copyright line and pass on the same terms: the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0), in `LICENSE`. To use it commercially, ask first.
+© 2026 Jay Gong. You may use, change and share this for any non-commercial purpose, teaching included, if you keep the copyright line and pass on the same terms: the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0), in `LICENSE`. To use it commercially, ask first. If you run a copy of your own, put your own feedback form in `FORM` (`gallery/alone.js`), or leave it empty.
 
 The 3D library, three.js, is under the MIT License: see `gallery/three/LICENSE`.
 
