@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soft mist inhaler, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="A soft mist inhaler lying flat, with its green cap closed.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, lies, play, wait, clamp, calm } from '../learning.js';
+
+// Every word a student reads. The facts behind them are in the private device notes.
+const W = {
+  "heading": "How a soft mist inhaler works",
+  "start": "First, pull the clear base off.",
+  "links": [{"name": "Healthify: inhaler devices", "url": "https://healthify.nz/medicines-a-z/i/inhaler-devices"}],
+  "alt": "A soft mist inhaler lying flat, with its cap closed. A new cartridge lies beside it.",
+  "finished": "That was the last step. Now try any part yourself, or make a mistake and see what happens.",
+  "phases": ["load the cartridge", "get it ready", "take a puff"],
+  "hints": ["Drag across the clear base to turn it.", "Tap the cap to open or close it. Tap the button to press it.", "Press See inside, then give a dose to watch it work. Touch the dose indicator to set it near the end."],
+  "about": ["We chose when the first mist shows here. A real one may differ."],
+  "do": {"baseOff": "Pull base off", "baseOn": "Push base on", "cartIn": "Put cartridge in", "flip": "Flip it round", "turn": "Turn until it clicks", "open": "Open cap", "close": "Close cap", "press": "Press button", "near": "Set to 16 left"},
+  "names": {"cart": "New cartridge", "cartUsed": "Cartridge", "base": "Clear base", "body": "Grey body", "dial": "Dose indicator"},
+  "parts": {"cap": {"name": "Cap", "job": "Keep it closed while you turn the clear base. Open it to use the mouthpiece."}, "mouth": {"name": "Mouthpiece", "job": "The mist comes out here. Close your lips round it, but do not cover the air vents."}, "button": {"name": "Dose-release button", "job": "Press it to let the spring go. The spring then pushes the dose out as mist."}, "body": {"name": "Grey body", "job": "The outside of the inhaler. The working parts are inside."}, "catch": {"name": "Safety catch", "job": "Press it while you firmly pull off the clear base."}, "housing": {"name": "Grey housing", "job": "The cartridge goes in here, narrow end first."}, "base": {"name": "Clear base", "job": "Turn it half a turn to get one puff ready. Once the inhaler is assembled, leave it on."}, "spike": {"name": "Piercing element", "job": "It sits inside the clear base. Do not touch it."}, "dial": {"name": "Dose indicator", "job": "Shows roughly how many puffs are left. Red means about 14."}, "cart": {"name": "Cartridge", "job": "Holds the liquid medicine. The narrow end goes in first."}, "spring": {"name": "Spring", "job": "Turning the clear base winds it up. The button lets it go, and it pushes the dose out."}, "tube": {"name": "Thin tube", "job": "Draws up one dose when you turn the clear base. A valve stops the dose going back."}, "chamber": {"name": "Dosing chamber", "job": "Holds one measured dose, 15 microlitres, until you press the button."}, "chip": {"name": "Nozzle chip", "job": "Two fine jets meet here and make a slow mist."}},
+  "never": "Do not take a real one apart like this. Once it is assembled, leave the clear base and the cartridge in place.",
+  "why": {"capClosed": "Close the cap first.", "leaveOn": "The inhaler is assembled. Leave the clear base on from now on.", "baseInWay": "The clear base is in the way. Pull it off first.", "cartThere": "The cartridge is already in.", "wrongWay": "Turn it the other way. Follow the arrows on the label.", "already": "The clear base is already turned. Open the cap and press the button.", "locked": "The dose indicator is at 0. The inhaler is locked, so the clear base will not turn.", "lockedPress": "The dose indicator is at 0. The inhaler is locked, so the button will not go in.", "capCovers": "The cap is closed. Open it, then press the button.", "baseMissing": "Put the clear base on first."},
+  "caution": {"openTurn": {"what": "You turned the clear base with the cap open.", "why": "The inhaler sprayed by itself. Keep the cap closed while you turn."}, "notTurned": {"what": "You pressed the button without turning the clear base.", "why": "The button will not go in, and no mist comes out."}, "short": {"what": "You stopped turning before the click.", "why": "The inhaler may spray by itself. Turn in one movement until it clicks."}, "wrongEnd": {"what": "The wide end went in first.", "why": "It is hard to push the cartridge in deep enough. Put the narrow end in first."}, "early": {"what": "You turned the clear base before the cartridge was in.", "why": "The cartridge is now hard to push in deep enough. The dose indicator also counted that turn."}, "earlyOpen": {"what": "You turned the clear base before the cartridge was in.", "why": "Put the cartridge in first."}, "earlyPush": {"what": "The cartridge will not go in deep enough.", "why": "The clear base was turned first. Open the cap, press the button, then push again."}},
+  "said": {"clicked": "Click. Now open the cap and press the button.", "mist": "There is the mist. Turn, open and press again: {n} to go.", "mistLast": "The inhaler is ready to use.", "noCart": "Nothing came out. There is no cartridge in the inhaler.", "turned": "Click. One puff is ready.", "partly": "Not far enough yet. Keep turning until it clicks.", "done": "Turn, open and press again for the next puff.", "snapped": "Snap. You can still see the silver ring.", "left": "About {n} puffs left", "red": "In the red: about {n} puffs left", "empty": "0 left: locked", "wound": "The spring is wound. The thin tube has drawn up one dose.", "pushed": "The spring pushed the dose through the nozzle chip, and it came out as mist."},
+  "steps": {"baseOff": {"do": "Press the safety catch and pull the clear base off. Keep the cap closed.", "why": "Do not touch the piercing element inside it."}, "cartIn": {"do": "Put the cartridge in, narrow end first. Push it until it snaps.", "why": "Push it down on a firm surface. You will still see its silver ring."}, "baseOn": {"do": "Put the clear base back on until it clicks.", "why": "From now on, leave the clear base and the cartridge in place."}, "turn": {"do": "Turn. Keep the cap closed and turn the clear base until it clicks.", "why": "It is half a turn, the way the arrows point."}, "open": {"do": "Open. Open the cap until it snaps fully open.", "why": ""}, "aim": {"do": "Press. Point it at the ground and press the button.", "why": "This gets it ready. If no mist shows, close, turn, open and press again."}, "close": {"do": "Close the cap.", "why": "Keep it closed while you turn the clear base."}, "more": {"do": "Turn, open, press and close again: {n} to go.", "why": "After the first mist, do it three more times."}, "press": {"do": "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply.", "why": ""}, "closeEnd": {"do": "Hold your breath for as long as is comfortable, up to 10 seconds. Close the cap.", "why": "For the second puff, turn, open and press again."}},
+  "colour": "Cap colour",
+  "run": {"task": "Load the inhaler, get it ready and take two puffs.", "why": {"cartIn": "The cartridge holds the medicine.", "turn": "The turn gets one puff ready. If the cap is open, the inhaler sprays by itself.", "ready": "This gets the inhaler ready to use.", "press": "The full dose is two puffs."}, "ready": "After the first mist, turn, open, press and close three more times.", "do": {"ground": "Spray at the ground", "breathe": "Breathe in and press"}, "few": {"what": "You sprayed at the ground {n} times.", "once": "You sprayed at the ground once.", "why": "Spray until you see a mist, then three more times."}, "dose": {"what": "You took {n} puffs.", "once": "You took one puff.", "why": "The full dose is two puffs."}, "said": {"clicked": "Click.", "turned": "Click.", "partly": "", "mist": "There is the mist.", "mistLast": "There is the mist.", "done": "There is the mist.", "noCart": "Nothing came out."}, "job": {"cap": "", "mouth": "The mist comes out here.", "button": "", "catch": "", "base": "", "cart": "Holds the liquid medicine.", "spring": "", "tube": ""}}
+};
+const fill = (t, n) => t.replace(/\{n\}/g, n), told = (key, n) => B.alone.on && key in W.run.said ? W.run.said[key] : fill(W.said[key], n), CAP = '#3fae90';
+
+// ---- the inhaler, in mm; the same numbers as SPEC in build.py. u runs along it, from the clear base to the mouthpiece; v runs across the table ----
+const MID = 53.5, HINGE = [19.4, 87], OPEN = 202 * Math.PI / 180, STROKE = 7.5, PUFF = 17.2 / 60, ZERO = 43.9, TRAVEL = 1.6, SEAT = 13, SHORT = 8, CARTMID = 26.15, BASEMID = 26, FULL = 60;
+// The leaflet: turn, open, press until a cloud is visible, then three more. Here the first press shows it (our choice), so four presses make it ready, and the indicator has that much room before its 60.
+const READY = 4, NEAR = 16, DOSE = 2;       // DOSE: puffs in one dose (leaflet, "How much to use")
+const FOOT = { dev: [-54, 54, -21, 21], base: [-26, 26, -18, 18], cart: [-26.5, 26.5, -9.5, 9.5] }, SPOT = {};
+
+const B = openBench({ ...W, least: { long: 214, wide: 118, mid: 2 }, floor: -18.5 }), { stage, table, rig, bench, tour, put, axis, redraw, changed, home, carry } = B;
+const model = await loadModel('soft-mist-inhaler'), PARTS = Object.fromEntries(model.children.map(o => [o.name, o])), P = n => PARTS[n], paint = {}; model.updateMatrixWorld(true);
+model.traverse(o => { if (o.isMesh) { paint[o.material.name] = o.material; o.receiveShadow = true; o.castShadow = o.material.name !== 'clear'; } });
+const all = Object.values(PARTS), see = (m, opacity, order) => { Object.assign(m, { transparent: true, opacity, depthWrite: false, transmission: 0 }); for (const q of all) q.traverse(o => { if (o.isMesh && o.material === m) o.renderOrder = order; }); };
+see(paint.cap, .86, 6); paint.cap.depthWrite = true; Object.assign(paint.clear, { roughness: .12, metalness: 0 }); paint.clear.color.set('#dfe9ee'); see(paint.clear, .3, 5); paint.liquid.transparent = false; for (const n of ['metal', 'steel', 'spring']) paint[n].metalness = .75;
+const named = (o, id) => { o.userData.id = id; return o; }, group = (...kids) => { const g = new THREE.Group(); g.add(...kids); return g; };
+// A thing that lies on the table: its parts stand upright in the model, so they are laid along u, with their middle at the thing's own origin.
+const laid = (id, mid, ...kids) => { const flat = group(...kids), g = group(flat); flat.rotation.z = -Math.PI / 2; flat.position.x = -mid; rig.add(g); g.flat = flat; return named(g, id); };
+const clone = n => { const o = P(n).clone(true); return o; };
+
+// Taken apart: copies, so that the working inhaler stays as it was.
+const APART = {
+  cap: [93, clone('cap')], body: [78, named(group(clone('body')), 'body'), named(clone('mouthpiece'), 'mouth'), named(clone('button'), 'button')], housing: [43.8, clone('housing'), named(clone('catch'), 'catch'), named(clone('label'), 'housing'), named(group(clone('screw'), clone('pointer')), 'dial')], base: [BASEMID, clone('base'), named(clone('spike'), 'spike')],
+  chamber: [85.3, clone('chamber_cut'), clone('filter_cut'), named(clone('chip'), 'chip')], tube: [64, clone('carrier'), clone('tube'), clone('valve')], spring: [43, clone('spring')], cart: [CARTMID, clone('cartridge')] };
+for (const k in APART) { const [mid, ...kids] = APART[k]; APART[k] = laid(k, mid, ...kids); }
+APART.cap.flat.children[0].rotation.set(0, 0, 0); APART.tube.flat.children.forEach(o => { o.position.y = 0; }); APART.spring.flat.traverse(o => { if (o.morphTargetInfluences) o.morphTargetInfluences[0] = 1; }); APART.cart.flat.children[0].position.y = 0;
+
+// The working inhaler. spin turns with the clear base; the _cut parts stand in for the whole ones in the see-inside view.
+const WHOLE = ['body', 'mouthpiece', 'housing', 'chamber', 'filter', 'carrier', 'tube', 'spring', 'ring'], CUT = WHOLE.map(n => n + '_cut'), DEEP = ['chamber', 'filter', 'carrier', 'tube', 'spring', 'ring'];       // DEEP: out of sight in the casing
+const spin = group(P('housing'), named(P('catch'), 'catch'), named(P('label'), 'dial'), named(group(P('screw'), P('pointer')), 'dial')), dev = laid('body', MID, named(P('cap'), 'cap'), named(P('mouthpiece'), 'mouth'), named(P('mouthpiece_cut'), 'mouth'), named(P('button'), 'button'), named(P('chamber_cut'), 'chamber'), named(P('chip'), 'chip'), P('valve'), P('dose'), spin, ...['body', 'chamber', 'filter', 'carrier', 'tube', 'spring', 'ring', 'ring_cut', 'body_cut', 'housing_cut', 'filter_cut', 'carrier_cut', 'tube_cut', 'spring_cut'].map(P)); for (const [n, id] of [['spring_cut', 'spring'], ['tube_cut', 'tube'], ['carrier_cut', 'tube'], ['filter_cut', 'chamber']]) named(P(n), id);
+const baseIn = group(P('base'), P('spike')), base = laid('base', 0, baseIn), cartIn = group(P('cartridge'), P('cartridge_cut')), cart = laid('cart', 0, cartIn); baseIn.position.y = -BASEMID; for (const n of ['cartridge', 'cartridge_cut']) P(n).position.y = -CARTMID;
+const glass = paint.cap.clone(), capSkin = []; Object.assign(glass, { opacity: .3, depthWrite: false }); P('cap').traverse(o => { if (o.isMesh) capSkin.push(o); });
+// The mist: soft round puffs that drift out of the nozzle.
+const soft = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.5, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const puffs = (n, colour) => Array.from({ length: n }, () => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: colour, transparent: true, opacity: 0, depthWrite: false })); o.userData.ghost = true; o.renderOrder = 8; o.visible = false; dev.add(o); return o; }), mist = puffs(46, '#8fbdd3'), rand = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+
+const plume = new THREE.Mesh(new THREE.BoxGeometry(62, 34, 1), new THREE.MeshBasicMaterial({ visible: false })); plume.position.set(76, 0, 0); plume.userData.ghost = true; dev.add(plume);       // the ground the mist drifts over, so that no note about a spray covers it
+
+// ---- how it stands ----
+let s;
+const fresh = () => ({ dev: { u: 0, v: 0 }, open: 0, snapped: false, k: 0, turns: 0, wound: 0, loaded: false, press: 0, catch: 0, base: { on: true, u: 0, v: 0 }, cart: { at: 'table', flip: 0, slide: 0, u: 0, v: 0 }, sprays: 0, ground: 0, dosed: 0, clicks: 0, mistAt: 0, msg: '' });
+const count = () => FULL + READY - s.turns, left = () => clamp(count(), 0, FULL), locked = () => count() <= 0 && !s.loaded, isOpen = () => s.open > .5, up = () => table.upright, ready = () => s.sprays >= READY;
+function spots() {
+  const a = Math.min(table.more.long, 160), b = Math.min(table.more.wide, 150), w = table.side; Object.assign(SPOT, { base: [-73 - a * .3, -Math.min(w - 19, 37 + b * .28)], cart: [-24 - a * .1, Math.min(w - 13, 41 + b * .28)] });
+  if (up()) SPOT.base[0] = Math.max(SPOT.base[0], table.at(0, stage.size()[1] - 26)[0] - FOOT.base[0]);       // room for its name under it, above the edge of the screen
+}
+// The dose scale is on one side of the housing, and goes underneath with every half turn. Touching it rolls the inhaler over to show it.
+const roll = () => B.inside ? Math.PI / 2 : bench.picked !== 'dial' ? 0 : (s.turns % 2 ? -110 : 70) * Math.PI / 180, turned = () => Math.PI * (s.turns % 2 + s.k), lift = () => s.open > .02 && (B.inside || bench.picked === 'dial' && !(s.turns % 2)) ? 38 : 0;
+function show(apart) {
+  for (const o of [dev, base, cart]) o.visible = !apart; for (const o of Object.values(APART)) o.visible = apart; const cut = B.inside; for (const n of WHOLE) P(n).visible = !cut; if (!(Math.abs(stage.now?.spin) + Math.abs(stage.now?.tilt) > .02)) for (const n of DEEP) P(n).visible = false;       // seen from straight above, their thin edges showed through the casing as dots; tilted, they can be seen through its open ends
+  for (const n of CUT) P(n).visible = cut; P('chip').visible = P('valve').visible = P('dose').visible = cut; P('label').visible = P('screw').visible = P('pointer').visible = !cut; P('catch').visible = !cut || s.cart.at !== 'in'; P('cartridge').visible = !(cut && s.cart.at === 'in'); P('cartridge_cut').visible = !P('cartridge').visible;
+  for (const m of capSkin) { m.material = cut ? glass : paint.cap; m.castShadow = !cut; } paint.clear.opacity = cut ? .1 : .17; glass.color.copy(paint.cap.color);
+}
+let altNow = W.alt; const ALT = W.alt.split(/(?<=\.) /)[0];       // in a run the picture's name for a screen reader does not say what lies ready
+function lay() {
+  const name = B.alone.on ? ALT : W.alt; if (name !== altNow) stage.canvas.setAttribute('aria-label', altNow = name); show(false); const d = s.dev, rx = roll(), z = lift(), rise = STROKE * (1 - s.wound); put(dev, d.u, d.v, z, rx); P('cap').rotation.z = -OPEN * s.open; P('button').position.z = -TRAVEL * s.press; spin.rotation.y = turned(); P('catch').position.x = -1.1 * s.catch; P('pointer').position.y = ZERO - PUFF * (count() - s.k);
+  for (const n of ['carrier', 'tube', 'valve', 'carrier_cut', 'tube_cut']) P(n).position.y = rise; P('dose').scale.y = 10.06 - rise; for (const n of ['ring', 'ring_cut']) P(n).position.z = s.loaded ? 1 - s.press : 0; for (const n of ['spring', 'spring_cut']) P(n).traverse(o => { if (o.morphTargetInfluences) o.morphTargetInfluences[0] = 1 - s.wound; });
+  s.base.on ? put(base, d.u - MID + BASEMID, d.v, z, rx) : put(base, s.base.u, s.base.v, 0); baseIn.rotation.y = s.base.on ? turned() : 0;
+  const c = s.cart, inn = c.at !== 'table'; inn ? put(cart, d.u - MID + CARTMID + SEAT - (c.at === 'half' ? SHORT * (1 - c.slide) : STROKE * s.wound), d.v, z, rx) : put(cart, c.u, c.v, -8); cartIn.rotation.z = Math.PI * c.flip; drift();
+}
+const MIST = 2600; stage.before.push(() => { const on = !calm && !!s?.mistAt; if (on && performance.now() - s.mistAt > MIST) s.mistAt = 0; return on; });
+function drift() {       // the mist hangs while it is new, then thins
+  const t = !s.mistAt ? 0 : calm ? .5 : clamp((performance.now() - s.mistAt) / MIST), far = 62; mist.forEach((o, i) => { const k = t ? clamp((t - rand(i) * .3) / .7) : 0, f = k * (.35 + .65 * rand(i + 60)); o.visible = k > 0 && k < 1; const wide = 1.2 + f * 15, a = rand(i + 20) * 6.283, r = Math.sqrt(rand(i + 40)) * wide; o.position.set(98.6 - MID + f * far, Math.cos(a) * r, Math.sin(a) * r * .7); o.scale.setScalar(3 + f * 22); o.material.opacity = .62 * Math.min(1, (1 - k) * 2.4) * Math.min(1, k * 9); });
+}
+const ROW = [['cap', 1, 90, 14], ['body', 1, 43, 26], ['housing', 1, -17, 26], ['base', 1, -76, 26], ['chamber', 0, 90, 14], ['tube', 0, 45, 26], ['spring', 0, -13, 22], ['cart', 0, -71, 26]];       // part, column, place along the table, half its length
+function pieces() { show(true); const a = Math.min(table.more.long, 120) / 214, b = Math.min(table.more.wide, 110) * .22; for (const [k, side, u] of ROW) put(APART[k], 2 + (u - 2) * (1 + a * .8), side ? 21 + b : -21 - b, 0, k === 'chamber' ? Math.PI / 2 : 0); }
+
+// ---- what lies loose, and the ground that is always kept ----
+const words = (f, k) => k === 'cart' && !up() ? [f[1], f[1] + table.px(104), -table.px(10), table.px(10)] : up() ? [f[0] - table.px(22), f[0], -table.px(48), table.px(48)] : [-table.px(48), table.px(48), f[2] - table.px(22), f[2]];
+const loose = () => [[!s.base.on, s.base, 'base'], [s.cart.at === 'table', s.cart, 'cart']].filter(q => q[0]).map(([, it, k]) => ({ it, foot: FOOT[k], home: SPOT[k], words: words(FOOT[k], k) }));
+const ground = () => [lies([s.dev.u, s.dev.v], [-54, 54, -58, 21])], back = k => home(s[k], SPOT[k]);
+function moved() { const d = s.dev; if (d.share) [d.u, d.v] = table.back(d.share, FOOT.dev); else d.u = d.v = 0; }
+
+// ---- what can be done. Each says why not, in words, or does it ----
+const no = W.why, T = 260, say = t => { s.msg = t; if (bench.info) bench.info.textContent = info(bench.picked); }, warn = (key, part, n) => bench.caution(key, W.caution[key].what, fill(W.caution[key].why, n ?? ''), part);
+const can = {
+  baseOff: () => s.cart.at === 'in' ? no.leaveOn : isOpen() ? no.capClosed : null, baseOn: () => null,
+  cartIn: () => s.cart.at === 'in' ? no.cartThere : s.base.on ? no.baseInWay : null, turn: () => !s.base.on ? no.baseMissing : locked() ? no.locked : s.loaded ? no.already : null, open: () => null, close: () => null, press: () => !isOpen() ? no.capCovers : null,
+};
+let rep = null;       // the repeat that the tour is playing, see round(): its moves are slower, and can be cut short
+const go = async (ms, f) => { const r = rep; if (!r) return play(ms, f); if (!r.cut) await Promise.race([play(ms * 1.3, k => { if (!r.cut) f(k); }), r.over]); if (r.cut) f(1); }, rest = ms => rep ? Promise.race([wait(ms * 1.3), rep.over]) : wait(ms);
+// The sounds, in the app only. A repeat that the tour cuts short is silent from there on: its moves are all over at once.
+const hear = name => { if (!rep?.cut) B.sound(name); };
+function swing(v) { s.open = v; if (v < .8) s.snapped = false; else if (v === 1 && !s.snapped) { s.snapped = true; hear('lever'); } redraw(); }       // snapped: it has been heard, until the cap is well away from there, so a finger that wobbles is not heard again
+// In a run the yellow notes are kept for the end, so what will not go is refused as well, or nothing would show. earlyPush always follows early, which is the same mistake, so it is only refused.
+const refuse = text => { if (B.alone.on) bench.note(text, null, true); };
+const act = {
+  async baseOff() { s.msg = ''; const b = s.base, u = s.dev.u - MID + BASEMID, v = s.dev.v; await go(150, k => { s.catch = k; redraw(); }); await go(T * 1.4, k => { b.on = false; b.u = u - 54 * k; b.v = v; redraw(); }); s.k = 0; if (!s.loaded) s.wound = 0; back('base'); await go(150, k => { s.catch = 1 - k; redraw(); }); await rest(T); },
+  async baseOn() { s.msg = ''; const b = s.base, u = s.dev.u - MID + BASEMID; b.u = u - 54; b.v = s.dev.v; redraw(); await rest(T * 2); await go(T * 1.4, k => { b.u = u - 54 * (1 - k); redraw(); }); b.on = true; hear('lever'); bench.pick(null); },
+  async flip() { const c = s.cart, a = c.flip, to = a ? 0 : 1; await go(T * 1.6, k => { c.flip = a + (to - a) * k; redraw(); }); },
+  async cartIn() { s.msg = ''; const c = s.cart, u = s.dev.u - MID + CARTMID + SEAT - SHORT; c.u = u - 58; c.v = s.dev.v; redraw(); await rest(T * 2); if (c.flip) { const stop = s.dev.u - MID + 17 - CARTMID; await go(T, k => { c.u = u - 58 + (stop - u + 58) * k; redraw(); }); warn('wrongEnd', 'cart'); refuse(W.caution.wrongEnd.what); await rest(T * 2); back('cart'); redraw(); return; } await go(T * 1.6, k => { c.u = u - 58 * (1 - k); redraw(); }); c.at = 'half'; c.slide = 0; redraw(); if (s.loaded) { await go(T, k => { c.slide = .12 * Math.sin(Math.PI * k); redraw(); }); if (!B.alone.on) warn('earlyPush', 'cart'); refuse(W.caution.earlyPush.what); await rest(T * 2); c.at = 'table'; back('cart'); redraw(); return; } await rest(T * .6); await go(T * 1.2, k => { c.slide = k; redraw(); }); c.at = 'in'; hear('lever'); s.sprays = 0; bench.note(W.said.snapped); },
+  async turn(to = 1) { const a = s.k; bench.moved = true; await go(Math.max(1, (B.inside ? 1500 : T * 2.6) * Math.abs(to - a)), k => { s.k = s.wound = a + (to - a) * k; redraw(); }); if (to < 1) { warn('short', 'base'); say(told('partly')); return; } clicked(); if (isOpen()) { await rest(150); s.cart.at === 'in' ? warn('openTurn', 'plume') : warn('earlyOpen', 'base'); await fire(true); } else if (s.cart.at !== 'in') warn('early', 'base'); else if (B.inside) bench.note(W.said.wound); },
+  async open(to = 1) { const a = s.open; await go(T * 2 * Math.abs(to - a) + 1, k => swing(a + (to - a) * k)); }, close() { return act.open(0); },
+  async press(how) { await go(70, k => { s.press = (s.loaded ? 1 : .15) * k; redraw(); }); if (s.loaded) await fire(false, how); else if (locked()) bench.note(no.lockedPress, null, true); else { if (!B.alone.on || !s.k) warn('notTurned', 'button'); refuse(W.caution.notTurned.what); } await go(200, k => { s.press *= 1 - k; redraw(); }); },
+  async near() { Object.assign(s, { turns: FULL + READY - NEAR, k: 0, wound: 0, loaded: false, sprays: Math.max(s.sprays, READY) }); },
+};
+function clicked() { s.k = 0; s.turns++; s.wound = 1; s.loaded = true; hear('twist'); if (s.cart.at === 'in') s.clicks++; say(s.cart.at !== 'in' ? '' : told(ready() ? 'turned' : 'clicked')); }       // the count goes by turns, not by puffs (leaflet, "reaches zero too soon")
+let clear = 0;
+// how: in a run the student says what a press is for, 'ground' or 'breathe', and each is counted by itself. Only what is sprayed before the first puff gets the inhaler ready.
+async function fire(alone, how) {       // the button, or a turn with the cap open, lets the spring go: the mist starts in the same moment
+  const full = s.cart.at === 'in', was = s.sprays; s.loaded = false; if (full) { if (how === 'breathe') s.dosed++; else { if (how) s.ground++; if (!B.alone.on || !s.dosed) s.sprays++; } hear('puff'); clearTimeout(clear); s.mistAt = performance.now(); if (calm) clear = setTimeout(() => { s.mistAt = 0; redraw(); }, 1800); } if (!alone && !how && was >= READY) s.dosed++;
+  say(!full ? told('noCart') : was < READY ? s.sprays >= READY ? told('mistLast') : told('mist', READY - s.sprays) : locked() ? W.said.empty : told('done')); if (!alone && (was < READY || B.alone.on) && !B.inside) bench.note(s.msg, 'plume'); if (rep) tour.step(); await go(B.inside ? 800 : 180, k => { s.wound = 1 - k; redraw(); }); if (B.inside && full) bench.note(W.said.pushed, 'plume');
+}
+
+// ---- the card beside each part ----
+const A = (key, why, run, more) => ({ key, label: W.do[key], why, run: async () => { s.msg = ''; await run(); changed(); }, ...more }), doing = k => A(k, can[k]?.(), () => act[k]());
+const aimed = how => A(how, can.press(), () => { bench.pick(null); return act.press(how); }, { label: W.run.do[how] });       // in a run: the two ways to press. The card closes, so that the mist is seen
+const amount = () => locked() ? W.said.empty : fill(left() <= 14 ? W.said.red : W.said.left, left());
+function info(id) { return !id || B.apart ? '' : id === 'dial' ? amount() : s.msg; }
+function describe(id) {
+  if (!B.apart && (B.inside ? id === 'dial' : INNER.includes(id))) return null;       // out of sight
+  if (B.apart) { const k = id.slice(5), q = W.parts[k], tiny = k === 'chip'; return q && { name: q.name, job: q.job, info: ['cap', 'mouth', 'button', 'dial', 'catch', 'spike'].includes(k) ? '' : W.never, actions: [], lens: tiny ? { at: at(APART.chamber, 8), mm: 13, up: along() } : undefined }; }
+  const q = W.parts[id] || { name: W.names[id], job: W.jobs[id] }, d = { name: q.name, job: B.alone.on && id in W.run.job ? W.run.job[id] : q.job, info: info(id), actions: [] }, a = d.actions;
+  if (id === 'cap') a.push(doing(isOpen() ? 'close' : 'open'));
+  else if (id === 'base') { if (s.base.on) { a.push(doing('turn')); if (s.cart.at !== 'in') a.push(doing('baseOff')); } else a.push(doing('baseOn')); }
+  else if (id === 'catch') { if (s.base.on && s.cart.at !== 'in') a.push(doing('baseOff')); }
+  else if (id === 'cart') { if (s.cart.at === 'table') { d.name = W.names.cart; a.push(doing('cartIn'), doing('flip')); } }
+  else if (id === 'button') B.alone.on ? a.push(aimed('ground'), aimed('breathe')) : a.push(doing('press'));
+  else if (id === 'dial') { d.lens = { at: at(dev, 35 - MID, s.dev, 13), mm: 31, up: along() }; if (s.cart.at === 'in' && s.base.on && !s.loaded && left() > NEAR && !B.alone.on) a.push(doing('near')); }
+  else if (id === 'body' || id === 'mouth') {  }
+  return d;
+}
+const along = () => new THREE.Vector3(1, 0, 0).applyQuaternion(rig.quaternion), at = (o, u, d = null, z = 8) => { const n = B.goal.get(o); return B.world((d?.u ?? n?.u ?? 0) + u, d?.v ?? n?.v ?? 0, z + (d ? lift() : 0)); };
+const nodes = id => { if (B.apart) { const k = id.slice(5); return APART[k] ? [APART[k]] : parts3(k); } return { plume: [plume, P('mouthpiece'), P('mouthpiece_cut')], cap: [P('cap')], mouth: [P(B.inside ? 'mouthpiece_cut' : 'mouthpiece')], button: [P('button')], body: [P(B.inside ? 'body_cut' : 'body')], dial: [P('pointer'), P('screw')], catch: [P('catch')], base: [P('base')], spring: [P('spring_cut')], tube: [P('tube_cut')], chamber: [P('chamber_cut')], chip: [P('chip')], cart: [s.cart.at === 'in' && !B.inside ? P('base').parent : cart] }[id] || []; };
+const parts3 = k => { const l = []; for (const g of Object.values(APART)) g.traverse(o => { if (o.userData.id === k && o !== g) l.push(o); }); return l; };
+const LIST = ['cap', 'body', 'mouth', 'button', 'housing', 'dial', 'catch', 'base', 'spike', 'chamber', 'chip', 'tube', 'spring', 'cart'];
+const INNER = ['chamber', 'chip', 'tube', 'spring'], reachable = () => B.apart ? LIST.map(k => [`part:${k}`, W.parts[k].name]) : ['cap', 'mouth', 'button', 'body', ...(B.inside ? INNER : ['dial']), ...(s.cart.at === 'in' ? [] : ['catch']), 'base', ...(s.cart.at === 'in' && !B.inside ? [] : ['cart'])].map(k => [k, k === 'cart' && s.cart.at === 'table' ? W.names.cart : W.parts[k]?.name || W.names[k]]);
+
+// ---- fingers ----
+const across = k => { const [x, y] = axis(1); return [-y * k, x * k, 0]; }, near = (p, u, v, a = 26, b = 22) => Math.abs(p.u - s.dev.u - u) < a && Math.abs(p.v - s.dev.v - v) < b;
+const SWEEP = .55;       // the share of the shared page's 100 px that turns the base all the way: a finger that follows the Turn mark, 58 px at its shortest, reaches the click
+const NEARLY = .6, TOUCH = .25;       // in a run only: a turn that has come this far is finished by the page, and one that hardly began goes back, because neither is a turn that stopped too soon. With no cartridge in there is nothing to spray, so there one that stops goes back too
+function grab({ id }) {
+  const g = {}, pen = () => carry(s.dev, FOOT.dev, [dev, ...(s.base.on ? [base] : []), ...(s.cart.at !== 'table' ? [cart] : [])], () => { bench.refresh(); changed(); }), done = () => { bench.refresh(); changed(); }; g.free = pen;
+  if (id === 'cap') { const a = s.open, to = a > .5 ? 0 : 1, why = to ? null : can.close(); g.slide = { dir: across(to ? -1 : 1), reach: 50, set: k => { if (!why) swing(a + (to - a) * k); }, end: k => { if (why) { bench.note(why, null, true); return; } if (k > .35) bench.run({ run: async () => { s.msg = ''; await act.open(to); } }); else act.open(a).then(done); } }; }       // let go too soon it swings back, and not by bench.run(), which would tell the shared page that a drag along the mark had already done something
+  else if (id === 'base' && !s.base.on) g.free = () => carry(s.base, FOOT.base, [base], () => near(s.base, -MID + BASEMID - 22, 0, 36) ? B.attempt(can.baseOn(), act.baseOn, () => back('base')) : done());
+  else if (id === 'base' || id === 'dial' && s.base.on) {
+    const why = can.turn(), a = s.k; g.turn = { axis: axis(1), wrong: () => bench.note(why || no.wrongWay, null, true), set: k => { if (!why) { s.k = s.wound = a + (1 - a) * Math.min(1, k / SWEEP); redraw(); } }, end: k => { if (why) { bench.note(why, null, true); return; } const far = k / SWEEP, near = B.alone.on ? NEARLY : .93; if (B.alone.on && (a + (1 - a) * far < TOUCH || far <= near && s.cart.at !== 'in')) { s.k = s.wound = a; if (a + (1 - a) * far >= TOUCH) refuse(W.caution.short.what); done(); return; } bench.run({ run: async () => { s.msg = ''; await act.turn(far > near ? 1 : Math.max(s.k, .02)); } }); } };
+    if (s.cart.at !== 'in') { const no = can.baseOff(), b = s.base; g.slide = { dir: axis(-1), reach: 40, set: () => { }, end: k => { if (k > .3) no ? bench.note(no, null, true) : bench.run({ run: act.baseOff }); } }; }
+  } else if (id === 'cart' && s.cart.at === 'table') g.free = () => carry(s.cart, FOOT.cart, [cart], () => (B.alone.on ? near(s.cart, -49, 0, 55) : near(s.cart, -MID - 10, 0, 40)) ? B.attempt(can.cartIn(), act.cartIn, () => back('cart')) : done());
+  else if (id === 'button') g.hold = on => { if (!on) return; const why = can.press(); why ? bench.note(why, null, true) : B.alone.on ? bench.pick('button') : bench.run({ run: async () => { s.msg = ''; await act.press(); } }); };
+  return g;
+}
+function tapped(hit) {       // the clear base lies over the dose indicator, so a tap there means the indicator
+  if (B.apart) return `part:${hit.id}`; const now = run => { setTimeout(() => bench.run({ run: async () => { s.msg = ''; await run(); } })); return null; };       // a tap on the cap or the button works it, but in a run the button opens its card, to choose how to press
+  if (hit.id === 'cap' || hit.id === 'mouth' && B.inside) return now(isOpen() ? act.close : act.open); if (hit.id === 'button' && isOpen() && !B.alone.on) return now(act.press); if (hit.id !== 'base' || !s.base.on || B.inside) return hit.id; const p = spin.worldToLocal(hit.point.clone()), a = (Math.atan2(-p.z, p.x) * 180 / Math.PI + 360) % 360; return p.y > 19 && p.y < 50 && a > 160 && a < 232 ? 'dial' : hit.id;
+}
+
+// ---- the guided tour: which step comes next, read from the table ----
+const PART = { baseOff: 'base', cartIn: 'cart', baseOn: 'base', turn: 'base', open: 'cap', aim: 'button', close: 'cap', more: 'base', press: 'button', closeEnd: 'cap' }, KEY = { aim: 'press', more: 'turn', closeEnd: 'close' };
+// One repeat while it is made ready, at a pace a person could copy: each move is slower than usual and is looked at for a moment before the next. With reduced motion the moves are still pictures, held just as long.
+// Next, pressed while it plays, ends it at once, counted, and goes on to the following one. Tidy up and Take apart end it too, and do not have to wait.
+const still = ms => Promise.race([new Promise(r => setTimeout(r, ms)), rep.over]);
+async function round() {
+  const r = rep = { from: performance.now(), next: false, cut: false }; r.over = new Promise(done => { r.end = () => { r.cut = true; done(); }; }); tour.step();
+  try { await act.turn(); await still(600); await act.open(); await still(600); await act.press(); await still(1800); await act.close(); await still(600); } finally { rep = null; }
+  if (r.cut) { s.mistAt = 0; if (!ready()) bench.clear(); redraw(); } return r.next && !ready() && tour.on;       // cut short, its mist does not hang before a closed cap
+}
+const repeats = async () => { while (await round()); }, during = (button, f) => button.addEventListener('click', () => { if (rep) f(rep); }, true);
+during(tour.strip.next, r => { if (!tour.behind && performance.now() - r.from > 500) { r.next = true; r.end(); } });       // not the second tap of a double tap; and after Back, Next only shows the step again
+for (const id of ['apart', 'tidy']) during(document.getElementById(id), r => { r.next = false; r.end(); });       // the shared page then waits for the end of the repeat by itself; a second press would call that off
+// What comes next, for the tour and for the touch marks alike, so that they can never say two things. Each is the key of a card's button; null: the inhaler is locked.
+function due() {
+  if (s.cart.at !== 'in') return s.loaded ? isOpen() ? 'press' : 'open' : isOpen() ? 'close' : s.base.on ? 'baseOff' : s.cart.flip ? 'flip' : 'cartIn';       // turned too early: let the spring go first
+  return !s.base.on ? 'baseOn' : s.loaded ? isOpen() ? 'press' : 'open' : isOpen() ? 'close' : locked() ? null : 'turn';
+}
+function next() {
+  if (anew && !bench.busy && !bench.dragging) begin(); if (s.ended && !B.alone.on) return null;       // finished stays finished, whatever is tried by hand, until the tour is started again
+  const key = due(), tag = s.sprays, step = (id, phase, more) => ({ id: phase === 1 ? id + tag : id, part: PART[id], key: KEY[id] || id, phase, run: async () => { s.msg = ''; await act[KEY[id] || id](); }, ...W.steps[id], do: fill(W.steps[id].do, READY - s.sprays), ...more });
+  if (B.alone.on) return nextAlone(key, tag, step);
+  if (rep) return ready() ? step('close', 1) : step('more', 1);       // while a repeat plays, its own step stays, and counts down with the mist
+  if (s.cart.at !== 'in' || !s.base.on) return key === 'flip' ? step('cartIn', 0, { key, run: async () => { await act.flip(); await act.cartIn(); } }) : step(key === 'press' ? 'aim' : key, 0);
+  if (!ready() || s.aiming) { s.aiming = !ready() || isOpen(); if (s.aiming && key) return key === 'turn' && tag ? step('more', 1, { run: repeats }) : step(key === 'press' ? 'aim' : key, 1); }
+  s.ended = !key || s.dosed > 0 && key === 'turn'; return s.ended ? null : step(s.dosed && key === 'close' ? 'closeEnd' : key, 2);
+}
+// In a run, for "Stuck? Show me": the tour's steps with the reasons of the end list, one move at a time, and nothing after the second puff but closing the cap.
+function nextAlone(key, tag, step) {
+  const why = W.run.why, set = ready() || s.dosed > 0, turn = tag && !set ? { ...step('more', 1), do: W.steps.turn.do, why: why.ready } : step('turn', set ? 2 : 1, { why: why.turn }); if (s.dosed >= DOSE) return isOpen() ? step('closeEnd', 2, W.steps.close) : null; if (!key) return null;
+  if (s.cart.at !== 'in' || !s.base.on) return key === 'flip' || key === 'cartIn' ? step('cartIn', 0, { key, why: why.cartIn }) : step(key === 'press' ? 'aim' : key, 0, key === 'press' ? { id: 'letGo', why: '' } : {});       // letGo: it lets go of a turn that came too early, and gets nothing ready
+  return key === 'turn' ? turn : key === 'press' ? set ? step('press', 2, { why: why.press }) : step('aim', 1, { why: why.ready }) : step(key, set && key !== 'close' ? 2 : 1);
+}
+// The tour is started again after its end: from the first step, with the inhaler as it came. From the inhaler as it stood, only the puff was left, and the last few steps went round and round.
+// What still moves is let finish first, or it would go on in the new inhaler; next() then comes back here.
+let anew = false;
+function begin() { anew = !!s.ended && (bench.busy || bench.dragging); if (anew) return; if (s.ended) { clearTimeout(clear); s = fresh(); back('cart'); bench.pick(null); bench.calmDown(); bench.marks?.reset(); redraw(); } s.dosed = 0; }
+// ---- touch marks: the next step, on the part as it stands, and where a loose part can go ----
+const SCALE = [[-32, -6], [8, 18], [-9, 9]];       // the dose scale: along the inhaler; across it as it lies; and across it when it has been rolled over to show
+function marks() {
+  if (B.alone.on) return [];       // they would not be drawn, but a swipe along one would still do its step
+  const key = due(), { u, v } = s.dev, m = (id, sign, at, to) => [{ id, sign, key, at, to }], go = (it, u1) => m(it === s.base ? 'base' : 'cart', 'swipe', [it.u, it.v], [u1 - it.u, v - it.v]), open = [u + 45, v + 5], shut = [u + 14, v - 38], over = (a, b) => [b[0] - a[0], b[1] - a[1]];
+  if (B.inside && (key === 'open' || key === 'close')) return m('cap', 'tap', [u + (isOpen() ? 48.5 : 45), v]);       // turned on its side, the inhaler hides the open cap, so a tap on the mouthpiece closes it
+  return { baseOff: () => m('base', 'swipe', [u - 45, v], [-30, 0]), cartIn: () => go(s.cart, u - 63), flip: () => m('cart', 'tap', [s.cart.u, s.cart.v]), baseOn: () => go(s.base, u - 50), turn: () => m('base', 'turn', [u - 45, v], [0, -1]),
+    open: () => m('cap', 'open', open, over(open, shut)), close: () => m('cap', 'swipe', shut, over(shut, open)), press: () => m('button', 'tap') }[key]?.() || [];
+}
+const takes = id => id === 'cart' && !can.cartIn() ? [[s.dev.u - 63, s.dev.v]] : id === 'base' && !s.base.on ? [[s.dev.u - 50, s.dev.v]] : [];
+const read = () => { const rolled = bench.picked === 'dial', { u, v } = s.dev; return B.inside || s.turns % 2 && !rolled ? [] : [[...SCALE[0].map(q => q + u), ...SCALE[rolled ? 2 : 1].map(q => q + v)]]; };
+// ---- labels ----
+// Where the puffs left stand: clear of the inhaler, of the part to touch and of the notes. Upright, that is beside the housing, because a note about the mist lies under the inhaler; if the words are too long for that, under it.
+// Lying across, it is before the clear base, or along the housing on a phone, where there is no room before it. With the inside in view it takes the other side, because the names of the parts inside have this one.
+function leftAt() {
+  const { u, v } = s.dev, k = B.inside ? -1 : 1, long = table.px(amount().length * 5.8 + 25), gap = table.px(B.inside ? 16 : 9), end = u - MID - gap, over = v + k * 21;
+  if (up()) return long < table.side + table.px(4) - k * v - 18 ? [u - MID + 34, v + k * 18, [-k, 0]] : [end, v, [0, 1]];       // 34: between the safety catch and the pointer
+  return long < end - table.lo ? [end, v, [-1, 0]] : [u - MID + (B.inside ? 50 : 30), over, [0, -k]];
+}
+function labels() {
+  const under = [0, 1], l = [], add = (id, text, u, v, side, colour) => l.push({ id, text, at: [u, v], side, colour }); if (B.apart) { const b = B.goal; for (const [k, side, , half] of ROW) { const g = b.get(APART[k]); if (g) add(k, W.parts[k].name, up() ? g.u - half + 1 : g.u, up() ? g.v : g.v + (side ? 21 : -14), up() ? under : side ? [0, -1] : under); } return l; }
+  const low = (id, o, k) => add(id, W.names[id], up() ? o.u + FOOT[k][0] : o.u, up() ? o.v : o.v + FOOT[k][2], under); if (!s.base.on) low('base', s.base, 'base'); if (s.cart.at === 'table') { const c = s.cart; if (!up() && table.px(104) < table.hi - c.u - FOOT.cart[1]) add('cart', W.names.cart, c.u + FOOT.cart[1] + table.px(6), c.v, [1, 0]); else low('cart', c, 'cart'); }       // lying across, at its narrow end: under it, the name touched the arrow
+  if (B.inside) { const side = up() ? [-1, 0] : [0, -1]; for (const [k, z] of [['chamber', 92], ['tube', 62], ['spring', 40], ...(s.cart.at === 'in' ? [['cart', 16]] : [])]) add('in-' + k, W.parts[k].name, s.dev.u - MID + z, s.dev.v + 19 + (!up() && table.k < 2.9 && (k === 'tube' || k === 'cart') ? table.px(20) : 0), side); }       // lying across on a phone, the names take two rows, or they run into each other
+  if (s.cart.at === 'in') add('left', amount(), ...leftAt(), locked() || left() <= 14 ? '#d8261c' : '#4a9a2a'); return l;
+}
+
+// ---- "Try it without help": what counts, and why, is in the private device notes ----
+// The bench just before a step, for "Show me this step".
+const at4 = { sprays: READY, turns: READY, clicks: READY }, opened = { open: 1, snapped: true }, wound = { loaded: true, wound: 1 }, BEFORE = { cartIn: {}, turn: {}, ready: { turns: 1, clicks: 1, ...opened, ...wound }, press: { ...at4, turns: READY + 1, clicks: READY + 1, ...opened, ...wound }, closeEnd: { ...at4, sprays: READY + 2, turns: READY + 2, clicks: READY + 2, dosed: DOSE, ...opened } };
+const before = id => () => { Object.assign(s, BEFORE[id]); if (id === 'cartIn') { s.base.on = false; back('base'); } else s.cart.at = 'in'; }, counts = (id, missed, more) => ({ id, tour: id, do: W.steps[id]?.do, why: W.run.why[id], missed, before: before(id), ...more });
+// For the tests: a button on a part's card, and a real finger (B.finger in learning.js) from a place on the inhaler, along it and across it, or on a loose part.
+const tap = (id, key) => async () => { const a = describe(id)?.actions.find(q => q.key === key); if (!a) throw new Error(`the card of the ${id} has no ${key}`); await bench.run(a, false, id); };
+const drag = (id, from, ...way) => () => { const o = id === 'cart' ? s.cart : id === 'base' && !s.base.on ? s.base : s.dev, p = () => B.px([o.u + from[0], o.v + from[1]]), unit = (u, v) => { const [x, y] = p(), [a, b] = B.px([o.u + from[0] + u, o.v + from[1] + v]), n = Math.hypot(a - x, b - y) || 1; return [(a - x) / n, (b - y) / n]; }, U = unit(1, 0), V = unit(0, 1); return B.finger(id, p, way.map(([u, v]) => [U[0] * u + V[0] * v, U[1] * u + V[1] * v])); };       // way: in px, along the inhaler and across it
+const carryHome = (id, short = id === 'cart' ? 63 : 50) => () => { const o = s[id], to = [s.dev.u - short, s.dev.v], a = B.px([o.u, o.v]), b = B.px(to); return B.finger(id, () => B.px([o.u, o.v]), [[b[0] - a[0], b[1] - a[1]]]); }, each = (...list) => async () => { for (const f of list) await f(); };
+
+if (location.hash === '#test') window.__mist = { get s() { return s; }, stage, bench, table, tour, act, spot: SPOT, B };
+B.start({ reset: () => { s = fresh(); clearTimeout(clear); }, spots, moved, lay, pieces, nodes, parts: reachable, describe, labels, next, marks, leads: true, takes, read, inside: { cut: () => [] }, grab, tapped, loose, ground, begin, stop: () => { }, hint: () => up() ? [-78, 0] : [0, -40],
+  keep: id => ({ button: ['mouth'], catch: ['base'], cart: ['base', 'body'], cap: ['button', 'mouth'] })[id] || ['button', 'mouth'],       // what the card tries not to cover: where the next step happens
+  alone: {
+    task: W.run.task, given: () => s.dosed > 0, shows: t => [W.said.snapped, W.said.wound, W.said.pushed, W.run.said.mist, W.run.said.noCart].includes(t),
+    steps: [
+      counts('cartIn', () => s.cart.at !== 'in'),
+      counts('turn', () => !s.clicks),
+      counts('ready', () => s.sprays < READY && (!s.ground || s.ground > s.sprays || { what: s.ground === 1 ? W.run.few.once : fill(W.run.few.what, s.ground), why: W.run.few.why }), { tour: ['aim', 'more'], do: W.run.ready }),       // sprayed at the ground after a puff as well: the number would not say what was wrong, so the step's own words do
+      counts('press', () => s.dosed ? s.dosed !== DOSE && { what: s.dosed === 1 ? W.run.dose.once : fill(W.run.dose.what, s.dosed), why: W.run.dose.why } : true),
+      counts('closeEnd', () => s.dosed > 0 && isOpen(), { ...W.steps.close, advice: true })
+    ],
+    slips: { wrongEnd: 'cartIn', early: 'cartIn', earlyOpen: 'cartIn', openTurn: 'turn', short: 'turn', notTurned: 'turn' }, tries: {},
+    act: {
+      ...Object.fromEntries([['base', 'baseOff'], ['base', 'baseOn'], ['base', 'turn'], ['cart', 'cartIn'], ['cart', 'flip'], ['cap', 'open'], ['cap', 'close'], ['button', 'ground'], ['button', 'breathe']].map(([id, key]) => [key, tap(id, key)])),
+      load: each(tap('base', 'baseOff'), tap('cart', 'cartIn'), tap('base', 'baseOn')), spray: each(tap('base', 'turn'), tap('cap', 'open'), tap('button', 'ground'), tap('cap', 'close')), puff: each(tap('base', 'turn'), tap('cap', 'open'), tap('button', 'breathe')),
+      pullBase: drag('base', [-45, 0], [-60, 0]), pullSlant: drag('base', [-45, 0], [-60, -35]), cartHome: carryHome('cart'), baseHome: carryHome('base'), cartInPlace: carryHome('cart', 14), cartAside: drag('cart', [0, 0], [10, 25]), baseAside: drag('base', [0, 0], [20, 8]),
+      turnByHand: drag('base', [-45, 0], [0, -70]), turnNearly: drag('base', [-45, 0], [0, -46]), turnHalf: drag('base', [-45, 0], [0, -28]), turnMost: drag('base', [-45, 0], [0, -36]), turnTouch: drag('base', [-45, 0], [0, -12]), turnBack: drag('base', [-45, 0], [0, 60]),
+      openByHand: drag('cap', [45, 5], [-25, -90]), openPart: drag('cap', [45, 5], [0, -12]), closeByHand: drag('cap', [14, -38], [25, 90]), tapButton: () => B.finger('button', () => { const q = bench.screen('button'); return [(q.l + q.r) / 2, (q.t + q.d) / 2]; }), moveBody: drag('body', [12, 0], [-30, 30]),
+      stuck: () => B.alone.stuck(), again: () => B.alone.begin(), finishNow: () => Promise.all([tap('button', 'breathe')(), B.alone.finish()])
+    }
+  },
+  colours: [{ name: W.colour, value: CAP, paint: [paint.cap] }] });
+</script>
+</html>

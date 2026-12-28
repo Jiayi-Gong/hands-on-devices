@@ -1,0 +1,243 @@
+{
+  "heading": "5. One-button capsule inhaler",
+  "right": ["loaded", "press", "out", "in", "out", "in", "open", "tip", "close", "on"],
+  "early": ["loaded", "press", "out", "in"],
+  "fixed": {"step": "press", "run": ["loaded", "out", "in", "press", "out", "in", "out", "in", "open", "tip", "close", "on"]},
+  "leaveOut": {
+    "load": {
+      "run": ["free", "cap", "open"],
+      "list": [["load", "Put the capsule in the chamber."], ["press", "Press the button right in once, then let go."], ["out", "Breathe out fully, away from the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "press": {
+      "run": ["loaded"],
+      "list": [["press", "Press the button right in once, then let go."], ["out", "Breathe out fully, away from the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "out": {
+      "run": ["loaded", "press"],
+      "list": [["out", "Breathe out fully, away from the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "in": {
+      "run": ["loaded", "press", "out"],
+      "list": [["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "second": {
+      "run": ["loaded", "press", "out", "in", "out"],
+      "list": [["second", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "tip": {
+      "run": ["loaded", "press", "out", "in", "out", "in"],
+      "list": [["tip", "Tip the used capsule out, and throw it away."]]
+    }
+  },
+  "extra": {
+    "nothing done": {
+      "run": [],
+      "list": [["load", "Put the capsule in the chamber."], ["press", "Press the button right in once, then let go."], ["out", "Breathe out fully, away from the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "only the dust cap freed": {
+      "run": ["free"],
+      "list": [["load", "Put the capsule in the chamber."], ["press", "Press the button right in once, then let go."], ["out", "Breathe out fully, away from the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "all done well, and left open": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "open", "tip"],
+      "list": []
+    },
+    "all done well by the finger": {
+      "run": ["holdButton", "dragCap", "dragOpen", "dragPeel", "dragLoad", "dragClose", "holdButton", "out", "in", "out", "in", "dragOpen", "turnBase", "dragClose", "dragOn"],
+      "list": []
+    },
+    "the used capsule lifted out by the finger": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "open", "liftOut", "close", "on"],
+      "list": []
+    },
+    "one good breath, looked at, shut again, then the second": {
+      "run": ["loaded", "press", "out", "in", "open", "close", "out", "in", "open", "tip", "close", "on"],
+      "list": []
+    },
+    "one good breath, looked at, and left at that": {
+      "run": ["loaded", "press", "out", "in", "open"],
+      "list": [["second", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "one good breath, then the capsule tipped out": {
+      "run": ["loaded", "press", "out", "in", "open", "tip"],
+      "list": [["second", "You took only one good breath."]]
+    },
+    "one good breath, then the capsule lifted out by the finger": {
+      "run": ["loaded", "press", "out", "in", "open", "liftOut"],
+      "list": [["second", "You took only one good breath."]]
+    },
+    "one good breath, then the dust cap shut on it": {
+      "run": ["loaded", "press", "out", "in", "on"],
+      "list": [["tip", "You left a capsule in the inhaler."], ["second", "You took only one good breath."]]
+    },
+    "one good breath, then a weak one": {
+      "run": ["loaded", "press", "out", "in", "out", "weak"],
+      "list": [["in", "The breath was too weak. The capsule did not whirr."], ["second", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "no capsule at all": {
+      "run": ["free", "cap", "out", "in"],
+      "list": [["load", "There was no capsule."], ["press", "Press the button right in once, then let go."]]
+    },
+    "no capsule, the button pressed on the empty chamber": {
+      "run": ["free", "cap", "press", "out", "in"],
+      "list": [["load", "There was no capsule."]]
+    },
+    "the button pressed before the capsule was in, and not again": {
+      "run": ["free", "cap", "press", "open", "peel", "load", "close"],
+      "list": [["press", "Press the button right in once, then let go."], ["out", "Breathe out fully, away from the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "the button pressed before the capsule was in, then all done well": {
+      "run": ["free", "cap", "press", "open", "peel", "load", "close", "press", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": []
+    },
+    "no holes, and left at that": {
+      "run": ["loaded", "out", "in"],
+      "list": [["press", "The capsule had no holes."]]
+    },
+    "pressed twice": {
+      "run": ["loaded", "press", "press", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": [["press", "You pressed the button again."]]
+    },
+    "pressed twice by the finger, before the second breath": {
+      "run": ["loaded", "holdButton", "out", "in", "holdButton", "out", "in", "open", "tip", "close", "on"],
+      "list": [["press", "You pressed the button again."]]
+    },
+    "never breathed out": {
+      "run": ["loaded", "press", "in", "in", "open", "tip", "close", "on"],
+      "list": [["out", "You did not breathe out, away from the inhaler, just before breathing in."]]
+    },
+    "breathed out before the first breath only": {
+      "run": ["loaded", "press", "out", "in", "in", "open", "tip", "close", "on"],
+      "list": [["out", "You did not breathe out, away from the inhaler, just before breathing in."]]
+    },
+    "breathed out into it, then in, then all well": {
+      "run": ["loaded", "press", "into", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": [["out", "You breathed out into the inhaler."]]
+    },
+    "breathed out into it before the second breath": {
+      "run": ["loaded", "press", "out", "in", "into", "in", "open", "tip", "close", "on"],
+      "list": [["out", "You breathed out into the inhaler."]]
+    },
+    "breathed out into it, then away, then in": {
+      "run": ["loaded", "press", "into", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": [["out", "You breathed out into the inhaler."]]
+    },
+    "breathed out into it, and left at that": {
+      "run": ["loaded", "press", "into"],
+      "list": [["out", "You breathed out into the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "breathed out, opened and shut again, then breathed in": {
+      "run": ["loaded", "press", "out", "open", "close", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": []
+    },
+    "breathed out before the press, then all done well": {
+      "run": ["loaded", "out", "press", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": []
+    },
+    "a weak breath, and left at that": {
+      "run": ["loaded", "press", "out", "weak"],
+      "list": [["in", "The breath was too weak. The capsule did not whirr."]]
+    },
+    "a weak breath, then two good ones": {
+      "run": ["loaded", "press", "out", "weak", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": [["in", "The breath was too weak. The capsule did not whirr."]]
+    },
+    "more breaths in after the dose, with the used capsule in and out": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "in", "weak", "open", "tip", "close", "in", "weak", "on"],
+      "list": []
+    },
+    "the dust cap shut on the used capsule, and left at that": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "on"],
+      "list": [["tip", "You left a capsule in the inhaler."]]
+    },
+    "the dust cap shut on the used capsule, freed again and the capsule tipped out": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "on", "free", "cap", "open", "tip", "close", "on"],
+      "list": [["tip", "You left a capsule in the inhaler."]]
+    },
+    "the dust cap shut on a full capsule: the press that frees it makes the holes": {
+      "run": ["loaded", "on", "free", "cap", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": [["tip", "You left a capsule in the inhaler."]]
+    },
+    "the dust cap shut on a full capsule, and the button pressed once more after it is freed": {
+      "run": ["loaded", "on", "free", "cap", "press", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": [["tip", "You left a capsule in the inhaler."], ["press", "You pressed the button again."]]
+    },
+    "the capsule taken out again before the dose": {
+      "run": ["loaded", "open", "liftOut"],
+      "list": [["load", "Put the capsule in the chamber."], ["press", "Press the button right in once, then let go."], ["out", "Breathe out fully, away from the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "the inhaler and the strip moved about the table between the steps": {
+      "run": ["bodyMove", "free", "bodyMove", "cap", "stripMove", "open", "peel", "stripMove", "load", "close", "bodyMove", "press", "bodyMove", "out", "bodyMove", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": []
+    },
+    "a finger that rests on the button and then moves the inhaler, before and after the holes": {
+      "run": ["restAndMove", "loaded", "restAndMove", "press", "restAndMove", "out", "in", "restAndMove", "out", "in", "open", "tip", "close", "on"],
+      "list": []
+    },
+    "the dust cap and the mouthpiece pulled straight up, then all done well": {
+      "run": ["holdButton", "capUp", "mouthUp", "peel", "load", "close", "press", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": []
+    },
+    "swipes that go only part way, then all done well": {
+      "run": ["free", "partCap", "cap", "partOpen", "open", "partPeel", "peel", "load", "partClose", "close", "press", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": []
+    },
+    "the dust cap pulled before the button is pressed, then all done well": {
+      "run": ["dragCap", "loaded", "press", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": []
+    },
+    "Stuck? Show me before each step that counts, and at the end": {
+      "run": ["free", "cap", "open", "peel", "stuck", "load", "close", "stuck", "press", "stuck", "out", "stuck", "in", "out", "stuck", "in", "open", "stuck", "tip", "close", "on", "stuck"],
+      "list": [["load", "Put the capsule in the chamber."], ["press", "Press the button right in once, then let go."], ["out", "Breathe out fully, away from the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."], ["second", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."], ["tip", "Tip the used capsule out, and throw it away."]]
+    },
+    "Stuck? Show me before the second breath out, and in": {
+      "run": ["loaded", "press", "out", "in", "stuck", "out", "stuck", "in", "open", "tip", "close", "on"],
+      "list": [["out", "Breathe out fully again, away from the inhaler."], ["second", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "Stuck? Show me after one good breath, looked at": {
+      "run": ["loaded", "press", "out", "in", "open", "stuck", "close", "out", "in", "open", "tip", "close", "on"],
+      "list": [["second", "Powder is left. Close the mouthpiece again."]]
+    },
+    "Stuck? Show me at steps that do not count": {
+      "run": ["free", "stuck", "cap", "stuck", "open", "peel", "load", "close", "press", "out", "in", "out", "in", "stuck", "open", "tip", "stuck", "close", "stuck", "on"],
+      "list": [[null, "Lift the dust cap right open."], [null, "Lift the mouthpiece open."], [null, "Close the mouthpiece."], [null, "Close the dust cap."]]
+    },
+    "Stuck? Show me at the first press, the foil and the shutting: no reason is given": {
+      "run": ["stuck", "free", "cap", "open", "stuck", "peel", "load", "stuck", "close", "press", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": [[null, "Press the button right in, then let go."], [null, "Peel back the foil until you can see all of one capsule."], [null, "Close the mouthpiece until it clicks."]]
+    },
+    "Stuck? Show me after the dose, with a second blister peeled": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "open", "tip", "peel", "stuck", "close", "on", "stuck"],
+      "list": [[null, "Close the mouthpiece."]]
+    },
+    "Stuck? Show me after the dose, with a second capsule in the chamber": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "open", "tip", "peel", "load", "stuck"],
+      "list": []
+    },
+    "one capsule taken, and one good breath from a second": {"run": ["loaded", "press", "out", "in", "out", "in", "open", "tip", "peel", "load", "close", "press", "out", "in"], "list": [["second", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]},
+    "two capsules taken": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "open", "tip", "peel", "load", "close", "press", "out", "in", "out", "in", "open", "tip", "close", "on"],
+      "list": [["in", "You took 2 doses."]]
+    },
+    "three capsules taken": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "open", "tip", "peel", "load", "close", "press", "out", "in", "out", "in", "open", "tip", "peel", "load", "close", "press", "out", "in", "out", "in", "open", "tip"],
+      "list": [["in", "You took 3 doses."]]
+    },
+    "a weak breath, then two capsules taken": {
+      "run": ["loaded", "press", "out", "weak", "out", "in", "out", "in", "open", "tip", "peel", "load", "close", "press", "out", "in", "out", "in", "open", "tip"],
+      "list": [["in", "The breath was too weak. The capsule did not whirr."], ["in", "You took 2 doses."]]
+    },
+    "I've finished pressed during the second breath in": {
+      "run": ["loaded", "press", "out", "in", "out", "inAndFinish"],
+      "list": [["tip", "Tip the used capsule out, and throw it away."]]
+    },
+    "I've finished pressed during a breath in without breathing out": {
+      "run": ["loaded", "press", "inAndFinish"],
+      "list": [["out", "You did not breathe out, away from the inhaler, just before breathing in."], ["second", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    },
+    "all done well, then Try again and nothing done": {
+      "run": ["loaded", "press", "out", "in", "out", "in", "open", "tip", "close", "on", "again"],
+      "list": [["load", "Put the capsule in the chamber."], ["press", "Press the button right in once, then let go."], ["out", "Breathe out fully, away from the inhaler."], ["in", "Close your lips round the mouthpiece. Breathe in deeply, enough to hear the capsule whirr."]]
+    }
+  }
+}

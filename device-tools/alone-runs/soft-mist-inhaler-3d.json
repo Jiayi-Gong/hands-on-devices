@@ -1,0 +1,319 @@
+{
+ "heading": "1. Soft mist inhaler",
+ "right": ["baseOff", "cartIn", "baseOn", "spray", "spray", "spray", "spray", "turn", "open", "breathe", "close", "turn", "open", "breathe", "close"],
+ "early": ["load", "spray"],
+ "fixed": {
+  "step": "cartIn",
+  "run": ["baseOff", "flip", "cartIn", "flip", "cartIn", "baseOn", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"]
+ },
+ "leaveOut": {
+  "cartIn": {
+   "run": ["baseOff"],
+   "list": [
+    ["cartIn", "Put the cartridge in, narrow end first. Push it until it snaps."],
+    ["turn", "Turn. Keep the cap closed and turn the clear base until it clicks."],
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "turn": {
+   "run": ["load"],
+   "list": [
+    ["turn", "Turn. Keep the cap closed and turn the clear base until it clicks."],
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "ready": {
+   "run": ["load", "turn"],
+   "list": [
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "press": {
+   "run": ["load", "spray", "spray", "spray", "spray", "open", "turn", "close"],
+   "list": [
+    ["turn", "You turned the clear base with the cap open."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "closeEnd": {
+   "run": ["load", "spray", "spray", "spray", "spray", "puff", "close", "puff"],
+   "list": [
+    ["closeEnd", "Close the cap.", "advice"]
+   ]
+  }
+ },
+ "extra": {
+  "nothing done at all": {
+   "run": [],
+   "list": [
+    ["cartIn", "Put the cartridge in, narrow end first. Push it until it snaps."],
+    ["turn", "Turn. Keep the cap closed and turn the clear base until it clicks."],
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "only the first spray, taken as the puff": {
+   "run": ["load", "puff", "close"],
+   "list": [
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "You took one puff."]
+   ]
+  },
+  "got ready one spray short": {
+   "run": ["load", "spray", "spray", "spray", "puff", "close"],
+   "list": [
+    ["ready", "You sprayed at the ground 3 times."],
+    ["press", "You took one puff."]
+   ]
+  },
+  "two sprays, and stopped with the inhaler turned": {
+   "run": ["load", "spray", "spray", "turn"],
+   "list": [
+    ["ready", "You sprayed at the ground 2 times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "got ready, and no puff taken": {
+   "run": ["load", "spray", "spray", "spray", "spray"],
+   "list": [
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "got ready and turned, and the puff not taken": {
+   "run": ["load", "spray", "spray", "spray", "spray", "turn", "open"],
+   "list": [
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "only one puff": {
+   "run": ["load", "spray", "spray", "spray", "spray", "puff", "close"],
+   "list": [
+    ["press", "You took one puff."]
+   ]
+  },
+  "one spray short, then two puffs": {
+   "run": ["load", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["ready", "You sprayed at the ground 3 times."]
+   ]
+  },
+  "one puff, then turned and opened, and the second not taken": {
+   "run": ["load", "spray", "spray", "spray", "spray", "puff", "close", "turn", "open"],
+   "list": [
+    ["press", "You took one puff."],
+    ["closeEnd", "Close the cap.", "advice"]
+   ]
+  },
+  "Stuck? Show me between the two puffs": {
+   "run": ["load", "spray", "spray", "spray", "spray", "puff", "stuck", "close", "stuck", "puff", "close"],
+   "list": [
+    [null, "Close the cap."],
+    ["turn", "Turn. Keep the cap closed and turn the clear base until it clicks."]
+   ]
+  },
+  "three puffs, the cap left open": {
+   "run": ["load", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close", "puff"],
+   "list": [
+    ["press", "You took 3 puffs."],
+    ["closeEnd", "Close the cap.", "advice"]
+   ]
+  },
+  "turned before the cartridge was in, then put right": {
+   "run": ["turn", "baseOff", "cartIn", "open", "ground", "close", "cartIn", "baseOn", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["cartIn", "You turned the clear base before the cartridge was in."]
+   ]
+  },
+  "turned before the cartridge was in, and pushed twice": {
+   "run": ["turn", "baseOff", "cartIn", "cartIn"],
+   "list": [
+    ["cartIn", "You turned the clear base before the cartridge was in."],
+    ["turn", "Turn. Keep the cap closed and turn the clear base until it clicks."],
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "turned before the cartridge was in, with the cap open": {
+   "run": ["open", "turn", "close", "load", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["cartIn", "You turned the clear base before the cartridge was in."]
+   ]
+  },
+  "both ways of turning too early": {
+   "run": ["open", "turn", "close", "turn", "open", "ground", "close", "load", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["cartIn", "You turned the clear base before the cartridge was in."],
+    ["cartIn", "You turned the clear base before the cartridge was in."]
+   ]
+  },
+  "turned with the cap open while it is made ready, then all done well": {
+   "run": ["load", "open", "turn", "close", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["turn", "You turned the clear base with the cap open."]
+   ]
+  },
+  "turned with the cap open for the puff, then a whole puff": {
+   "run": ["load", "spray", "spray", "spray", "spray", "open", "turn", "close", "puff", "close", "puff", "close"],
+   "list": [
+    ["turn", "You turned the clear base with the cap open."]
+   ]
+  },
+  "pressed without turning, twice, then all done well": {
+   "run": ["load", "open", "ground", "ground", "close", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["turn", "You pressed the button without turning the clear base."]
+   ]
+  },
+  "pressed again after the puff without turning": {
+   "run": ["load", "spray", "spray", "spray", "spray", "puff", "ground", "close", "puff", "close"],
+   "list": [
+    ["turn", "You pressed the button without turning the clear base."]
+   ]
+  },
+  "a turn stopped half way, then finished": {
+   "run": ["load", "turnHalf", "turnByHand", "open", "ground", "close", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["turn", "You stopped turning before the click."]
+   ]
+  },
+  "three different mistakes at one step": {
+   "run": ["load", "turnHalf", "turn", "open", "ground", "ground", "turn", "close", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["turn", "You stopped turning before the click."],
+    ["turn", "You pressed the button without turning the clear base."],
+    ["turn", "You turned the clear base with the cap open."]
+   ]
+  },
+  "refused moves are not listed": {
+   "run": ["cartIn", "open", "baseOff", "close", "ground", "baseOff", "ground", "cartIn", "baseOn", "ground", "turn", "turn", "turnByHand", "turnBack", "open", "ground", "close", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": []
+  },
+  "all by hand": {
+   "run": ["pullBase", "cartHome", "baseHome", "turnByHand", "openByHand", "tapButton", "ground", "closeByHand", "turnByHand", "openByHand", "tapButton", "ground", "closeByHand", "turnByHand", "openByHand", "tapButton", "ground", "closeByHand", "turnByHand", "openByHand", "tapButton", "ground", "closeByHand", "turnByHand", "openByHand", "tapButton", "breathe", "closeByHand", "turnByHand", "openByHand", "tapButton", "breathe", "closeByHand"],
+   "list": []
+  },
+  "pulled at a slant, parts laid aside, the inhaler moved, a turn that hardly begins and a cap let go too soon": {
+   "run": ["moveBody", "pullSlant", "cartAside", "baseAside", "cartHome", "baseHome", "turnTouch", "turnTouch", "turnNearly", "openPart", "openByHand", "tapButton", "ground", "closeByHand", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": []
+  },
+  "Stuck? Show me before each step that counts, and once more when all is done": {
+   "run": ["baseOff", "stuck", "cartIn", "baseOn", "stuck", "turn", "open", "stuck", "ground", "close", "stuck", "spray", "spray", "spray", "stuck", "turn", "open", "stuck", "breathe", "close", "stuck", "turn", "open", "stuck", "breathe", "stuck", "close", "stuck"],
+   "list": [
+    ["cartIn", "Put the cartridge in, narrow end first. Push it until it snaps."],
+    ["turn", "Turn. Keep the cap closed and turn the clear base until it clicks."],
+    ["ready", "Press. Point it at the ground and press the button."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."],
+    ["closeEnd", "Close the cap."]
+   ]
+  },
+  "I've finished pressed as the puff is taken": {
+   "run": ["load", "spray", "spray", "spray", "spray", "puff", "close", "turn", "open", "finishNow"],
+   "list": [
+    ["closeEnd", "Close the cap.", "advice"]
+   ]
+  },
+  "Try again starts from nothing": {
+   "run": ["load", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close", "again"],
+   "list": [
+    ["cartIn", "Put the cartridge in, narrow end first. Push it until it snaps."],
+    ["turn", "Turn. Keep the cap closed and turn the clear base until it clicks."],
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "the cartridge let go right where it belongs, then all done well": {
+   "run": ["baseOff", "cartInPlace", "baseOn", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": []
+  },
+  "the cartridge let go there with the clear base still on, then all done well": {
+   "run": ["cartInPlace", "baseOff", "cartInPlace", "baseOn", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": []
+  },
+  "a half turn before the cartridge is in, and left at that": {
+   "run": ["turnHalf"],
+   "list": [
+    ["cartIn", "Put the cartridge in, narrow end first. Push it until it snaps."],
+    ["turn", "Turn. Keep the cap closed and turn the clear base until it clicks."],
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "a half turn before the cartridge is in, then all done well": {
+   "run": ["turnHalf", "load", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": []
+  },
+  "a press after a turn that stopped half way": {
+   "run": ["load", "turnHalf", "open", "ground"],
+   "list": [
+    ["turn", "You stopped turning before the click."],
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "Stuck? Show me after a turn that came too early": {
+   "run": ["turn", "open", "stuck"],
+   "list": [
+    ["cartIn", "You turned the clear base before the cartridge was in."],
+    [null, "Press. Point it at the ground and press the button."],
+    ["turn", "Turn. Keep the cap closed and turn the clear base until it clicks."],
+    ["ready", "After the first mist, turn, open, press and close three more times."],
+    ["press", "Breathe out fully. Close your lips round the mouthpiece, clear of the air vents. Press the button as you breathe in slowly and deeply."]
+   ]
+  },
+  "a turn by hand that comes most of the way, then all done well": {
+   "run": ["load", "turnMost", "open", "ground", "close", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": []
+  },
+  "one spray, then two puffs": {
+   "run": ["load", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["ready", "You sprayed at the ground once."]
+   ]
+  },
+  "two sprays, then two puffs": {
+   "run": ["load", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["ready", "You sprayed at the ground 2 times."]
+   ]
+  },
+  "two sprays, then three puffs": {
+   "run": ["load", "spray", "spray", "puff", "close", "puff", "close", "puff", "close"],
+   "list": [
+    ["ready", "You sprayed at the ground 2 times."],
+    ["press", "You took 3 puffs."]
+   ]
+  },
+  "one spray short, then three puffs": {
+   "run": ["load", "spray", "spray", "spray", "puff", "close", "puff", "close", "puff", "close"],
+   "list": [
+    ["ready", "You sprayed at the ground 3 times."],
+    ["press", "You took 3 puffs."]
+   ]
+  },
+  "three puffs after it was made ready": {
+   "run": ["load", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close", "puff", "close"],
+   "list": [
+    ["press", "You took 3 puffs."]
+   ]
+  },
+  "one spray too many, then two puffs": {
+   "run": ["load", "spray", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": []
+  },
+  "two puffs first, and the sprays after them": {
+   "run": ["load", "puff", "close", "puff", "close", "spray", "spray", "spray", "spray"],
+   "list": [
+    ["ready", "After the first mist, turn, open, press and close three more times."]
+   ]
+  },
+  "breathed in without turning, then all done well": {
+   "run": ["load", "open", "breathe", "close", "spray", "spray", "spray", "spray", "puff", "close", "puff", "close"],
+   "list": [
+    ["turn", "You pressed the button without turning the clear base."]
+   ]
+  }
+ }
+}

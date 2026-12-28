@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Insulin pen, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+  .dial{ display:flex; gap:8px; align-items:center } .dial b{ font-size:26px; font-variant-numeric:tabular-nums; min-width:1.5em; text-align:center } .dial button{ flex:0 0 44px; padding:0; font-size:22px }
+  @container (max-height:640px) or (max-width:499px){ .bubble:has(.dial) .x{ top:-4px } .bubble:has(.dial){ grid-template-columns:1fr auto; grid-auto-flow:dense; gap:4px 10px; padding:8px 12px } .bubble:has(.dial) > *{ grid-column:1/-1 } .bubble:has(.dial) > .lens{ grid-column:1; height:58px } .bubble:has(.dial) > .lens ~ .dial:not(:has(input)){ grid-column:2; flex-direction:column; gap:0; font-size:13px } }       /* a short table: the number stands beside the close-up, so the card leaves the needle end free */
+</style>
+<img class="poster" src="poster.webp" alt="A reusable insulin pen lying flat, with its cap off beside it. The pen is empty, and an insulin cartridge lies on the table.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, lies, play, wait, clamp, calm, el } from '../learning.js';
+
+// The colour of each needle's inner cap and paper tab. This is the only place they are set; the length is always written beside it, because other brands use other colours.
+// 4, 5, 8 and 12.7 mm follow a brand sold in New Zealand; 6 mm is our own choice .
+const CAPS = { 4: '#12904f', 5: '#9c3a94', 6: '#ee8a1d', 8: '#62aadd', 12.7: '#ee4f8b' };
+
+// Every word a student reads. The facts behind them are in the private device notes.
+const W = {
+  heading: "How an insulin pen works",
+  alt: "A reusable insulin pen lying flat, with its cap off beside it. The pen is empty, and an insulin cartridge lies on the table.",
+  finished: "That was the last step. Now try any part yourself, or compare the needle lengths.",
+  phases: ["load a cartridge", "fit a needle", "check the flow", "choose the dose", "give the dose", "put it away"],
+  hints: ["Drag along the pen to pull or push. Drag across it to turn.", "Press and hold the dose button to press it in."],
+  about: ["Needle colours differ between brands. Always read the length.", "Inside, a real pen may differ."],
+  names: {"cart": "Insulin cartridge", "pad": "Skin pad", "bin": "Sharps bin", "needleNew": "New needle, {mm} mm", "needleUsed": "Used needle, {mm} mm"},
+  jobs: {"cart": "A full cartridge holds 300 units. Check it is the correct insulin, with no cracks. When it runs out, take it out, push the piston rod in until it stops, and load a new one the same way.", "pad": "Cut open to show skin, fat and muscle. The fat thickness is only an example.", "bin": "For used needles, needle caps and paper tabs.", "needleNew": "Insulin goes through it. Use a new needle for each injection.", "needleUsed": "This needle has been used. Put it in the bin and fit a new one.", "loose": "Keep the outer needle cap for safe disposal. The other pieces go in the bin."},
+  do: {"capOff": "Pull cap off", "capOn": "Push cap on", "holderOff": "Twist holder off", "holderOn": "Twist holder on", "rodIn": "Push rod in", "cartOut": "Slide cartridge out", "cartIn": "Slide cartridge in", "renew": "Get a new cartridge", "tabOff": "Pull tab off", "needleOn": "Screw needle on", "needleOff": "Unscrew needle", "outerOff": "Pull outer cap off", "outerOn": "Put outer cap on", "innerOff": "Pull inner cap off", "innerOn": "Put inner cap on", "pull": "Pull button out", "less": "1 unit less", "more": "1 unit more", "press": "Hold to press", "insert": "Put in skin pad", "withdraw": "Take needle out", "toBin": "Put in bin"},
+  why: {"screwedNeedle": "The needle is screwed on. Turn it to take it off.", "tight": "This is already tight. Turn it the other way to loosen it.", "capInWay": "The pen cap is in the way. Pull it off first.", "holderFirst": "The cartridge is inside the holder. Twist the holder off the pen first.", "goesIn": "The cartridge goes inside the holder. Twist the holder off the pen first.", "rodOut": "The piston rod sticks out too far. Push it in, then fit the holder.", "noCartNeedle": "There is no cartridge for the needle to screw onto. Put one in first.", "tabInWay": "The paper tab is still on the needle. Pull it off first.", "needleThere": "A needle is already on the pen. Unscrew it first.", "needleHolds": "The needle is screwed onto the cartridge and holds it in. Unscrew the needle first.", "buttonIn": "The dose button is still in. Pull it out first.", "zero": "The window shows 0. Turn the dose button first.", "max": "60 units is the most you can choose. Turn back for a smaller dose.", "min": "The window shows 0. It cannot go lower.", "noNeedlePress": "There is no needle, so insulin has no way out. Fit a needle first.", "capsOn": "A cap still covers the needle. Pull it off first.", "noNeedleSkin": "There is no needle on the pen. Fit one first.", "outerInWay": "The outer needle cap is too long for the pen cap. Unscrew the needle first.", "longNeedle": "This needle is too long for the pen cap to close. Unscrew the needle first.", "inSkin": "The needle is in the skin pad. Take it out first.", "binOnly": "This bin takes only needles, needle caps and paper tabs.", "empty": "The cartridge is empty. Fit a new one. A real pen may differ here.", "noHolderCap": "The holder is off, so the pen cap has nothing to cover. Fit the holder."},
+  caution: {"noCheck": {"what": "The dose went in without a flow check.", "why": "Without the check, the person may not get the full dose."}, "gap": {"what": "No flow check. {n} of the units only closed the gap.", "why": "Those units did not reach the skin. The person may not get the full dose."}, "noFlow": {"what": "You gave the dose before any insulin came out in the check.", "why": "Repeat the check until insulin comes out."}, "reused": {"what": "You fitted a used needle again.", "why": "A used needle raises the risk of contamination, infection, blockage and an inaccurate dose."}, "muscle": {"what": "The {mm} mm needle went through the fat into the muscle.", "why": "Insulin is meant for the fat under the skin."}, "notZero": {"what": "The needle came out while the window still showed {n}.", "why": "Press until the window shows 0."}, "ranOut": {"what": "The cartridge ran out with {n} units still to give.", "one": "The cartridge ran out with 1 unit still to give.", "why": "The person did not get the full dose."}, "early": {"what": "The needle came out at a count of {n}.", "why": "Count slowly to 6 first."}, "stored": {"what": "You put the pen cap on over a needle.", "why": "Do not store the pen with a needle on."}},
+  said: {"flowNone": "No insulin came out. There is still a gap. Check again.", "flowYes": "Insulin came out of the needle. The flow check is finished.", "hidden": "Insulin came out inside the needle cap, so you cannot see the flow.", "given": "Units given into the skin pad: {n}", "counting": "Count slowly: {n}", "counted": "You reached 6. You can take the needle out now.", "click": "Click. The holder is on."},
+  depth: {"fat": "The {mm} mm needle tip is in the fat.", "muscle": "The {mm} mm needle tip is in the muscle, under the fat."},
+  fatLabel: "Fat thickness (example)",
+  paper: "Avoid needles of 8 mm or longer.",
+  tour: {"steps": {"holderOffNeedle": {"do": "Unscrew the old needle first.", "why": "It is screwed onto the cartridge and holds it in."}, "capOff": {"do": "Pull off the pen cap.", "why": "It protects the insulin from light, so keep it."}, "holderOff": {"do": "Twist the cartridge holder off the pen.", "why": "The cartridge goes inside it.", "full": "The cartridge is inside it."}, "cartOut": {"do": "Slide the cartridge out of the holder.", "why": ""}, "renew": {"do": "Get a new cartridge.", "why": "There is not enough insulin left in this one."}, "rodIn": {"do": "Push the piston rod in until it stops.", "why": "If it sticks out too far, the holder cannot go on."}, "cartIn": {"do": "Slide the cartridge in, threaded end first.", "why": "The needle screws onto the threaded end."}, "holderOn": {"do": "Twist the holder on until it clicks.", "why": "There is still a gap. The flow check closes it."}, "pickNeedle": {"do": "Choose a new needle. Pull off its paper tab.", "why": "The tab covers the end that goes onto the pen."}, "needleOn": {"do": "Push the needle straight on. Turn it until it is tight.", "why": ""}, "outerOff": {"do": "Pull off the outer needle cap and keep it.", "why": "You need it to dispose of the needle safely."}, "innerOff": {"do": "Pull off the inner needle cap. Put it in the bin.", "why": ""}, "pull": {"do": "Pull out the dose button.", "why": "It must be out before you can turn it."}, "dial2": {"do": "Turn the dose button until the window shows 2.", "why": "The flow check uses 2 units."}, "press2": {"do": "Press to 0. Repeat with 2 units until insulin comes out.", "why": "Without this check, the person may not get the full dose."}, "dial14": {"do": "Pull the button out. Turn it until the window shows 14.", "why": "If you turn too far, you can turn back."}, "insert": {"do": "Put the needle into the skin pad.", "why": "Insulin is meant for the fat under the skin."}, "press14": {"do": "Press and hold until the window shows 0.", "why": ""}, "count": {"do": "Keep the needle in. Count slowly to 6.", "why": "Count before you take the needle out."}, "withdraw": {"do": "Take the needle out of the skin pad.", "why": ""}, "outerOn": {"do": "Put the outer cap back over the needle.", "why": "It covers the needle for safe disposal."}, "needleOff": {"do": "Unscrew the needle.", "why": "Do not store the pen with a needle on."}, "bin": {"do": "Put the needle in the sharps bin.", "why": "Use a new needle for each injection."}, "capOn": {"do": "Push the pen cap back on.", "why": "It protects the insulin from light."}}},
+  colours: {"pen": "Pen colour", "band": "Band colour"},
+  parts: {"cap": {"name": "Pen cap", "job": "Covers the cartridge end of the pen. When it is on, it protects the insulin from light."}, "clip": {"name": "Cap clip", "job": "A strip along the side of the pen cap. It comes off with the cap."}, "holder": {"name": "Cartridge holder", "job": "Holds the insulin cartridge. Twist it off to change the cartridge. Twist it on until it clicks."}, "scale": {"name": "Insulin scale", "job": "Marks beside the insulin. A full cartridge holds 300 units."}, "thread": {"name": "Threaded end", "job": "The needle screws on here. This end goes into the holder first."}, "band": {"name": "Coloured band", "job": "A ring of colour on the cartridge. The colours here are only examples. Always check the cartridge is the correct insulin."}, "insulin": {"name": "Insulin cartridge", "job": "Holds 3 mL of insulin, with 100 units in each mL. Check the insulin looks as it should. Check the cartridge for cracks or damage."}, "piston": {"name": "Piston", "job": "Sits inside the cartridge, at the end away from the needle. The piston rod should touch it, with no gap."}, "body": {"name": "Pen body", "job": "Holds the piston rod, the dose window and the dose button. The cartridge holder twists onto it."}, "window": {"name": "Dose window", "job": "Shows the dose you choose. The pointer marks the number to read."}, "button": {"name": "Dose button", "job": "Pull it out, turn it to choose the dose, then press it to inject. It moves in 1 unit steps, up to 60 units."}, "rod": {"name": "Piston rod", "job": "It may stick out when the holder is off. Push it in until it stops before you load a new cartridge."}, "outer": {"name": "Outer needle cap", "job": "The larger cap. Pull it off and keep it, so you can dispose of the needle safely."}, "inner": {"name": "Inner needle cap", "job": "The small cap over the needle. Pull it off and throw it away."}, "needle": {"name": "Needle", "job": "Insulin goes through it. Use a new one for each injection. Needles come in five lengths, from 4 mm to 12.7 mm."}, "tab": {"name": "Paper tab", "job": "Covers the open end of a new needle. Remove it before you fit the needle."}},
+  long: {"what": "You fitted the 12.7 mm needle.", "why": "Its tip can reach muscle, where insulin is absorbed less predictably, and it hurts more than a 4 mm needle."},
+  longIn: {"what": "The 12.7 mm needle went through the fat into the muscle.", "why": "Insulin is absorbed less predictably in muscle, and this needle hurts more than a 4 mm one."},
+  muscle8: {"what": "The {mm} mm needle went through the fat into the muscle.", "why": "Insulin is meant for the fat. In muscle, it is absorbed less predictably."},
+  card127: "12.7 mm needles are not recommended for any patient.",
+  card8: "Avoid needles of 8 mm or longer.",
+  inside: {"rod": {"name": "Piston rod", "job": "Pushes the piston. How far the rod moves sets the dose: 1 unit is 0.01 mL of insulin."}, "nut": {"name": "Nut and its tube", "job": "As you set the dose, it winds back along the rod and the rod stays still. As you press, it returns to its stop and takes the rod with it."}, "gears": {"name": "Gear wheels", "job": "As you press, they roll between the two toothed strips. This moves the rod half as far as the button."}, "still": {"name": "Fixed toothed strip", "job": "Never moves along the pen. The gear wheels roll along it."}, "moving": {"name": "Moving toothed strip", "job": "Goes in and out with the dose button. As you press, it rolls the gear wheels."}, "tube": {"name": "Inner tube", "job": "Turns with the dose button as you set the dose, and turns the nut. As you press, it slides without turning."}, "click": {"name": "Click ring", "job": "Does not turn. The inner tube turns over its teeth, with one click for each unit."}, "drum": {"name": "Number drum", "job": "Winds out as you set the dose. As you press, it turns back to 0."}, "core": {"name": "Middle tube", "job": "Does not move. The number drum winds along its thread."}},
+  opening: "Start by loading the cartridge.",
+  // "Try it without help": only the words the page does not have yet. The rest are the tour's and the caution notes' own. All of it is approved wording
+  run: {"task": "Give 14 units with the insulin pen.", "why": {"pickNeedle": "Insulin goes through the needle. A used one raises the risk of infection, blockage and an inaccurate dose.", "dial14": "The task was 14 units.", "press14": "Until it shows 0, the person has not had the full dose.", "outerOn": "This helps prevent a needle injury."}, "wrong": {"what": "You chose {n} units.", "one": "You chose 1 unit."}, "tried": {"noNeedlePress": "You tried to press the dose button with no needle on the pen.", "noNeedleSkin": "You tried to put the pen in the skin with no needle on it.", "capOverNeedle": "You tried to put the pen cap on over a needle."}},
+  // What stays, in a run, of the words that would give a step away
+  cut: {"flowNone": "No insulin came out.", "flowYes": "Insulin came out of the needle.", "hidden": "Insulin came out inside the needle cap.", "needleNew": "Insulin goes through it.", "needleUsed": "This needle has been used.", "button": "It moves in 1 unit steps, up to 60 units.", "bin": "", "loose": ""},
+  window: "Dose window",
+  layers: ["Skin", "Fat", "Muscle"]
+};
+const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k]), brief = (k, t) => B.alone.on ? W.cut[k] : t;
+
+// ---- the pen, in mm; the same numbers as SPEC in build.py. u runs along the pen, from the needle to the button; v runs across the table ----
+const FRONT = -59.9, UNIT = 10 / (Math.PI * 4.6 ** 2), EMPTY = FRONT - 4.6 + 2 + 8.7, PLUG = 8.2, GAP = 3, FULL = 300, STOP = EMPTY + FULL * UNIT + PLUG + GAP * UNIT, OUT = 2 * UNIT, ROLL = 1.9, PINS = 49.8, TILT = -75 * Math.PI / 180, TURN = 15 * Math.PI / 180, PULL = 3.8, TWIST = Math.PI / 3, NOSE = FRONT - .05 - 11.3;
+const LENGTHS = [4, 5, 6, 8, 12.7], SKIN = 2.2, LAYERS = { thin: 5, thick: 12 }, COUNT = 6, MOST = 60, PADW = 22, DEEP = 26, TABLE = -9;
+// The ground each part covers, measured on the model, from its own origin: [along from, to, across from, to].
+const FOOT = { cap: [-84.6, 0, -8.1, 8.1], holder: [-59.9, 10.4, -7.3, 7.3], cart: [-64.5, 3.5, -5.9, 5.9], capped: [-86.8, -60, -10.7, 10.7], bare: [-84, -60, -8.1, 8.1], outer: [-88, -60, -7.6, 7.6], inner: [-85, -67.8, -4.9, 4.9], tab: [-68.6, -51.2, -24.5, 8.8], bin: [-13.8, 13.8, -13.8, 13.8], pen: [-72, 82, -9, 9] };
+const SPOT = {}; let PADU = -112;
+
+const B = openBench({ ...W, start: W.opening, links: [{ name: 'Healthify: insulin pens', url: 'https://healthify.nz/medicines-a-z/i/insulin-pens' }, { name: 'Diabetes New Zealand: insulin pens', url: 'https://www.diabetes.org.nz/diabetes-supplies-insulin-pens' }], least: { long: 246, wide: 114, mid: -19 }, floor: TABLE }), { stage, table, rig, bench, tour, put, world, across, axis, redraw, changed, home, settle, hold, letGo, carry } = B, attempt = (why, run, aside) => B.attempt(why, async () => { s.msg = ''; await run(); }, aside);
+const model = await loadModel('insulin-pen'); rig.add(model);
+const paint = {}, P = n => model.getObjectByName(n), clear = { insulin: 1, glass: 2, clear: 3, lens: 4 };
+model.traverse(o => { if (!o.isMesh) return; const m = o.material; paint[m.name] = m; o.castShadow = ['cap_tube', 'cap_end', 'body_tube', 'holder_shell', 'knob', 'plug', 'rod_head', 'tab_paper', 'tab_grip', 'hub', 'inner_cap', 'inner_cap_12_7', 'glass'].includes(o.name); if (clear[m.name]) { m.depthWrite = false; o.renderOrder = clear[m.name]; } });
+paint.steel.color.set('#6f757b'); Object.assign(paint.pen, { metalness: .55, roughness: .36 });
+paint.clear.opacity = .16; const tint = Object.fromEntries(LENGTHS.map(L => [L, new THREE.MeshStandardMaterial({ color: CAPS[L], roughness: .45, side: THREE.DoubleSide })])), colour = (o, L) => o.traverse(m => { if (m.isMesh) m.material = tint[L]; });
+const named = (o, id) => { o.userData.id = id; return o; }, steelName = L => L === 4 ? 'steel' : `steel_${String(L).replace('.', '_')}`;
+for (const [n, id] of Object.entries({ cap: 'cap', holder: 'holder', body: 'pen', dial: 'pen', button: 'button', rod: 'rod', nut: 'pen', carrier: 'pen', core: 'pen', click: 'pen', glide: 'pen', gearbox: 'pen', cartridge: 'cart', piston: 'cart', insulin: 'cart', needle: 'x', outer: 'x', inner: 'x', tab: 'x' })) named(P(n), id);
+const copy = (n, id) => { const o = P(n).clone(true); model.add(o); return named(o, id); };
+const CART = ['cartridge', 'piston', 'insulin'].map(P);
+
+// The skin pad, cut open along the needle, with a ruler; and the sharps bin.
+for (const n of ['inner', 'tab']) colour(P(n), 4);
+const pad = named(new THREE.Group(), 'pad'), WIDE = PADW * 2, art = document.createElement('canvas'); art.width = 1056; art.height = 624; const face = new THREE.CanvasTexture(art); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 8; let drawn = '';
+{ const b = new THREE.Mesh(new THREE.BoxGeometry(WIDE, DEEP, 8.3), new THREE.MeshStandardMaterial({ color: '#d9ab8c', roughness: .8 })), f = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, DEEP), new THREE.MeshBasicMaterial({ map: face, toneMapped: false })); b.position.set(0, -DEEP / 2, -4.6); f.position.set(0, -DEEP / 2, -.4); b.castShadow = true; pad.add(b, f); pad.rotation.z = -Math.PI / 2; pad.position.x = PADU; rig.add(pad); }
+function slice(fat, flat) {
+  if (drawn === fat + '' + flat) return; drawn = fat + '' + flat; const g = art.getContext('2d'), s = art.width / WIDE, a = SKIN * s, b = (SKIN + fat) * s, w = art.width, h = art.height;
+  g.fillStyle = '#e2b496'; g.fillRect(0, 0, w, a); g.fillStyle = '#f2dc9c'; g.fillRect(0, a, w, b - a); g.fillStyle = '#b5594f'; g.fillRect(0, b, w, h - b);
+  g.strokeStyle = '#dcbf74'; g.lineWidth = 2; for (let y = a + 16, k = 0; y < b - 8; y += 27, k++) for (let x = (k % 2) * 17; x < w; x += 34) { g.beginPath(); g.arc(x, y, 14, 0, 7); g.stroke(); }       // round fat cells, long muscle fibres: told apart without colour
+  g.strokeStyle = '#93443b'; g.lineWidth = 3; for (let y = b + 14; y < h; y += 15) { g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 66) g.lineTo(x, y + 4 * Math.sin(x / 70 + y)); g.stroke(); }
+  g.strokeStyle = '#2f2d2a'; g.lineWidth = 3; for (const y of [a, b]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.fillStyle = '#fffdf8'; g.fillRect(w - 118, 0, 118, h); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const word = (t, x, y, size, back) => { g.save(); g.translate(x, y); if (flat) g.rotate(-Math.PI / 2); g.font = `700 ${size}px system-ui,sans-serif`; const q = g.measureText(t).width; if (back) { g.fillStyle = '#fffdf8'; g.fillRect(-q / 2 - 10, -size * .6, q + 20, size * 1.2); } g.fillStyle = '#2f2d2a'; g.fillText(t, 0, 0); g.restore(); };
+  if (!flat) word(W.layers[0], 100, a / 2, 40, true); word(W.layers[1], flat ? 60 : 100, (a + b) / 2, flat ? 44 : 52, true); word(W.layers[2], flat ? 110 : 120, b + (flat ? 120 : 66), 52, true);
+  for (let mm = 1; mm < DEEP; mm++) { const five = mm % 5 === 0; g.fillStyle = '#2f2d2a'; g.fillRect(w - 118, mm * s - 1.5, five ? 34 : 18, 3); if (five) word(mm, w - 42, mm * s, 36); } word('mm', w - 56, 26, 28); face.needsUpdate = true;
+}
+const bin = named(new THREE.Group(), 'bin'); { const skin = new THREE.MeshStandardMaterial({ color: '#5b6670', roughness: .5 }), o = new THREE.Shape(), r = 13, k = 4; o.moveTo(-r + k, -r); o.lineTo(r - k, -r); o.quadraticCurveTo(r, -r, r, -r + k); o.lineTo(r, r - k); o.quadraticCurveTo(r, r, r - k, r); o.lineTo(-r + k, r); o.quadraticCurveTo(-r, r, -r, r - k); o.lineTo(-r, -r + k); o.quadraticCurveTo(-r, -r, -r + k, -r);
+  const b = new THREE.Mesh(new THREE.ExtrudeGeometry(o, { depth: 14, bevelSize: .8, bevelThickness: .8, bevelSegments: 2, curveSegments: 40 }), skin), d = new THREE.Mesh(new THREE.CircleGeometry(9, 40), new THREE.MeshBasicMaterial({ color: '#1b1e21' })); b.position.z = TABLE + .8; d.position.z = TABLE + 15.7; const lip = new THREE.Mesh(new THREE.TorusGeometry(9.3, .7, 10, 48), new THREE.MeshStandardMaterial({ color: '#8d98a1', roughness: .4 })); lip.position.z = TABLE + 15.7; bin.add(lip); b.castShadow = true; bin.add(b, d); rig.add(bin); }
+const wetPaint = new THREE.MeshStandardMaterial({ color: '#4d8fb0', transparent: true, opacity: .8, roughness: .2 }), ball = (r, x, y) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), wetPaint); m.position.set(x, y, 0); m.userData.ghost = true; return m; };
+const jet = new THREE.Group(); for (let i = 0; i < 9; i++) jet.add(ball(.5 - i * .02, -1 - i * 2.1, Math.sin(i * 1.1) * .25 + i * i * .05)); rig.add(jet); const blobs = Array.from({ length: 6 }, () => { const m = ball(1, 0, 0); rig.add(m); return m; });
+
+// ---- where things belong: worked out from the size of the table, with the pen in the clear middle ----
+function spots() {
+  const slim = stage.inset.side < 30, w = table.side, up = upright(), word = table.px(20);
+  const a = Math.min(table.more.long, 150), b = Math.min(table.more.wide, 130), side = -31 - b * .3; PADU = table.lo + 30;
+  Object.assign(SPOT, { cap: [90.3 + a * .25, side], cart: [-10 - a * .1, side], bin: [table.lo + 18, -42 - b * .35], rack: i => [table.hi + 54 - (33 + a * .15) * i, table.side - (table.upright ? Math.max(27, 11 + table.px(77 - stage.inset.side)) : 27)], holder: [-47 - a * .12, 0], outer: [-21 - a * .2, 33 + b * .1], inner: [-24 - a * .2, 16 + b * .1], tab: [-34 - a * .2, -27 - b * .1], needle: [-4 - a * .1, 26 + b * .1] });
+  if (slim) {       // a phone: from edge to edge. The needles' labels stand at one edge, the cap and the cartridge in a row near the other, the skin pad and the bin at the foot
+    PADU = table.lo + 26.5 + (up ? word : 0); const rack = up ? w - 11 - table.px(70) : w - 11 - word, first = table.hi + 57.6, step = Math.min(33 + a * .15, 46), col = -w + (up ? table.px(58) : 5.9 + table.px(20)), at = (f, u, v) => table.clear([u, v], f);
+    Object.assign(SPOT, { cap: at(FOOT.cap, table.hi - 2, col), cart: at(FOOT.cart, up ? -10 - a * .1 : Math.max(-10 - a * .1, table.lo + 140), col), rack: i => [first - step * i, rack], holder: [Math.max(-47 - a * .06, PADU + 60.5), 0],
+      bin: up ? [table.lo + 14 + word, col] : [table.lo + 50, -w + 14 + word], outer: [PADU + 86, (rack + 26) / 2 + 8], inner: [PADU + 88, 18], tab: [PADU + 74, -w / 2 + 2], needle: [PADU + 112, (rack + 26) / 2] });
+  }
+  pad.position.x = PADU; bin.position.set(...SPOT.bin, 0);
+}
+// ---- what is on the table ----
+let s, serial = 0, fine = null, padWas = PADU;
+const needleNodes = new Map();
+function newNeedle(mm, i) {       // a new needle in its place in the row, with both caps and its paper tab
+  const n = { id: `n${++serial}`, mm, i, at: 'rack', k: 0, used: false, u: SPOT.rack(i)[0], v: SPOT.rack(i)[1], tab: { on: true }, outer: { on: true }, inner: { on: true } }, long = mm > 12, make = (kind, id) => copy(kind, id);
+  const hub = make('needle', n.id), outer = make('outer', `${n.id}.outer`), inner = make('inner', `${n.id}.inner`), tab = make('tab', `${n.id}.tab`);
+  hub.traverse(o => { if (o.name.startsWith('steel')) o.visible = o.name === steelName(mm); }); for (const g of [outer, inner]) g.traverse(o => { if (!o.isMesh) return; o.visible = o.name.endsWith('12_7') === long; if (g === outer) o.castShadow = true; }); colour(inner, mm); colour(tab, mm);
+  needleNodes.set(n.id, { hub, outer, inner, tab }); return n;
+}
+function fresh() {
+  for (const q of needleNodes.values()) for (const o of Object.values(q)) o.removeFromParent(); needleNodes.clear();
+  return { pen: { u: 0, v: 0 }, in: false, deep: 0, cap: { on: false, u: SPOT.cap[0], v: SPOT.cap[1] }, holder: { on: true, k: 0, u: 0, v: 0 }, cart: { at: 'table', units: FULL, u: SPOT.cart[0], v: SPOT.cart[1] }, adv: 0, pull: 0, dose: 0, done: 0, fat: LAYERS.thin,
+    needles: LENGTHS.map(newNeedle), flow: false, checked: false, pressed: false, zeroAt: 0, held: 0, wet: 0, blobs: [], msg: '', gave: 0, ran: false,
+    // For the end list of a run, what the table no longer shows by then: units pressed with the needle in the skin (put, those that closed the gap too) and in the window when it last came out (left); was the button pressed with 14 in the window (chose), did the needle
+    // come out before 0 (cut), what the window showed when the insulin ran out in the skin (dry), has a needle been on the pen (worn), one gone in the bin (binned), a used one come off without its outer cap (bared), and has a dose without a flow check been told of (told)
+    put: 0, left: null, chose: false, cut: false, dry: 0, worn: false, binned: false, bared: false, told: false };
+}
+const cart = () => s.cart.at === 'holder' ? s.cart : undefined, fitted = () => s.needles.find(n => n.at === 'pen'), room = c => FULL + GAP - c.units - s.adv, gap = () => cart() ? Math.max(0, room(cart())) : Infinity, find = id => s.needles.find(n => n.id === id);
+const hp = () => s.holder.on ? s.pen : s.holder, np = n => n.at === 'pen' ? hp() : n, bare = n => n && !n.outer.on && !n.inner.on;
+const near = n => n.outer.on ? NOSE + .05 - 14.6 - (n.mm > 12 ? 3 : 0) : n.inner.on ? NOSE - 10.4 - (n.mm > 12 ? 4 : 0) : NOSE - n.mm;       // the foremost point of the pen with this needle on
+
+// ---- how it looks: lay() says where the state puts every part ----
+const low = { cap: -.8, cart: -3, needle: -1.3, inner: -4 }, show = apart => { for (const n of ['needle', 'outer', 'inner', 'tab']) P(n).visible = apart; for (const q of needleNodes.values()) for (const o of Object.values(q)) o.visible = !apart; slice(s.fat, !upright()); jet.visible = !apart && s.wet > 0 && !!fitted(); if (jet.visible) jet.position.set(hp().u + NOSE - fitted().mm, hp().v, 0); blobs.forEach((m, i) => { const b = s.blobs[i]; m.visible = !apart && !!b; if (b) { m.position.set(b.u, b.v, -.2); m.scale.setScalar(.35 + .55 * Math.cbrt(b.units)); } }); };
+// The dose mechanism. Every part follows from four numbers: the dose, how far the rod has come, how far the dial has been turned in all, and the pull on the button.
+const INSIDE = ['nut', 'carrier', 'core', 'click', 'glide', 'gearbox'], shown = {};
+function works(step) {
+  const now = { dose: s.dose, adv: s.adv, turned: s.done + s.dose, pull: s.pull }; let more = false; if (shown.of !== s) { shown.of = s; for (const k in now) shown[k] = now[k]; }
+  for (const k in now) { const d = now[k] - shown[k]; if (Math.abs(d) < .002) shown[k] = now[k]; else { shown[k] += d * step; more = true; } }
+  const body = P('body'), at = (n, u, rx = 0) => put(P(n), u, 0, 0, rx, { on: body }), { dose, adv, turned, pull } = shown, round = -TURN * turned, part = turned - Math.floor(turned), climb = UNIT * dose;
+  at('dial', 2 * climb, -TURN * dose); at('button', PULL * pull + 2 * climb, round); at('rod', STOP - adv * UNIT); for (const n of [...INSIDE, 'drum_end']) P(n).visible = !!B.inside; if (!B.inside) return more;
+  at('nut', climb, -TURN * (adv + dose)); at('carrier', climb, round - TILT); at('gearbox', 0, round - TILT); at('glide', 2 * climb, round - TILT); at('core', 0); at('click', 2 * climb - .7 * Math.min(part, 1 - part)); P('gears').rotation.y = -climb / ROLL; return more;       // the ring gives way as the teeth ride over it
+}
+function lay(step) {
+  show(false); const pen = s.pen, h = hp(), hz = s.holder.on ? 0 : -1.6;
+  put(P('body'), pen.u, pen.v); const more = works(step);
+  put(P('holder'), h.u, h.v, hz, -TWIST * s.holder.k); s.cap.on ? put(P('cap'), pen.u, pen.v) : put(P('cap'), s.cap.u, s.cap.v, low.cap);
+  { const c = s.cart, at = c.at === 'holder' ? h : c, z = c.at === 'holder' ? hz : low.cart, [a, b, d] = CART; put(a, at.u, at.v, z); put(b, at.u + EMPTY + c.units * UNIT, at.v, z); put(d, at.u + EMPTY, at.v, z, 0, { sx: Math.max(.001, c.units * UNIT - .02) }); }
+  for (const n of s.needles) {
+    const q = needleNodes.get(n.id), on = n.at === 'pen', at = np(n), u = at.u - (on ? 1.7 * n.k : 0), z = on ? hz : n.outer.on ? low.needle : -3.4, rx = on ? -4 * Math.PI * n.k : .9; put(q.hub, u, at.v, z, rx);
+    for (const [k, zz] of [['outer', low.needle], ['inner', low.inner]]) { const c = n[k]; put(q[k], c.on ? u : c.u, c.on ? at.v : c.v, c.on ? z : zz, c.on ? rx : 0, { hide: c.gone }); }
+    const t = n.tab; t.on ? put(q.tab, u, at.v, z, on ? rx : 1.35) : put(q.tab, t.u, t.v, TABLE + .4, 0, { ry: Math.PI / 2, hinge: FRONT, hide: t.gone }); if (n.binned) for (const k of ['hub', 'outer', 'inner', 'tab']) if (k === 'hub' || n[k].on) B.goal.get(q[k]).s = 0;
+  }
+  return more;
+}
+// Take apart, on the same bench: the pen comes apart where it lies, and one needle comes apart in the row.
+function pieces() {
+  show(true); for (const n of [...INSIDE, 'drum_end']) P(n).visible = false; for (const [n, on] of [['steel', 1], ...LENGTHS.slice(1).map(L => [steelName(L), 0]), ['outer_cap', 1], ['inner_cap', 1], ['outer_cap_12_7', 0], ['inner_cap_12_7', 0]]) P(n).visible = !!on; const to = (n, u, v, more = {}) => put(P(n), u, v, more.z || 0, 0, more), b = Math.min(table.more.wide, 130) * .1, a = Math.min(table.more.long, 150) * .12, L = 8.5 + b, D = -9.5 - b, c = s.cart, row = SPOT.rack(0)[1], N = (i, mid) => SPOT.rack(i)[0] - 74 - mid;
+  to('body', -20, L); to('dial', -20, L); to('button', 22 + a, L); to('holder', -48 - a, L); to('rod', -15, D); to('cartridge', -40.5, D); to('insulin', -40.5 + EMPTY, D, { sx: Math.max(.001, c.units * UNIT - .02) }); to('piston', -31, D);
+  to('cap', ...SPOT.cap, { z: low.cap });
+  to('outer', N(0, -72), row, { z: low.needle }); to('inner', N(1, -74.5), row, { z: low.inner }); to('needle', N(2, -66), row, { z: -3.4 }); to('tab', N(3, FRONT), row + 14, { z: TABLE + .4, ry: Math.PI / 2, hinge: FRONT });
+}
+// ---- what lies loose, with the ground it covers and its home, or the place it would like best; and the ground that is always kept ----
+const upright = () => table.upright, words = (n, w) => upright() ? [-73 - table.px(10), -73 + table.px(10), 9, 11 + table.px(w)] : [-73 - table.px(w / 2), -73 + table.px(w / 2), 9, 11 + table.px(20)], needleFoot = n => n.outer.on ? FOOT.capped : FOOT.bare;
+const cartWords = () => upright() ? [-65 - table.px(24), -65, -table.px(57), table.px(57)] : [-30 - table.px(70), -30 + table.px(70), -7 - table.px(20), -7];
+function ground() {
+  const l = [[PADU - DEEP - table.px(26), PADU, -PADW, PADW], [PADU, 82, -9, 9], lies(SPOT.bin, FOOT.bin), lies(SPOT.bin, upright() ? [-14 - table.px(24), -14, -table.px(46), table.px(46)] : [-table.px(46), table.px(46), -14 - table.px(24), -14]), lies(SPOT.cap, FOOT.cap)]; if (!upright()) l.push([PADU - DEEP / 2 - table.px(40), PADU - DEEP / 2 + table.px(40), -PADW - table.px(24), -PADW]);
+  for (const f of [FOOT.cart, cartWords()]) l.push(lies(SPOT.cart, f)); if (s.pen.share) l.push(lies([s.pen.u, s.pen.v], FOOT.pen)); return l;
+}
+function loose() {
+  const l = [], add = (it, foot, home, near, words) => l.push({ it, foot, home, near, words }); if (!s.cap.on) add(s.cap, FOOT.cap, SPOT.cap); if (!s.holder.on) add(s.holder, FOOT.holder, besidePen()); if (!cart()) add(s.cart, FOOT.cart, SPOT.cart, null, cartWords());
+  for (const n of s.needles) { if (n.at !== 'pen' && !n.lost && !n.binned) add(n, needleFoot(n), n.at === 'rack' && SPOT.rack(n.i), SPOT.needle, words(FOOT.bare, 72)); for (const k of ['outer', 'inner', 'tab']) if (!n[k].on && !n[k].gone) add(n[k], FOOT[k], null, SPOT[k]); } return l;
+}
+const besidePen = () => table.clear([s.pen.u + SPOT.holder[0], s.pen.v], FOOT.holder), beside = () => home(s.holder, besidePen());
+function moved() {       // the table has changed size: the pen and the skin pad go first
+  const p = s.pen; for (const b of s.blobs) b.u += PADU - padWas; padWas = PADU; if (s.in) p.u = PADU - NOSE; else if (p.share) { [p.u, p.v] = table.back(p.share, FOOT.pen); if (Math.abs(p.v) < PADW + 6) p.u = Math.max(p.u, PADU + 88); } else p.u = p.v = 0;
+}
+
+// ---- what can be done. Each returns why not, in words, or does it ----
+const no = W.why, T = 260;
+const can = {
+  capOff: () => s.in ? no.inSkin : null, capOn: () => { const n = fitted(); return s.in ? no.inSkin : !s.holder.on ? no.noHolderCap : n?.outer.on ? no.outerInWay : n?.mm > 12 ? no.longNeedle : null; },
+  holderOff: () => s.in ? no.inSkin : s.cap.on ? no.capInWay : null, holderOn: () => { const c = cart(); return (c ? room(c) < -.01 : s.adv > FULL + GAP) ? no.rodOut : null; }, rodIn: () => null,
+  cartOut: () => s.holder.on ? no.holderFirst : fitted() ? no.needleHolds : null, cartIn: () => s.holder.on ? no.goesIn : null,
+  needleOn: n => n.tab.on ? no.tabInWay : fitted() ? no.needleThere : s.cap.on ? no.capInWay : !cart() ? no.noCartNeedle : null, needleOff: () => s.in ? no.inSkin : s.cap.on ? no.capInWay : null, off: () => s.in ? no.inSkin : s.cap.on ? no.capInWay : null,
+  insert: () => { const n = fitted(); return s.cap.on ? no.capInWay : !n || !s.holder.on ? no.noNeedleSkin : !bare(n) ? no.capsOn : null; },
+  press: () => { const c = cart(); return !s.pull ? no.buttonIn : !s.dose ? no.zero : s.holder.on && c && !fitted() ? no.noNeedlePress : s.holder.on && c && c.units <= 0 ? no.empty : null; },
+};
+const leaveRow = (n, held) => {       // a new needle takes its place in the row; this one moves aside, unless a finger has it
+   if (n.at === 'rack') { n.at = 'table'; s.needles.push(newNeedle(n.mm, n.i)); if (!held) settle(n); } };
+const act = {
+  async capOff() { await play(T, k => { s.cap.on = false; s.cap.u = s.pen.u - 90 * k; s.cap.v = s.pen.v; redraw(); }); home(s.cap, SPOT.cap); redraw(); await wait(T); },
+  async capOn() { const n = fitted(); s.cap.u = s.pen.u - 92; s.cap.v = s.pen.v; redraw(); await wait(T * 2); await play(T * 1.4, k => { s.cap.u = s.pen.u - 92 * (1 - k); redraw(); }); s.cap.on = true; if (n) bench.caution('stored', W.caution.stored.what, W.caution.stored.why, 'cap'); },
+  async holderOff(k0 = 0) { await play(T * 2 * (1 - k0) + 1, k => { s.holder.k = k0 + (1 - k0) * k; redraw(); }); Object.assign(s.holder, { on: false, u: s.pen.u - 4, v: s.pen.v }); await play(T, k => { s.holder.u = s.pen.u - 4 + (SPOT.holder[0] + 4) * k; s.holder.k = 1 - k; redraw(); }); beside(); redraw(); },
+  async holderOn() { const h = s.holder; h.u = s.pen.u - 22; h.v = s.pen.v; h.k = 1; redraw(); await wait(T * 1.6); await play(T, k => { h.u = s.pen.u - 22 * (1 - k); redraw(); }); h.on = true; await play(T * 2, k => { h.k = 1 - k; redraw(); }); B.sound('click', { rate: .7 }); say(W.said.click); },
+  async rodIn() { const a = s.adv; await play(T * 2, k => { s.adv = a * (1 - k); redraw(); }); s.flow = s.checked = false; },
+  async cartOut() { const c = s.cart; c.at = 'table'; c.v = hp().v; const u = hp().u; await play(T, k => { c.u = u + 40 * k; redraw(); }); home(c, SPOT.cart); redraw(); await wait(T * 1.6); },
+  async cartIn() { const c = s.cart, h = s.holder; c.u = h.u + 74; c.v = h.v; redraw(); await wait(T * 1.8); await play(T * 1.6, k => { c.u = h.u + 74 * (1 - k); redraw(); }); c.at = 'holder'; s.flow = s.checked = false; },
+  async renew() { const c = s.cart, v = c.v, off = table.side + 40; await play(T * 2, k => { c.v = v - (off + v) * k; redraw(); }); c.units = FULL; await wait(T); await play(T * 2, k => { c.v = v - (off + v) * (1 - k); redraw(); }); home(c, SPOT.cart); redraw(); },       // off the table with the old one before the new one comes on, so it never looks as if one fills up again
+  async tabOff(n) { leaveRow(n); Object.assign(n.tab, { on: false }); settle(n.tab); redraw(); await wait(T); },
+  async needleOn(n) { leaveRow(n, true); const h = hp(); n.u = h.u - 24; n.v = h.v; redraw(); await wait(T * 1.8); await play(T, k => { n.u = h.u - 24 + 22.3 * k; redraw(); }); n.at = 'pen'; n.k = 1; s.worn = true; await play(T * 2.4, k => { n.k = 1 - k; redraw(); }); s.flow = s.checked = false; if (n.mm > 12) bench.caution('long', W.long.what, W.long.why, n.id); if (n.used) bench.caution('reused', W.caution.reused.what, W.caution.reused.why, n.id); },
+  async needleOff(n, k0 = 0) { if (n.used && !n.outer.on) s.bared = true; await play(T * 2.4 * (1 - k0) + 1, k => { n.k = k0 + (1 - k0) * k; redraw(); }); const h = hp(); Object.assign(n, { at: 'table', k: 0, u: h.u - 8, v: h.v }); await play(T, k => { n.u = h.u - 8 - 6 * k; redraw(); }); settle(n); redraw(); await wait(T); },
+  async capAway(n, kind) { const c = n[kind], at = np(n); if (n.at === 'rack') leaveRow(n); const u = at.u; Object.assign(c, { on: false, u, v: at.v }); await play(T, k => { c.u = u - (kind === 'outer' ? 22 : 16) * k; redraw(); }); settle(c); redraw(); await wait(T); },
+  async capBack(n, kind) { const c = n[kind], at = np(n); c.u = at.u - 30; c.v = at.v; redraw(); await wait(T * 1.6); await play(T, k => { c.u = at.u - 30 * (1 - k); redraw(); }); c.on = true; },
+  async toBin(id) { const [n, kind] = thing(id), c = kind ? n[kind] : n; c.u = SPOT.bin[0] - (kind === 'tab' ? FRONT : FRONT - 12); c.v = SPOT.bin[1]; redraw(); await wait(T * 1.8); if (kind) c.gone = true; else { n.binned = s.binned = true; redraw(); await wait(T); for (const o of Object.values(needleNodes.get(n.id))) o.removeFromParent(); for (const k of ['outer', 'inner', 'tab']) if (!n[k].on && !n[k].gone) { const o = needleNodes.get(n.id)[k]; model.add(o); } n.lost = true; if (!['outer', 'inner', 'tab'].some(k => !n[k].on && !n[k].gone)) { s.needles = s.needles.filter(q => q !== n); needleNodes.delete(n.id); } } if (bench.picked === id) bench.pick(null); },
+  async pull(on = 1) { const a = s.pull; await play(T, k => { s.pull = a + (on - a) * k; redraw(); }); },
+  async dial(to) { const a = s.dose; if (B.app && !calm) { for (let v = Math.round(a); v !== to;) { turn(v += Math.sign(to - v)); redraw(); await wait(44); } return turn(to); }       // in the app one unit after another, so that each has its click however slow the phone is
+    await play(Math.min(900, 40 * Math.abs(to - a)), k => { turn(Math.round(a + (to - a) * k)); redraw(); }); turn(to); },
+  async insert() { const p = s.pen; p.u = PADU - NOSE + fitted().mm + 6; p.v = clamp(p.v, -PADW + 8, PADW - 8); redraw(); await wait(T * 2); const u = p.u; await play(T * 2, k => { p.u = u + (PADU - NOSE - u) * k; redraw(); }); landed(); },
+  async withdraw() { const p = s.pen, u = p.u; pulled(); await play(T * 2, k => { p.u = u * (1 - k); redraw(); }); home(p, [0, 0]); bench.pick(tour.on || B.alone.on ? null : fitted().id); },
+};
+const thing = id => { const [a, k] = id.split('.'); return [find(a), k]; }, say = t => { s.msg = t; if (bench.info) bench.info.textContent = info(bench.picked); };
+const tooDeep = n => { const deep = n.mm > SKIN + s.fat, w = n.mm > 12 ? deep ? W.longIn : W.long : deep ? W.muscle8 : null; if (w) bench.caution('long', fill(w.what, { mm: n.mm }), w.why, 'pad'); };
+function landed() { const n = fitted(); s.in = true; s.held = 0; s.zeroAt = 0; s.pressed = false; s.msg = ''; if (n.used) bench.caution('reused', W.caution.reused.what, W.caution.reused.why, 'pad'); n.used = true; tooDeep(n); fine = null; bench.pick('button'); }
+function pulled() { const c = W.caution; s.left = rest(); s.in = false; if (s.pressed) { const left = Math.round(s.left), n = count(); const dry = cart()?.units <= 0; if (left) s.cut = true; if (left && dry) { s.ran = true; bench.caution('ranOut', left === 1 ? c.ranOut.one : fill(c.ranOut.what, { n: left }), c.ranOut.why, 'pad'); } else if (left) bench.caution('notZero', fill(c.notZero.what, { n: left }), c.notZero.why, 'pad'); else if (n < least() && (injected() || !B.alone.on)) bench.caution('early', fill(c.early.what, { n }), c.early.why, 'pad'); } if (count() >= least()) s.counted = true; s.zeroAt = 0; s.pressed = false; s.msg = ''; }
+// In a run the end list says what was left, and how far the student counted, whatever was turned after the press. rest: the units still to give, as the window showed them when the insulin ran out. turn: the window turned to v by hand;
+// after a press in the skin the count starts when it comes to 0, and stops when it leaves 0 before 6. Outside a run only a press starts it
+const clicks = n => { if (n) B.sound('click', { times: Math.abs(n) }); };       // one for each unit, either way
+const rest = () => B.alone.on && cart()?.units <= 0 && s.dry || s.dose, turn = v => { clicks(Math.round(v) - Math.round(s.dose)); s.dose = v; if (B.alone.on && s.in && s.pressed && count() < least() && !v === !s.zeroAt) { s.zeroAt = v ? 0 : performance.now(); s.held = 0; } };
+// "I've finished" ends the count at that press: the list waits until the picture is still, and the rest of the 6 may run out meanwhile. over: when it was pressed
+const least = () => B.alone.on ? COUNT - 1 : COUNT;       // in a run no count shows, so one up to 1 second short counts as right
+const count = () => s.zeroAt ? clamp(Math.floor(((pressedAt() ?? performance.now()) - s.zeroAt) / 1000), 0, COUNT) : 0;
+let over = null; addEventListener('click', e => { const { ending, done } = B.alone; if (ending && done.contains(e.target) && over?.of !== ending) over = { of: ending, at: e.timeStamp }; });       // when "I've finished" was pressed, and for which finish: Tidy up calls one off, and the next has a time of its own
+const pressedAt = () => B.alone.ending && over?.of === B.alone.ending ? over.at : undefined;
+setInterval(() => { if (!s?.in || !s.zeroAt || s.held >= COUNT) return; s.held = count(); if (bench.info) bench.info.textContent = info(bench.picked); if (s.held >= COUNT) changed(); }, 250);
+
+// Pressing the button: the rod first closes any gap, then pushes the piston. auto carries on to 0 by itself.
+let pressing = 0;
+function press(on, auto) {
+  cancelAnimationFrame(pressing); if (!on) { if (s.live) stopped(); return; } const why = can.press(); if (why) { bench.note(why, null, true); return false; } if (Math.round(s.dose) === 14) s.chose = true;
+  const from = s.dose, long = 450 + 130 * from, g0 = gap(), n = fitted(), c = s.holder.on ? cart() : null; let last = 0; s.live = { out: 0, g0 }; s.msg = '';
+  if (s.in && !s.flow && !(B.alone.on && s.told)) { s.told = true; const lost = Math.round(Math.min(g0, from)), q = W.caution, w = s.checked ? q.noFlow : lost ? q.gap : q.noCheck; bench.caution('flow', fill(w.what, { n: lost }), w.why, 'pad'); }
+  const go = t => { const dt = last ? Math.min(400, t - last) : 0; last = t; let x = Math.min(s.dose, from * dt / long); const shut = Math.min(c ? gap() : 0, x), out = c ? Math.min(x - shut, c.units) : 0; if (c) x = shut + out; else x = Math.min(x, Math.max(0, FULL + GAP - s.adv));
+    s.adv += x; s.done += x; if (s.in) s.put += x; const was = Math.ceil(s.dose); s.dose = Math.max(0, s.dose - x); if (s.dose < .02) s.dose = 0; clicks(was - Math.ceil(s.dose)); if (c) c.units = Math.max(0, c.units - out); s.live.out += out;
+    if (out && s.in) { let b = s.blobs[s.blobs.length - 1]; if (!s.pressed || !b) { b = { u: PADU - n.mm, v: s.pen.v, units: 0 }; s.blobs.push(b); if (s.blobs.length > blobs.length) s.blobs.shift(); } b.units += out; s.pressed = true; s.gave += out; } else if (out && bare(n)) s.wet = 1; if (s.in) s.pressed = true;
+    dose.sync?.(); redraw(); if (s.dose <= 0) { play(120, k => { s.pull = 1 - k; redraw(); }).then(() => { bench.refresh(); changed(); }); return stopped(); } if (c && c.units <= 0) { if (s.in) s.dry = s.dose; bench.note(no.empty); return stopped(); } if (dt && !x && !c) return stopped(); pressing = requestAnimationFrame(go); }; pressing = requestAnimationFrame(go);
+}
+function stopped() {
+  cancelAnimationFrame(pressing); const { out } = s.live, n = fitted(), c = s.holder.on ? cart() : null; s.live = null; bench.stopped();
+  if (s.in) { if (!Math.round(s.dose)) { s.zeroAt = performance.now(); s.held = 0; s.ran = false; } else if (B.alone.on) s.zeroAt = 0; s.msg = fill(W.said.given, { n: Math.round(s.blobs.at(-1)?.units || 0) }); }
+  else if (n && c) { if (!bare(n)) s.msg = out ? brief('hidden', W.said.hidden) : ''; else { s.checked = true; if (out > .01) s.flow = true; s.msg = out > .01 ? brief('flowYes', W.said.flowYes) : c.units > 0 ? brief('flowNone', W.said.flowNone) : ''; setTimeout(() => { s.wet = 0; redraw(); }, 1800); } }
+  bench.refresh(); changed();
+}
+
+// ---- the bubble beside each part ----
+const PARTS = { cap: ['cap_tube', 'cap_end'], clip: ['cap_clip'], holder: ['holder_shell'], scale: ['holder_marks'], thread: ['thread'], band: ['band'], insulin: ['glass', 'dose_fluid', 'insulin_neck', 'crimp', 'seal'], piston: ['plug'], body: ['body_tube', 'socket'], window: ['bezel', 'bezel_back', 'pointer', 'lens', 'drum', 'numbers'], button: ['knob'], rod: ['rod_head', 'rod_bar'], outer: ['outer_cap', 'outer_cap_12_7'], inner: ['inner_cap', 'inner_cap_12_7'], needle: ['hub', ...LENGTHS.map(steelName)], tab: ['tab_paper', 'tab_grip'] };
+const INNER = { rod: ['rod_head', 'rod_bar'], nut: ['nut_tube', 'nut_pins', 'nut_thread'], gears: ['gear_wheels'], still: ['strip_still'], moving: ['strip_moving'], tube: ['inner_tube'], click: ['click_ring'], drum: ['drum', 'drum_end', 'numbers'], core: ['core_tube'] }, inner = name => B.inside && Object.keys(INNER).find(k => INNER[k].includes(name) && (k !== 'rod' || s.holder.on));       // the parts that have a card of their own only while See inside is on
+const partOf = mesh => Object.keys(PARTS).find(k => PARTS[k].includes(mesh.name)), USUAL = { pen: 'body', cap: 'cap', holder: 'holder', rod: 'rod', button: 'button' };
+const A = (key, why, run, more = {}) => ({ key, label: W.do[key], why, run: async () => { s.msg = ''; await run(); changed(); }, ...more });
+function dose() {       // the number, a slider and one unit at a time
+  const box = el('div', null, { className: 'dial' }), n = el('b', Math.round(s.dose)), r = el('input', null, { type: 'range', min: 0, max: MOST, step: 1, value: s.dose }), set = v => { if (!s.pull) { bench.note(no.buttonIn, null, true); r.value = 0; return; } if (v < 0 || v > MOST) { bench.note(v < 0 ? no.min : no.max); return; } bench.clear(); s.msg = ''; turn(v); dose.sync(); redraw(); };
+  r.setAttribute('aria-label', W.window); r.dataset.key = 'range'; r.oninput = () => set(+r.value); r.onchange = () => { bench.refresh(); changed(); }; const b = (t, name, d, key) => { const q = el('button', t, { type: 'button', onclick: () => { set(Math.round(s.dose) + d); bench.refresh(); changed(); } }); q.setAttribute('aria-label', name); q.dataset.key = key; return q; };
+  dose.sync = () => { n.textContent = Math.round(s.dose); r.value = s.dose; }; box.append(b('\u2212', W.do.less, -1, 'less'), r, b('+', W.do.more, 1, 'more')); const top = el('div', null, { className: 'dial' }); top.append(el('span', W.window), n); return [top, box];
+}
+const within = k => ({ ...{ gears: 1, still: 1, moving: 1 }[k] ? { at: world(s.pen.u + PINS + 4, s.pen.v), wide: 44 } : { click: 1, core: 1, drum: 1, tube: 1 }[k] ? { at: world(s.pen.u + 36, s.pen.v), wide: 64 } : { at: world(s.pen.u + 28, s.pen.v), wide: 104 }, up: new THREE.Vector3(0, 1, 0).applyQuaternion(rig.quaternion) });       // the close-up of See inside: from the piston rod to the button
+const lensAt = (u, v, mm, up) => ({ at: world(u, v), mm, up });
+function info(id) { if (!id) return ''; const n = fitted(), inside = s.in && ['pen', 'button', 'pad'].includes(id); if (inside) { const d = fill(n.mm > SKIN + s.fat ? W.depth.muscle : W.depth.fat, { mm: n.mm }); return B.alone.on ? d : s.zeroAt ? `${s.msg && `${s.msg}. `}${s.held >= COUNT ? W.said.counted : fill(W.said.counting, { n: count() })}` : [d, s.msg].join(' '); } return !(s.in && B.alone.on) && (['pen', 'button', 'holder'].includes(id) || n && id.startsWith(n.id)) ? s.msg : ''; }       // in a run, neither the units given nor the count: a real pen shows neither
+function describe(id) {
+  if (B.apart) { const q = W.parts[id.slice(5)]; return q && { name: q.name, job: q.job, actions: [] }; }
+  if (id.startsWith('in:')) { const q = B.inside && W.inside[id.slice(3)]; return q && { name: q.name, job: q.job, actions: [], lens: within(id.slice(3)) }; }
+  const part = W.parts[fine || USUAL[id]], base = { name: part?.name, job: part?.job, info: info(id), actions: [] }, a = base.actions, c = id === 'cart' && s.cart;
+  if (B.alone.on && base.job === W.parts.button.job) base.job = W.cut.button;
+  if (id === 'cap') s.cap.on ? a.push(A('capOff', can.capOff(), () => act.capOff())) : a.push(A('capOn', can.capOn(), () => act.capOn()));
+  else if (id === 'holder') s.holder.on ? a.push(A('holderOff', can.holderOff(), () => act.holderOff())) : a.push(A('holderOn', can.holderOn(), () => act.holderOn()));
+  else if (id === 'rod') { if (s.adv > 0) a.push(A('rodIn', null, () => act.rodIn())); }
+  else if (c) { if (!fine || fine === 'insulin') Object.assign(base, { name: W.names[id], job: W.jobs[id] }); if (cart()) a.push(A('cartOut', can.cartOut(), () => act.cartOut())); else { a.push(A('cartIn', can.cartIn(), () => act.cartIn())); if (c.units < FULL) a.push(A('renew', null, () => act.renew())); } }
+  else if (id === 'pen' || id === 'button') {
+    const inn = s.in, across = new THREE.Vector3(0, 1, 0).applyQuaternion(rig.quaternion); if (B.inside) { base.job = ''; base.lens = within(); } else if (inn) { base.job = ''; base.lens = lensAt(PADU - 5, s.pen.v, 21); } else if (id === 'button' || fine === 'window') base.lens = lensAt(s.pen.u + 38.2, s.pen.v, 15, across);
+    if (id === 'button' || inn || fine === 'window') { if (s.pull) { base.extra = dose(); base.job = ''; if (s.dose) a.push({ key: 'press', label: W.do.press, hold: on => press(on) }); } else if (!s.zeroAt) a.push(A('pull', null, () => act.pull())); }
+    if (inn) a.push(A('withdraw', null, () => act.withdraw())); else if (id === 'pen' || s.dose) a.push(A('insert', can.insert(), () => act.insert()));
+  } else if (id === 'pad') {
+    base.name = W.names.pad; base.job = W.jobs.pad; base.lens = s.in ? lensAt(PADU - 5, s.pen.v, 21) : undefined; const box = el('div', null, { className: 'row' }); for (const mm of [LAYERS.thin, LAYERS.thick]) { const b = el('button', `${mm} mm`, { type: 'button', onclick: () => { s.fat = mm; if (s.in) tooDeep(fitted()); redraw(); bench.refresh(); changed(); } }); b.setAttribute('aria-pressed', s.fat === mm); b.dataset.key = `fat${mm}`; box.append(b); } base.extra = [el('p', W.fatLabel), box, ...B.alone.on ? [] : [el('p', W.paper)]]; a.push(s.in ? A('withdraw', null, () => act.withdraw()) : A('insert', can.insert(), () => act.insert()));
+  } else if (id === 'bin') { base.name = W.names.bin; base.job = brief('bin', W.jobs.bin); }
+  else {
+    const [n, kind] = thing(id); if (!n) return null; const cp = kind && n[kind];
+    if (kind && !cp.on) { if (cp.gone) return null; base.name = W.parts[kind].name; base.job = brief('loose', W.jobs.loose); if (kind !== 'tab' && !n.lost && !n.binned && (kind === 'outer' || !n.outer.on)) a.push(A(kind + 'On', n.at === 'pen' ? can.off() : null, () => act.capBack(n, kind))); a.push(A('toBin', null, () => act.toBin(id))); }
+    else {
+      base.name = fill(n.used ? W.names.needleUsed : W.names.needleNew, { mm: n.mm }); base.job = n.used ? brief('needleUsed', W.jobs.needleUsed) : brief('needleNew', W.jobs.needleNew); if (n.mm >= 8 && !B.alone.on) base.job += ' ' + (n.mm > 12 ? W.card127 : W.card8); const stop = n.at === 'pen' ? can.off() : null;
+      if (n.tab.on) a.push(A('tabOff', null, () => act.tabOff(n))); if (n.at !== 'pen') { if (!n.tab.on || n.used) a.push(A('needleOn', can.needleOn(n), () => act.needleOn(n))); }
+      if (!n.tab.on) { if (n.outer.on) a.push(A('outerOff', stop, () => act.capAway(n, 'outer'))); else if (n.inner.on) a.push(A('innerOff', stop, () => act.capAway(n, 'inner'))); else if (!n.outer.gone && n.used) a.push(A('outerOn', stop, () => act.capBack(n, 'outer'))); }
+      if (n.at === 'pen') { a.push(A('needleOff', can.needleOff(), () => act.needleOff(n))); if (bare(n) && !s.in) a.push(A('insert', can.insert(), () => act.insert())); } else if (n.at === 'table') a.push(A('toBin', null, () => act.toBin(n.id)));
+    }
+  }
+  return base;
+}
+const nodes = id => B.apart ? PARTS[id.slice(5)].map(P) : id.startsWith('in:') ? INNER[id.slice(3)].map(P) : id === 'pen' ? [P('body')] : id === 'pad' ? [pad] : id === 'bin' ? [bin] : id === 'cart' ? [CART[0]] : id.startsWith('n') && find(id.split('.')[0]) ? (id.includes('.') ? [needleNodes.get(id.split('.')[0])[id.split('.')[1]]] : [needleNodes.get(id).hub, ...['outer', 'inner'].filter(k => find(id)[k].on).map(k => needleNodes.get(id)[k])]) : P(id) ? [P(id)] : [];
+function reachable() {       // every part a keyboard or a screen reader can go to, in order along the table
+  if (B.apart) return Object.keys(PARTS).map(k => [`part:${k}`, W.parts[k].name]); const l = [['pen', W.parts.body.name], ['button', W.parts.button.name], ['holder', W.parts.holder.name], ['cap', W.parts.cap.name]]; if (!s.holder.on && s.adv > 0) l.push(['rod', W.parts.rod.name]); if (B.inside) for (const k in INNER) if (k !== 'rod' || s.holder.on) l.push([`in:${k}`, W.inside[k].name]); l.push(['cart', W.names.cart]);
+  for (const n of s.needles) { if (!n.lost && !n.binned) l.push([n.id, fill(n.used ? W.names.needleUsed : W.names.needleNew, { mm: n.mm })]); for (const k of ['outer', 'inner', 'tab']) if (!n[k].on && !n[k].gone) l.push([`${n.id}.${k}`, W.parts[k].name]); } return [...l, ['pad', W.names.pad], ['bin', W.names.bin]];
+}
+// ---- fingers ----
+const penNodes = () => ['body', 'dial', 'button', 'rod', ...(s.holder.on ? ['holder'] : [])].map(P).concat(s.cap.on ? [P('cap')] : [], s.holder.on ? holderLoad() : []), holderLoad = () => [...(cart() ? CART : []), ...(fitted() ? worn(fitted()) : [])], worn = n => { const q = needleNodes.get(n.id); return [q.hub, ...['outer', 'inner', 'tab'].filter(k => n[k].on).map(k => q[k])]; };
+const inPath = (o, f) => { const q = lies([o.u, o.v], f); return q[3] > s.pen.v - 9 && q[2] < s.pen.v + 9 && q[0] < s.pen.u + 80 && q[1] > PADU - DEEP; };       // swiped straight off the front, it would lie where the needle has to go
+const overBin = (at, mid) => Math.abs(at.u + mid - SPOT.bin[0]) < 20 && Math.abs(at.v - SPOT.bin[1]) < 19, by = (at, to, a, b, w = 17) => Math.abs(at.v - to.v) < w && at.u - to.u > a && at.u - to.u < b;
+function movePen() {       // let go anywhere but in the skin, the pen goes back to its place, where every next step has room for its mark
+  const p = s.pen, u0 = p.u, v0 = p.v, n = fitted(), sharp = s.holder.on && !s.cap.on && bare(n), reach = () => !s.holder.on ? 0 : s.cap.on ? -85 : n ? near(n) : FRONT - 4.6; let told = false, on = false; hold(penNodes());       // on: is the front held against the skin now? In a run, passing over the skin with no needle on is refused like any other move, and only letting go there was a try
+  return { move: (x, y) => { const [du, dv] = across(x, y); let [u, v] = table.clear([u0 + du, v0 + dv], FOOT.pen); const tip = reach(), level = Math.abs(v) < PADW + 6;
+      if (s.in || sharp && Math.abs(v) < PADW - 6 && u + tip < PADU) { if (p.lock == null) p.lock = s.in ? p.v : v; v = p.lock; u = Math.max(u, PADU - NOSE); if (s.in && u + tip > PADU + 1) { pulled(); p.lock = null; } } else { p.lock = null; on = level && u + tip < PADU - 9; if (level && u + tip < PADU) { if (on && !told) { told = true; const w = can.insert(); bench.note(B.alone.on && w === no.noNeedleSkin ? no.capsOn : w, null, true); } u = PADU - tip; } } p.u = u; p.v = v; redraw(); },
+    drop: async () => { letGo(); if (on && B.alone.on && can.insert() === no.noNeedleSkin) bench.note(no.noNeedleSkin, null, true); const deep = PADU - (p.u + reach()); p.lock = null; if (sharp && !s.in && deep > .5 && Math.abs(p.v) < PADW - 5) { const u = p.u; if (deep > fitted().mm * .3) { await play(120, k => { p.u = u + (PADU - NOSE - u) * k; redraw(); }); landed(); } else await play(120, k => { p.u = u + (PADU - reach() + 3 - u) * k; redraw(); }); } else if (s.in) { p.u = PADU - NOSE; } if (!s.in) home(p, [0, 0]); bench.refresh(); changed(); } };
+}
+function grab({ id, mesh }) {
+  const g = {}, out = du => du < 0, h = s.holder, n0 = fitted(), [n, kind] = id.startsWith('n') ? thing(id) : [];
+  const pen = () => movePen(), loosen = (k, part, set, done) => ({ axis: axis(-1), wrong: () => bench.note(no.tight), set: q => { set(q); redraw(); }, end: q => q > .45 ? bench.run({ run: () => done(q) }) : (set(0), redraw()) }), blocked = w => ({ axis: axis(-1), wrong: () => bench.note(w, null, true), set() { }, end: () => bench.note(w, null, true) });
+  const along = (dx, dy) => { const [du, dv] = across(dx, dy); return Math.abs(du) > Math.abs(dv) * 1.2 ? Math.sign(du) : 0; };
+  // In a run the cap laid beside a needle is not put over it: 10 mm across, where the two lie on each other, in place of 17
+  if (id === 'cap') g.free = (x, y) => { const was = s.cap.on; if (was) { if (along(x, y) >= 0) return pen(); const w = can.capOff(); if (w) { bench.note(w, null, true); return null; } s.cap.on = false; s.cap.u = s.pen.u; s.cap.v = s.pen.v; } return carry(s.cap, FOOT.cap, [P('cap')], () => by(s.cap, s.pen, was ? -12 : -105, was ? 12 : 20, B.alone.on && fitted() ? 10 : 17) ? attempt(can.capOn(), act.capOn, () => home(s.cap, SPOT.cap)) : (inPath(s.cap, FOOT.cap) && home(s.cap, SPOT.cap), bench.refresh(), changed())); };
+  else if (id === 'holder' || id === 'cart' && cart()) {
+    const c = id === 'cart' && s.cart; if (h.on) { const w = can.holderOff(); g.turn = w ? blocked(w) : loosen('holder', h, q => { h.k = q; }, q => act.holderOff(q)); g.free = pen; }
+    else g.free = (x, y) => { if (c && along(x, y) > 0) { const w = can.cartOut(); if (w) { bench.note(w, null, true); return null; } c.at = 'table'; c.u = h.u; c.v = h.v; return cartMove(true); } return carry(h, FOOT.holder, [P('holder'), ...holderLoad()], () => by(h, s.pen, -62, 14) ? attempt(can.holderOn(), act.holderOn, beside) : (bench.refresh(), changed())); };
+  } else if (id === 'cart') g.free = () => cartMove();
+  else if (id === 'rod' && h.on) g.free = pen;
+  else if (id === 'rod') { g.slide = { dir: axis(1), reach: 30, set: q => { g.a ??= s.adv; s.adv = g.a * (1 - q); redraw(); }, end: () => { if (s.adv < 12) s.adv = 0; if (s.adv < g.a) s.flow = s.checked = false; bench.refresh(); changed(); } }; g.free = pen; }
+  else if (id === 'pen') g.free = pen;
+  else if (id === 'button') {
+    if (!s.pull) { g.slide = { dir: axis(1), reach: 8, set: q => { s.pull = q; redraw(); }, end: q => { s.msg = ''; act.pull(q > .4 ? 1 : 0).then(() => { bench.pick('button'); changed(); }); } }; g.turn = blocked(no.buttonIn); g.hold = on => { if (on && !(s.in && s.zeroAt)) bench.note(no.buttonIn, null, true); }; }       // kept pressed while the student counts: nothing more happens
+    else { const a = s.dose; let told = 0; g.dial = { axis: axis(-1), by: k => { s.msg = ''; const v = Math.round(a) + k; if (v > MOST && told !== 1) { told = 1; bench.note(no.max); } turn(clamp(v, 0, MOST)); dose.sync?.(); redraw(); }, end: () => { bench.pick('button'); changed(); } }; g.hold = on => { if (on && !s.dose) { act.pull(0).then(changed); return; } press(on); }; }
+    g.free = pen;
+  } else if (n) {
+    const c = kind && n[kind]; if (kind && !c.on) g.free = was => carry(c, FOOT[kind], [needleNodes.get(n.id)[kind]], () => { if (overBin(c, kind === 'tab' ? FRONT : -72)) return attempt(null, () => act.toBin(id)); if (kind !== 'tab' && !n.lost && by(c, np(n), was === true ? -10 : -50, 14, 13) && (kind === 'outer' || !n.outer.on)) return attempt(n.at === 'pen' ? can.off() : null, () => act.capBack(n, kind)); if (inPath(c, FOOT[kind])) settle(c, [c.u, c.v]); bench.refresh(); changed(); });
+    else if (n.at === 'pen') {
+      const w = can.needleOff(); g.turn = w ? blocked(w) : loosen('needle', n, q => { n.k = q; }, q => act.needleOff(n, q));
+      g.free = (x, y) => { if (along(x, y) >= 0 || s.in || bare(n)) return pen();       // a bare needle leads the whole pen towards the skin
+        const k = n.outer.on ? 'outer' : n.inner.on ? 'inner' : null, stop = can.off(); if (stop || !k || kind !== k) { bench.note(stop || no.screwedNeedle, null, true); return null; } const at = hp(); Object.assign(n[k], { on: false, u: at.u, v: at.v }); return grab({ id: `${n.id}.${k}` }).free(true); };
+    } else if (kind === 'tab') g.free = () => { const { u, v } = n; leaveRow(n); Object.assign(n.tab, { on: false, u, v }); return grab({ id }).free(); };
+    else g.free = () => { leaveRow(n, true); const u0 = n.u, v0 = n.v, away = () => { const a = [n.u - u0, n.v - v0], b = [SPOT.bin[0] - u0 + 73, SPOT.bin[1] - v0]; return n.used && a[0] * b[0] + a[1] * b[1] > .8 * Math.hypot(...a) * Math.hypot(...b); };       // a used needle on its way to the bin may pass the pen
+      return carry(n, needleFoot(n), worn(n), () => { if (overBin(n, -72)) return attempt(null, () => act.toBin(n.id)); if (by(n, hp(), -52, 14) && !away()) return attempt(can.needleOn(n), () => act.needleOn(n), () => settle(n, [hp().u - 6, hp().v + (n.v < hp().v ? -20 : 20)])); bench.refresh(); changed(); }); };
+  } else if (id === 'pad' || id === 'bin') g.look = true;
+  return g;
+}
+const cartMove = was => { const c = s.cart; return carry(c, FOOT.cart, CART, () => { const h = hp(); if (overBin(c, -30)) { bench.note(no.binOnly, null, true); home(c, SPOT.cart); } else if (by(c, h, was ? -12 : -70, was ? 14 : 95)) return attempt(can.cartIn(), () => act.cartIn(), () => home(c, SPOT.cart)); else if (inPath(c, FOOT.cart)) home(c, SPOT.cart); bench.refresh(); changed(); }); };
+function tapped(hit) {       // which card a tap opens; a tap on the scale or the thread opens that part's own words
+  const k = partOf(hit.mesh), own = inner(hit.mesh.name); if (B.apart) return k && `part:${k}`; if (own) return `in:${own}`; fine = k && !hit.id.startsWith('n') ? k : null; if (hit.id === 'cart' && cart() && k === 'glass') fine = null; return hit.id;
+}
+
+// ---- the guided tour: which step comes next, read from the table ----
+const PHASE = { holderOffNeedle: 0, capOff: 0, holderOff: 0, cartOut: 0, renew: 0, rodIn: 0, cartIn: 0, holderOn: 0, pickNeedle: 1, needleOn: 1, outerOff: 1, innerOff: 1, pull: 2, dial2: 2, press2: 2, dial14: 3, insert: 4, press14: 4, count: 4, withdraw: 4, outerOn: 5, needleOff: 5, bin: 5, capOn: 5 };
+// The order of the steps is lead()'s, the same as the marks follow; the tour only says them in words, and does them for Next.
+const pressOut = async () => { if (press(true) === false) return; while (s.live || !s.dose && s.pull) await new Promise(r => setTimeout(r, 60)); }, turnTo = to => async () => { if (!s.pull) await act.pull(); await act.dial(to); }, countOut = async () => { while (s.in && s.held < COUNT) await new Promise(r => setTimeout(r, 100)); };
+const FLOW = ['dial2', 'press2', 'pull'];       // the tour's steps that make up the flow check: one step of a run, with one reason. dial2 first: "Show me this step" lands on it
+const nextStep = () => {
+  const q = lead(true); if (!q) return null; const [key, on] = q, n = find(on), done = given(), loading = !done && (load(true) || !s.holder.on);
+  const id = { needleOff: loading ? 'holderOffNeedle' : 'needleOff', tabOff: 'pickNeedle', toBin: 'bin', pull: s.flow ? 'dial14' : 'pull', more: s.flow ? 'dial14' : 'dial2', press: s.in ? 'press14' : 'press2' }[key] || key;
+  const run = { pull: s.flow ? turnTo(14) : () => act.pull(), more: turnTo(s.flow ? 14 : 2), press: pressOut, count: countOut, outerOff: () => act.capAway(n, 'outer'), innerOff: () => act.capAway(n, 'inner'), outerOn: () => act.capBack(n, 'outer'), tabOff: () => act.tabOff(n), needleOn: () => act.needleOn(n), needleOff: () => act.needleOff(n), holderOff: () => act.holderOff() }[key] || (() => act[key](on));
+  const phase = done && PHASE[id] < 1 ? 5 : !done && PHASE[id] > 4 && id !== 'capOn' ? loading ? 0 : 1 : PHASE[id];       // the cartridge and the caps seen to at the end, or a used needle on the way, belong to the part of the tour they come in
+  return { id, part: { insert: 'pad', withdraw: 'button', outerOn: `${on}.outer` }[key] || on, key: key === 'count' ? null : key, phase, run: async () => { s.msg = ''; await run(); }, ...W.tour.steps[id], ...B.alone.on && (W.run.why[id] || FLOW.includes(id)) && { why: W.run.why[id] || W.tour.steps.press2.why }, ...(id === 'holderOff' && cart() && { why: W.tour.steps.holderOff.full }), ...(id === 'holderOn' && (done || s.ran || !(gap() > .5)) && { why: '' }) };       // in a run the reason is only read on the end list. No gap, or no flow check to follow: nothing to say about it
+};
+// ---- touch marks, where a dragged part can go, and what is cut open for See inside ----
+// One sign for each thing that can be done, by the key of its action. The tour shows the sign of its step; without the tour, next step first.
+function sign(key, id) {
+  const p = s.pen, h = hp(), c = s.cart, n = id && thing(id)[0], to = (a, b) => [b[0] - a[0], b[1] - a[1]], m = (id, sign, at, to, more) => ({ id, sign, at, to, key, ...more }), tip = [h.u - 66, h.v], at = n && [n.u - 73, n.v]; if (key === 'insert' && !n || key === 'withdraw' && id !== 'pen') return null;       // the tour names the pad and the button there, and neither is what a finger takes hold of
+  switch (key) {
+    case 'capOff': return m('cap', 'swipe', [p.u - 62, p.v], [-1, 0]); case 'holderOff': return m('holder', 'turn', [p.u - 12, p.v], [0, 1]); case 'holderOn': return m('holder', 'swipe', [h.u - 3, h.v], to([h.u, h.v], [p.u, p.v]));
+    case 'rodIn': return m('rod', 'swipe', [p.u + Math.max(STOP - s.adv * UNIT + 1.4, -14), p.v], [1, 0]); case 'cartOut': return m(id, 'swipe', [h.u - 30, h.v], [1, 0]); case 'renew': return m(id, 'tap', [c.u - 30, c.v]); case 'cartIn': return m(id, 'swipe', [c.u - 30, c.v], to([c.u, c.v], [h.u, h.v]));
+    case 'tabOff': return m(id, 'tap', [n.u - 73, n.v - 3]); case 'needleOn': return m(id, 'swipe', at, to(at, tip)); case 'outerOff': return m(id, 'swipe', [h.u - 78, h.v], [-1, 0]); case 'innerOff': return m(id, 'swipe', [h.u - 78, h.v], [-1, 0]);
+    case 'pull': return m('button', 'swipe', [p.u + 70, p.v], [1, 0]); case 'more': return m('button', 'turn', [p.u + 73 + OUT * s.dose, p.v], [0, 1], { both: true }); case 'press': return m('button', 'hold', [p.u + 73 + OUT * s.dose, p.v]);
+    case 'insert': return m(id, 'swipe', [p.u - 66, p.v], [-1, 0]); case 'count': return m('button', 'hold', [p.u + 70, p.v], null, { key: undefined }); case 'withdraw': return m('pen', 'swipe', [p.u + 54, p.v], [1, 0]);
+    case 'outerOn': { const o = [n.outer.u - 73, n.outer.v]; return m(`${n.id}.outer`, 'swipe', o, to(o, tip)); } case 'needleOff': return m(id, 'turn', tip, [0, 1]); case 'toBin': return m(id, 'swipe', at, to(at, SPOT.bin)); case 'capOn': return m('cap', 'swipe', [s.cap.u - 42, s.cap.v], to([s.cap.u, s.cap.v], [p.u, p.v]));
+  }
+}
+// Has a cartridge to go in? None is in the pen, or too little is left in it for the dose; at the end of the tour any will do.
+// s.ran: the insulin ran out part way through a dose. That dose was not given, so a new cartridge goes in; the tour ends there, because a second whole dose on top of the part given would be too much, and no source says what to do about the rest.
+const given = () => s.gave >= .5 && !s.ran, short = guided => s.cart.units < (guided && given() ? 1 : Math.max(1, s.dose)), load = guided => !cart() || !(guided && given()) && short();
+function lead(guided) {       // the next step on the way to a dose, and to the needle in the bin: [key, part]. guided: for the tour, which sets 2 and 14 units, and ends with the pen put away
+  const n = fitted(), c = cart(), end = guided && (given() || s.ran);
+  if (s.in) return Math.round(s.dose) && (s.flow || s.pressed) && !can.press() ? ['press', 'button'] : s.zeroAt && s.held < COUNT ? ['count', 'button'] : ['withdraw', 'pen'];       // the button stays pressed while you count; no dose without a flow check. Less than half a unit left reads as 0 in the window, so it counts as 0 here too
+  if (s.cap.on && !(end && !n && !load(guided))) return ['capOff', 'cap'];
+  if (n?.used) { const o = n.outer; return !o.on && !o.gone ? ['outerOn', n.id] : ['needleOff', n.id]; } const old = s.needles.find(q => q.used && q.at === 'table' && !q.binned && !q.lost); if (old) return ['toBin', old.id];
+  if (end && n && !load(guided)) return ['needleOff', n.id];
+  if (load(guided)) { if (n) return ['needleOff', n.id]; if (s.holder.on) return ['holderOff', 'holder']; if (c) return ['cartOut', 'cart']; if (short(guided)) return ['renew', 'cart']; return room(s.cart) < -.01 ? ['rodIn', 'rod'] : ['cartIn', 'cart']; }       // the rod goes back only if it sticks out too far for this cartridge
+  if (!s.holder.on) return can.holderOn() ? ['rodIn', 'rod'] : ['holderOn', 'holder'];
+  if (end) return s.cap.on ? null : ['capOn', 'cap'];
+  if (!n) { const free = s.needles.filter(q => !q.used && !q.lost && !q.binned), q = free.find(q => q.at === 'table' && !q.tab.on) || free.find(q => q.at === 'table') || free.filter(q => q.at === 'rack').sort((a, b) => a.mm - b.mm)[0]; return q && (q.tab.on ? ['tabOff', q.id] : ['needleOn', q.id]); }
+  if (n.outer.on) return ['outerOff', n.id]; if (n.inner.on) return ['innerOff', n.id]; if (guided && s.flow && Math.round(s.dose) === 14) return ['insert', n.id]; if (!s.pull) return ['pull', 'button']; if (guided ? s.flow || s.dose < 2 : !s.dose) return ['more', 'button']; return s.flow ? ['insert', n.id] : ['press', 'button'];
+}
+function marks() { const g = B.tour.on && !B.tour.behind && bench.guide, q = g ? [g.key || (s.in ? 'count' : ''), g.part] : lead(), m = q && sign(...q); return m ? [m] : []; }
+function takes(id) {
+  const ok = (why, ...at) => why ? [] : at, [n, kind] = id.startsWith('n') ? thing(id) : []; if (id === 'cap') return ok(s.cap.on || can.capOn(), 'holder'); if (id === 'cart' && !cart()) return ok(can.cartIn(), 'holder'); if (id === 'holder' && !s.holder.on) return ok(can.holderOn(), [s.pen.u - 4, s.pen.v]);
+  if (n && kind && !n[kind].on) return ['bin', ...kind === 'outer' && !n.lost ? [n.id] : []]; if (n && n.at !== 'pen') return [...ok(n.used || can.needleOn(n), [hp().u - 66, hp().v]), 'bin']; return ok(s.in || can.insert(), 'pad');
+}
+function cutOpen() {       // the shells round the insulin; the pen's own shells and the tubes round the rod; the rod, the gear wheels, the strips, the piston and the needle's steel stay whole
+  const l = [], add = (o, ...names) => o.traverse(m => { if (m.isMesh && m.visible && (!names.length || names.includes(m.name))) l.push(m); }), n = fitted(); add(P('holder')); add(P('body')); add(P('dial')); add(P('button')); for (const n of ['nut_thread', 'nut_tube', 'core_tube', 'inner_tube', 'click_ring']) add(P(n)); if (cart()) add(CART[0], 'glass', 'crimp', 'seal', 'thread', 'band'); if (s.cap.on) add(P('cap'));
+  if (n) { const q = needleNodes.get(n.id); add(q.hub, 'hub'); for (const c of ['outer', 'inner']) if (n[c].on) add(q[c]); } return l;
+}
+
+// ---- labels ----
+function labels() {
+  const list = [], add = (id, text, u, v, side, colour) => list.push({ id, text, at: [u, v], side, colour }); const left = upright() ? [-1, 0] : [0, -1], under = [0, 1]; if (!B.apart) {
+    for (const n of s.needles) if (n.at !== 'pen' && !n.binned && !n.lost) add(n.id, `${n.mm} mm`, n.u - 73, n.v + (n.outer.on ? 11 : 9), left, CAPS[n.mm]); const f = fitted(); if (f && !f.used) add('fit', `${f.mm} mm`, hp().u - 66, hp().v + 9, left, CAPS[f.mm]); 
+    } { add('pad', W.names.pad, upright() ? PADU - DEEP : PADU - DEEP / 2, upright() ? 0 : -PADW, under); add('bin', W.names.bin, upright() ? SPOT.bin[0] - 14 : SPOT.bin[0], upright() ? SPOT.bin[1] : SPOT.bin[1] - 14, under); if (!B.apart && !cart()) add('cart', W.names.cart, upright() ? s.cart.u - 65 : s.cart.u - 30, upright() ? s.cart.v : s.cart.v - 7, under); }
+  return list;
+}
+
+// ---- "Try it without help": what counts, and why, is in the private device notes ----
+const SAY = W.tour.steps, units = () => Math.round(s.put + (s.in ? s.dose : s.left || 0)), injected = () => s.put > 0 && units() > 0;       // units: how many the student chose for the skin, whether or not all of them went in
+// The bench just before a step, for "Show me this step": all that comes first done once, with the 4 mm needle. AT: the steps in their order.
+const AT = ['pickNeedle', 'flowCheck', 'dial14', 'insert', 'press14', 'count', 'outerOn', 'needleOff', 'bin'], before = id => () => {
+  const k = AT.indexOf(id), n = s.needles[0], give = q => { s.cart.units -= q; s.adv += q; s.done += q; }; s.cart.at = 'holder'; if (k < 1) return;
+  leaveRow(n, true); n.at = 'pen'; for (const q of ['tab', 'outer', 'inner']) n[q].on = false; s.pull = 1; if (k < 2) return;
+  s.adv = s.done = GAP; give(1); s.flow = s.checked = true; s.pull = 0; if (k < 3) return;
+  s.pull = 1; s.dose = 14; if (k < 4) return;
+  s.in = n.used = true; if (k < 5) return;
+  give(14); s.pull = s.dose = 0; s.gave = 14; s.blobs = [{ u: PADU - n.mm, v: 0, units: 14 }]; if (k < 6) { s.pressed = true; s.zeroAt = performance.now(); s.msg = fill(W.said.given, { n: 14 }); return; }
+  s.in = false; n.outer.on = k > 6; if (k > 7) n.at = 'table';
+}, step = (id, missed, more) => ({ id, tour: id, ...SAY[id], ...W.run.why[id] && { why: W.run.why[id] }, missed, before: before(id), ...more });
+// For the tests: a button on a part's card, the slider on the dose button's card, a new needle put on with its caps off, and the needle in use.
+const tap = async (id, key) => { const a = describe(id).actions.find(q => q.key === key); if (!a) throw new Error(`the card of ${id} has no ${key}`); await bench.run(a, false, id); }, mine = () => (fitted() || s.needles.find(n => n.at === 'table') || s.needles[0]).id, taps = (...all) => async () => { for (const [id, key] of all) await tap(id === 'needle' ? mine() : id, key); };
+const slide = to => async () => { if (!s.pull) await tap('button', 'pull'); bench.pick('button'); const r = bench.bubble.querySelector('input'); r.value = to; r.oninput(); r.onchange(); }, fit = mm => () => { const { id } = s.needles.find(n => n.mm === mm); return taps(...['tabOff', 'needleOn', 'outerOff', 'innerOff'].map(key => [id, key]))(); };
+// A real finger (B.finger in learning.js) on the pen's body or the cap, which goes from place to place, in mm along and across the table from there.
+const hand = (id, way) => () => { let o; const at = ([a, b]) => B.px([o[0] + a, o[1] + b]); return B.finger(id, () => { const q = s[id]; o = [q.u + (id === 'pen' ? 54 : -42), q.v]; return at([0, 0]); }, () => way().map(q => from => at(q).map((p, i) => p - from[i]))); }, capTo = (du, v) => hand('cap', () => [[s.pen.u + du - s.cap.u, v - s.cap.v]]);
+const pressTo = v => () => bench.run({ run: async () => { press(true); while (s.live && s.dose > v) await new Promise(requestAnimationFrame); press(false); } });
+// The count, ended just so many seconds after the window came to 0, however slow the machine: its start is moved, and the page's clock stands still until the needle is out. "I've finished" is timed by the click on it
+const countedTo = sec => { s.zeroAt = performance.now() - sec * 1000; }, outAt = sec => async () => { const now = performance.now(); countedTo(sec); performance.now = () => now + .1; try { const out = tap('pad', 'withdraw'); while (s.in) await new Promise(requestAnimationFrame); delete performance.now; await out; } finally { delete performance.now; } }, finishAt = sec => () => { countedTo(sec); B.alone.done.click(); };
+
+if (location.hash === '#test') window.__pen = { node: P, get s() { return s; }, stage, bench, world, tour, table, spot: SPOT };
+B.start({ reset: () => { s = fresh(); }, stop: () => press(false), spots, moved, ground, loose, lay, pieces, nodes, parts: reachable, describe, grab, tapped, labels, next: nextStep, marks, leads: true, takes, read: () => [[s.pen.u + 28, s.pen.u + 49, s.pen.v - 9, s.pen.v + 9]], inside: { cut: cutOpen }, begin: () => { s.gave = 0; s.ran = false; s.counted = false; }, hint: () => upright() ? [PADU + table.px(25), 0] : [0, 18],
+  keep: id => B.inside ? ['pen', 'holder', 'pad'] : s.in ? ['pad', 'holder'] : [fitted()?.id, 'pad', id === 'button' && 'holder'],       // what the card tries not to cover: where the next step happens
+  alone: {
+    task: W.run.task, given: injected, shows: t => [no.tight, no.screwedNeedle, no.max, no.min, no.empty].includes(t),
+    steps: [
+      step('pickNeedle', () => !s.worn && s.needles.every(n => n.tab.on)),
+      step('flowCheck', () => !s.flow && !s.put, { tour: FLOW, do: `${SAY.dial2.do} ${SAY.press2.do}`, why: SAY.press2.why }),
+      step('dial14', () => injected() ? !Math.round(s.dry) && units() !== 14 && { what: units() === 1 ? W.run.wrong.one : fill(W.run.wrong.what, { n: units() }) } : !s.chose && Math.round(s.dose) !== 14),
+      step('insert', () => !s.in && s.left === null),
+      step('press14', () => injected() ? Math.round(s.in ? rest() : s.left) > 0 : s.in || s.left !== null || !s.chose || s.dose > 0),       // 14 pressed into the air: the button was pressed, so only the skin is missed
+      step('count', () => injected() && !s.cut && (s.in && s.pressed ? count() < least() : !s.counted)),
+      step('needleOff', () => !!fitted() || !s.worn),
+      step('bin', () => !s.binned || s.needles.some(n => n.used && !n.binned)),
+      step('outerOn', () => s.bared, { advice: true })
+    ],
+    slips: { reused: 'pickNeedle', long: 'pickNeedle', flow: 'flowCheck', notZero: 'press14', ranOut: 'press14', early: 'count', stored: 'needleOff' },
+    tries: { [no.noNeedlePress]: { step: 'pickNeedle', what: W.run.tried.noNeedlePress }, [no.noNeedleSkin]: { step: 'pickNeedle', what: W.run.tried.noNeedleSkin }, [no.outerInWay]: { step: 'needleOff', what: W.run.tried.capOverNeedle }, [no.longNeedle]: { step: 'needleOff', what: W.run.tried.capOverNeedle } },
+    act: {
+      load: taps(['holder', 'holderOff'], ['cart', 'cartIn'], ['holder', 'holderOn']), nearlyEmpty: () => { s.adv += s.cart.units - 5; s.cart.units = 5; changed(); }, needle: fit(4), longNeedle: fit(12.7), check: async () => { for (let k = 0; k < 2; k++) { await slide(2)(); await bench.run({ run: pressOut }); await B.alone.at.settled(() => true, true); } },
+      dial14: slide(14), dial10: slide(10), dial1: slide(1), dial0: slide(0), press: () => bench.run({ run: pressOut }), pressPart: pressTo(8), pressAlmost: pressTo(.49), count: () => new Promise(r => setTimeout(r, 1000 * COUNT + 400)), finishTidy: async () => { for (const e of [B.alone.done, document.querySelector('#tidy'), B.alone.done]) e.click(); while (B.alone.ending) await new Promise(requestAnimationFrame); }, pullOut: taps(['button', 'pull']), dial2: slide(2), count5: () => countedTo(5.05), out5: outAt(5.05), outUnder5: outAt(4.95), finish5: finishAt(5.05), finishUnder5: finishAt(4.95), help: () => B.alone.stuck(),
+      penAbout: hand('pen', () => [[0, 20], [-35, -20], [30, 0], [-20, 10]]), penOverSkin: hand('pen', () => [[PADU - FRONT - 8, 0], [-20, 25]]), penInSkin: hand('pen', () => [[PADU - FRONT - 8, 0]]), capBeside: capTo(-60, 15), capOver: capTo(-60, 5),       // ordinary moves, and the two mistakes beside them
+      finishAt3: async () => { const pause = ms => new Promise(r => setTimeout(r, ms)), end = performance.now() + 8000, go = () => { redraw(); if (performance.now() < end) requestAnimationFrame(go); }; await pause(2800); go(); await pause(200); B.alone.done.click(); },       // "I've finished" at a count of 3, on a phone whose picture goes on moving until after 6
+     
+      insert: taps(['pad', 'insert']), withdraw: taps(['pad', 'withdraw']), outerOn: () => tap(`${mine()}.outer`, 'outerOn'), needleOff: taps(['needle', 'needleOff']), bin: taps(['needle', 'toBin']), capOn: taps(['cap', 'capOn']), capOff: taps(['cap', 'capOff'])
+    }
+  },
+  colours: [{ name: W.colours.pen, value: '#8f969c', paint: [paint.pen] }, { name: W.colours.band, value: '#2f7f86', paint: [paint.band, paint.thread] }] });
+</script>
+</html>

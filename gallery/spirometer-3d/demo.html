@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clinic spirometer, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+  .closeup{ display:block; width:calc(100% + 28px); height:auto; margin:0 -14px }
+  .bubble .asked{ position:relative } .asked::after{ content:''; position:absolute; right:-10px; top:-13px; width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:3px solid var(--mark); background:radial-gradient(var(--mark) 4.5px,#fff 5px); pointer-events:none } .asked.hold::after{ width:28px; height:28px; border:0; background:radial-gradient(var(--mark) 4px,#fff 4.5px 8px,#0000 8.5px),conic-gradient(var(--mark) 25%,#c9d9da 0); box-shadow:0 0 0 2px #fff }
+</style>
+<img class="poster" src="poster.webp" alt="A white desktop spirometer with a sloping touchscreen, a breathing sensor on a hose, a clear filter, a nose clip, and a plain figure whose lungs show through.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+// The table, buttons, cards, caution notes, tour and hints all come from learning.js. This page adds the clinic spirometer: the blow, the curves on its screen, and why each blow is good or not.
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, lies, play, wait, clamp, calm, el } from '../learning.js';
+
+// ---- the words. The source behind each one is in the private device notes ----
+const W = {
+  heading: 'How the clinic spirometer works', alt: 'A white spirometer with a sloping touchscreen stands on a table. Beside it are its breathing sensor on a hose, a clear filter, a nose clip and a board of question cards. A plain figure sits side on, with the lungs showing through the chest.',
+  phases: ['ask first', 'get ready', 'blow', 'read the result', 'compare the curves', 'clean up'], finished: 'The test is done. Start again with a new person as often as you like.',
+  hints: ['Press and hold the chest to breathe in. Press and hold it again to blow. Let go early, and the blow stops early.', 'Some clinics seal the lips first, then breathe in through the machine.', 'Touch the screen to see the curves larger.', 'Touch the person and choose “Show a mistake” to see what goes wrong.', 'Watch for light-headedness. Stop if there is pain.', 'Some inhalers may be stopped before the test. The clinic says which, and for how long. A reliever can still be used if symptoms need it.'],
+  about: ['The person, the results and the curves are invented examples.', 'See inside is a simplified view.', 'The person is drawn a little smaller than life.', 'The first second of a blow is in real time. The rest runs three times faster.'],
+  parts: {
+    person: ['Person', 'Sits upright, feet flat, arms uncrossed. The lungs show through the chest, with the diaphragm under them.'], board: ['Question cards', ''], machine: ['Spirometer', 'Turns the breath into curves and numbers.'], screen: ['Screen', 'Draws both curves during the blow.'], power: ['On/off button', 'Turns the machine on or off.'],
+    door: ['Printer door and release button', 'The dark button opens the door. The roll of paper for printed reports goes inside.'], roll: ['Paper roll', 'Paper for printed reports.'], sensor: ['Breathing sensor', 'Measures how fast the air moves.'], filter: ['Filter', 'Catches germs. A new one for each person.'], clip: ['Nose clip', 'Helps the person breathe only through the mouth. Highly recommended, not a must.'],
+    hose: ['Hose', 'Carries the air pressure from the sensor to the machine.'], bin: ['Bin', 'Used filters and nose clips go in here.'], cone: ['Cone', 'The filter fits in here.'], element: ['Narrow channels', 'Air passes through them, and its pressure falls a little.'], base: ['Base', 'Holds the end of the hose.'],
+  },
+  do: { sit: 'Sit up', fit: 'Put the filter on', unfit: 'Take the filter off', clipOn: 'Put the clip on', clipOff: 'Take the clip off', seal: 'Seal the lips round it', lower: 'Lower the sensor', in: 'Hold to breathe in', blow: 'Hold to blow', menu: 'Show a mistake', menuBack: 'Back', good: 'Good blow', again: 'Blow again', best: 'Compare the best two', fev1: 'First second', fvc: 'All the air', ratio: 'Ratio', healthy: 'Healthy', narrow: 'Narrowed airways', small: 'Small lungs', filterBin: 'Put the filter in the bin', clipBin: 'Put the clip in the bin', next: 'Start with a new person', later: 'Rest and try another day', on: 'Turn it on', off: 'Turn it off', doorOpen: 'Open the door', doorShut: 'Shut the door', carry: 'Carry on', check: 'Check first' },
+  cards: [
+    { ask: '“I had eye surgery two weeks ago.”', key: 'check', yes: 'Recent eye, brain, chest or tummy surgery: check with the clinician first.' },
+    { ask: '“I have just had a big meal.”', key: 'carry', yes: 'Write it down. It can change the result.' },
+    { ask: '“I have been coughing up blood.”', key: 'check', yes: 'Check with the clinician first. They decide if the test goes ahead.' },
+    { ask: '“I have a chest infection.”', key: 'check', yes: 'Check with the clinician first. The test is usually put off.' },
+  ],
+  asked: 'Card {n} of 4. Someone says:', right: 'Yes.', wrong: 'Not quite.', cardsDone: 'Now meet someone with nothing to check first. Their details are in the machine, to compare them with healthy people like them.',
+  said: {
+    sat: 'Upright, so the lungs can fill fully.', fitted: 'The new filter is on.', clipped: 'The clip is on. It helps the air go through the mouth.', full: 'Completely full. Seal the lips within 2 seconds.', part: 'Not full yet. Keep breathing in.', sealedPart: 'Lips sealed, but the lungs are not full. Lower the sensor to breathe in more, or blow and see.', sealed: 'Lips sealed, tongue under the mouthpiece. Now blast the air out.', go: 'Keep going, keep going!', flat: 'The volume line is flat. No more air will come out.', demo: 'Watch the curve.',
+    judge: 'Is this a good blow?', count: 'Good blows: {g} of 3. Tries: {t} of 8 at most.', rest: 'Rest, then blow again.', three: 'Three good blows. Do the best two agree?', agree: 'They agree: the two largest are within 0.15 L for both numbers.', worst: 'Eight tries is the most in one session.',
+    fev1: 'FEV1: the air out in the first second. {n} L.', fvc: 'FVC: all the air blown out in one full breath. {n} L.', ratio: 'The ratio: how much of the whole came out in the first second. {a} ÷ {b} = {n}.', zscore: 'A z-score compares each number with healthy people like this one. Below −1.65 is lower than in 95 of 100 of them.',
+    healthy: 'Healthy: a sharp peak, then a smooth fall. A normal result does not rule out a lung condition.', narrow: 'Narrowed airways (obstructive pattern): the curve is scooped and the ratio is low. This can be seen in asthma and COPD, a long-term lung disease.', small: 'Small lungs (restrictive pattern): the curve is narrow and steep. The total is low, but the ratio is not. Only a lung volume test can confirm it.', reads: 'The clinic reads it with the person’s history.',
+    binned: 'Used once, then thrown away.', next: 'The equipment is clean. A new person gets a new filter and nose clip.', off: 'The screen is off.', on: 'The machine is on.', later: 'Rested. This is a new session.',
+  },
+  why: {
+    cards: 'Go through the question cards first.', sit: 'Sit the person up first.', filter: 'Put a new filter on the sensor first.', power: 'Turn the machine on first.', busy: 'Wait until the blow ends.', in: 'Breathe in first.', seal: 'Seal the lips round the mouthpiece first.', judge: 'Look at the last blow on the screen first.', lips: 'Lower the sensor from the mouth first.', full: 'The lungs are full. Seal the lips and blow.', later: 'Rest and try another day.', done: 'There are three good blows already.', used: 'This one has been used. Start with a new person.',
+  },
+  good: 'A fast start, a sharp peak, a smooth fall, and the volume line goes flat.',
+  mistakes: {
+    slow: ['Slow start', 'A slow start.', 'The curve rises in a slope. Blast the air out at once.'], half: ['Not a full breath in', 'Not a full breath in.', 'Less air comes out, so the total is too small. Breathe in until completely full.'], weak: ['Weak blow', 'A weak blow.', 'The peak is low, and blows may not match. Blow as hard as possible.'], early: ['Stops early', 'The blow stopped early.', 'The flow drops straight to zero, so the total is too small. Keep going until the line is flat.'],
+    cough: ['Cough', 'A cough in the first second.', 'The flow drops, then jumps. It can change the first-second number. Clear the throat, rest, and try again.'], tongue: ['Tongue in the way', 'The tongue is in the way.', 'The peak is low and uneven. Keep the tongue under the mouthpiece.'], leak: ['Leak at the lips', 'Air leaks at the lips.', 'Some air is missed, so the total can be too small. Seal the lips tightly.'], lean: ['Leaning forward', 'Leaning forward.', 'The lungs may not fill fully, so the numbers can be too small. Sit upright.'],
+  },
+  noClip: ['There is no nose clip.', 'Some air can go through the nose. A clip is highly recommended.'], noFilter: ['There is no filter on the sensor.', 'A new one for each person protects them, the staff and the machine.'],
+  inside: 'Air goes through many narrow channels, and its pressure falls a little on the way. Left bar: before. Right bar: after. The faster the air, the bigger the fall. The machine turns that into flow.',
+  steps: {
+    on: ['Turn the machine on.', 'The button is on its right side.'], ask: ['Answer question card {n} of 4.', 'Choose “Carry on” or “Check first” for each one.'], sit: ['Sit the person up.', 'Upright, feet flat, arms uncrossed.'], fit: ['Put a new filter on the sensor.', 'A new one for each person.'], clipOn: ['Put the nose clip on.', 'Highly recommended, not a must.'],
+    in: ['The person first breathes out, away from the sensor. Then press and hold the chest to breathe in until completely full.', ''], seal: ['Bring the sensor to the mouth and seal the lips.', 'Within 2 seconds, with the tongue under the mouthpiece.'], blow: ['Press and hold the chest to blast the air out. Keep holding.', 'Until the volume line is flat, or 15 seconds.'], judge: ['Look at the curve. Is it a good blow?', ''], later: ['Rest and try another day.', 'Eight tries is the most.'],
+    best: ['Compare the best two blows.', 'They should be within 0.15 L of each other.'], fev1: ['Read the first second.', 'This number is called FEV1.'], fvc: ['Read all the air.', 'This number is called FVC.'], ratio: ['Read the ratio.', 'FEV1 divided by FVC.'], healthy: ['Look at a healthy curve.', ''], narrow: ['Compare it with narrowed airways.', ''], small: ['Compare it with small lungs.', ''], clipBin: ['Take the nose clip off and throw it away.', ''], filterBin: ['Take the filter off and throw it away.', ''], next: ['Start with a new person.', ''],
+  } };
+W.steps.lower = [`${W.do.lower}.`, W.said.part];
+
+// ---- the blows. Drawn from the words of the testing standard, with invented numbers ----
+function curve({ fvc, pef, vp, p, mod, stop = 15 }) {
+  const v = [0], f = [0], dt = .01; let x = 0, t = 0;
+  while (t < 15) { t += dt; const up = x < vp ? Math.max(.3, (x / vp) ** .55) : 1, down = x < vp ? 1 : Math.max(0, 1 - (x - vp) / (fvc - vp)) ** p; let q = pef * Math.min(1, t / .07) * up * down; if (mod) q *= mod(t, x); if (t > stop) q = 0; x += q * dt; v.push(x); f.push(q); if (t > stop + .6 || t > 1.5 && x - v[v.length - 101] < .025) break; }
+  return { v, f, dt, end: t, fvc: x, fev1: v[Math.min(100, v.length - 1)] };
+}
+const BEST = { fvc: 4.25, pef: 8.6, vp: .55, p: 1.55 }, GOOD = [1, .985, .993, .978, .99, .982, .996, .987].map(k => curve({ ...BEST, fvc: BEST.fvc * k, pef: BEST.pef * (2 - k) }));
+const BAD = {
+  slow: { pef: 7.2, vp: 1.5, mod: t => t < .5 ? .12 + .05 * Math.sin(t * 20) : Math.min(1, .15 + (t - .5) / .4) }, half: { fvc: 2.8, pef: 6.6, vp: .4 }, weak: { pef: 3.9, vp: 1.7, p: 1.2 }, early: { stop: 1.3 }, cough: { mod: t => t > .42 && t < .5 || t > .72 && t < .8 ? 0 : t > .5 && t < .56 || t > .8 && t < .86 ? 2.6 : 1 },
+  tongue: { pef: 5.4, mod: (t, x) => 1 + (x < 3 ? .2 * Math.sin(x * 19) + .1 * Math.sin(x * 41) : 0) }, leak: { fvc: 3.45, pef: 7.6 }, lean: { fvc: 3.6, pef: 7.4 } }; for (const k in BAD) BAD[k] = curve({ ...BEST, ...BAD[k] });
+const PATTERN = { healthy: GOOD[0], narrow: curve({ fvc: 4.1, pef: 4.6, vp: .3, p: 2.5 }), small: curve({ fvc: 2.5, pef: 7.2, vp: .4, p: 1.25 }) }, REAL = w => w < 1 ? w : 1 + (w - 1) * 3, L = n => n.toFixed(2);       // REAL: seconds of the blow after w seconds on the page
+
+// ---- the sizes, the same as in build.py. On the table u runs to the right and v away from you, in mm ----
+const DEG = Math.PI / 180, HL = 36.5, FIT = -HL - 12 + 10 - 24, TIP = FIT - 44, PLUG = [HL + 9, -26], PORT = [-8, 114, 12.4], MOUTH = [99, 320], NOSE = [104, 349], HIP = [-12, 20], CHEST = [-24, 148], LIPS = [MOUTH[0] - 20 - TIP, MOUTH[1]], SLOUCH = 12, FOOT = { person: [-108, 114, 0, 472], machine: [-102, 102, -127, 127], sensor: [-49, 62, -32, 29], filter: [-45, 25, -33, 33], clip: [-1, 70, -23, 23], board: [-46, 46, -63, 67], bin: [-54, 54, -54, 54] };
+const phone = matchMedia('(max-width:499px)').matches, B = openBench({ ...W, start: 'First, go through the question cards.', links: [{ name: 'Healthify: spirometry', url: 'https://healthify.nz/health-a-z/s/spirometry' }, { name: 'Cardiac and Respiratory NZ: understanding spirometry', url: 'https://cardiacandrespiratory.org.nz/news/understanding-spirometry/' }], least: { long: 600, wide: phone && innerHeight > 720 ? 400 : 450 }, turns: false, comfort: .35, floor: 0 }), { table, bench, stage, rig } = B;
+
+// ---- the model ----
+const model = await loadModel('spirometer'), ALL = {}, N = n => ALL[n], V = (x, y, z = 0) => new THREE.Vector3(x, y, z), tint = {}, flat = (...os) => { const g = new THREE.Group(); g.rotation.x = Math.PI / 2; g.add(...os); return g; }, group = (id, ...os) => { const g = new THREE.Group(); g.userData.id = id; g.add(...os); return g; };
+model.traverse(o => { ALL[o.name] ||= o; if (o.isMesh) { tint[o.material.name] = o.material; o.castShadow = o.receiveShadow = true; } });
+for (const [n, opacity, order, color] of [['lung', .6, 1, '#d98f8a'], ['figure', .4, 3, '#a9a69f'], ['clear', .62, 4, '#ffffff'], ['smoke', .72, 2, '#aab2bb']]) { Object.assign(tint[n], { transparent: true, opacity, metalness: 0 }); tint[n].color.set(color); model.traverse(o => { if (o.isMesh && o.material === tint[n]) o.renderOrder = order; }); }
+tint.clear.depthWrite = false; tint.foil.side = THREE.DoubleSide; tint.strip.metalness = .25; tint.strip.color.set('#c4c4cc'); tint.lip.color.set('#6b6e7b'); tint.panel.color.set('#8b9092'); tint.metal.metalness = .3; tint.foil.metalness = .2; for (const n of ['lung_near', 'lung_far', 'diaphragm', 'airway', 'bundle']) N(n).castShadow = false;
+const machineNode = N('machine'), doorNode = N('door'), sensorNode = N('sensor'), filterNode = N('filter'), clipNode = N('clip'), personNode = N('person'), take = n => { n.position.set(0, 0, 0); n.rotation.set(0, 0, 0); return flat(n); };
+const machine = group('machine', take(machineNode)), lean = new THREE.Group(), person = group('person', lean), figure = take(personNode), sensorIn = new THREE.Group(), sensor = group('sensor', sensorIn), sensorFlat = take(sensorNode), filter = group('filter', take(filterNode)), clipIn = take(clipNode), clip = group('clip', clipIn), bin = group('bin', take(N('bin'))), board = group('board', take(N('board'))); lean.position.set(...HIP, 0); figure.position.set(-HIP[0], -HIP[1], 0); lean.add(figure); sensorIn.add(sensorFlat); rig.add(machine, person, sensor, filter, clip, bin, board); clipIn.rotation.order = 'XYZ';
+doorNode.userData.id = 'door'; N('release').userData.id = 'door'; N('roll').userData.id = 'roll'; for (const n of ['power', 'power_mark']) N(n).userData.id = 'power'; N('panel').userData.id = 'screen'; N('port').userData.id = 'hose'; N('plug').userData.id = 'hose';
+const PARTS = { base: ['sensor_base', 'plug'], cone: ['cone'], element: ['bundle', 'sleeve'] }; for (const [k, l] of Object.entries(PARTS)) for (const n of l) if (n !== 'plug') N(n).userData.id = 'sensor.' + k; const home0 = Object.fromEntries(Object.values(PARTS).flat().map(n => [n, N(n).position.clone()]));
+// The chest moves with the breath: the front swells as the lungs fill
+const chest = N('body'); { const g = chest.geometry, p = g.attributes.position, d = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = -p.getZ(i); d[i * 3] = 11 * Math.exp(-(((y - 125) / 78) ** 4)) * clamp((x + 10) / 60); } g.morphAttributes.position = [new THREE.BufferAttribute(d, 3)]; g.morphTargetsRelative = true; chest.updateMorphTargets(); }
+const behind = N('lung_far'); behind.material = Object.assign(behind.material.clone(), { transparent: false, opacity: 1 }); behind.material.color.set('#c98580'); behind.renderOrder = 0;       // the far lung is solid and the near one clearer, so that the windpipe shows between them
+const lungs = ['lung_near', 'lung_far', 'diaphragm'].map(N);
+// The lungs are drawn full. As they empty, the diaphragm rises under them, most in its middle, and the front comes in a little: the same rule as rise() in build.py
+for (const l of lungs) { const g = l.geometry, p = g.attributes.position, d = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = -p.getZ(i), t = clamp((246 - y) / 190); d[i * 3] = -13 * clamp((x + 20) / 70) * Math.sin(Math.PI * clamp((250 - y) / 230)); d[i * 3 + 2] = -78 * t * t * (3 - 2 * t) * (.42 + .58 * Math.exp(-(((x + 8) / 52) ** 2))); } g.morphAttributes.position = [new THREE.BufferAttribute(d, 3)]; g.morphTargetsRelative = true; l.updateMorphTargets(); }
+
+// The machine's screen is one drawing, on the model and, larger, in the card
+const face = Object.assign(document.createElement('canvas'), { width: 800, height: 428, className: 'closeup' }), pen = face.getContext('2d'), map = new THREE.CanvasTexture(face); face.setAttribute('role', 'img'); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; N('screen').removeFromParent();
+const glass = new THREE.Mesh(new THREE.PlaneGeometry(154, 85.6), new THREE.MeshBasicMaterial({ map, toneMapped: false })); glass.rotation.x = 25 * DEG; glass.position.set(0, -108.7 + 56.8 * Math.cos(25 * DEG) - .9 * Math.sin(25 * DEG), 27.4 + 56.8 * Math.sin(25 * DEG) + .9 * Math.cos(25 * DEG)); glass.userData.id = 'screen'; machine.add(glass);
+const onGlass = (x, y) => { const a = 25 * DEG, h = (.5 - y / 428) * 85.6; return [(x / 800 - .5) * 154, glass.position.y + h * Math.cos(a)]; };       // a place on the drawing, on the machine's own ground
+
+// Two bars that stand on the sensor while it is cut open: the pressure before the channels, and after them
+const bars = new THREE.Group(), BAR = [-2.5, 24.5].map((x, i) => { const g = new THREE.Group(), back = new THREE.Mesh(new THREE.BoxGeometry(13, 50, 1), new THREE.MeshBasicMaterial({ color: '#4b5c6b', toneMapped: false })), fill = new THREE.Mesh(new THREE.BoxGeometry(9.4, 1, 3), new THREE.MeshBasicMaterial({ color: i ? '#8cc6ea' : '#3f9ad6', toneMapped: false })), hollow = new THREE.Mesh(new THREE.BoxGeometry(9.4, 46.4, 1.6), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); g.position.set(x, 32, 2); back.position.y = 25; hollow.position.y = 25; g.add(back, hollow, fill); g.userData.fill = fill; bars.add(g); return g; }); sensorIn.add(bars);
+// Cut open, the casing shows solid walls, and the two small passages that carry the pressure to the hose
+const walls = new THREE.Group(), slab = (x0, x1, y0, y1, color, z = .15) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), new THREE.MeshBasicMaterial({ color, toneMapped: false })); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); m.userData.id = 'sensor'; walls.add(m); }; for (const [a, b] of [[21.7, 28.3], [-24.2, -21.7], [-31.3, -24.6]]) slab(-36.3, 36.3, a, b, '#dfe0e2'); slab(-3.7, -1.3, -26.4, -21.7, '#3f9ad6', .3); slab(-3.7, 45, -27.4, -25.4, '#3f9ad6', .3); slab(23.3, 25.7, -29.2, -21.7, '#8cc6ea', .25); slab(23.3, 45, -30, -28, '#8cc6ea', .25); sensorIn.add(walls);
+// Specks of air
+const SPECKS = 46, specks = new THREE.InstancedMesh(new THREE.SphereGeometry(2.3, 10, 8), new THREE.MeshBasicMaterial({ color: '#1f6fb0', toneMapped: false }), SPECKS), M4 = new THREE.Matrix4(); specks.userData.ghost = true; specks.frustumCulled = false; specks.visible = false; rig.add(specks);
+
+// ---- how it stands ----
+let s; const SPOT = {}, fresh = () => ({ power: true, card: 0, said: '', lean: SLOUCH, up: false, filter: 'rest', clip: 'rest', clipK: 0, grip: 0, at: 'rest', air: .4, flow: null, demo: null, phase: 'idle', full: false, blows: [], tries: 0, cur: null, ghost: null, view: 'details', best: false, read: {}, seen: {}, menu: false, door: 0, open: false, ex: 0, gone: false, sn: { u: 0, v: 0 }, fl: { u: 0, v: 0 }, cl: { u: 0, v: 0 }, bd: { u: 0, v: 0 }, bn: { u: 0, v: 0 } });
+const cardsLeft = () => s.card < W.cards.length, blowing = () => s.flow === 'out', busy = () => !!(s.demo || blowing()), done3 = () => s.blows.length >= 3, spent = () => s.tries >= 8 && !done3(), top2 = k => s.blows.map(c => c[k]).sort((a, b) => b - a), result = () => { const a = top2('fev1')[0], b = top2('fvc')[0]; return { fev1: a, fvc: b, ratio: a / b }; }, cleaning = () => PATTERNS.every(k => s.seen[k]), PATTERNS = ['healthy', 'narrow', 'small'], READS = ['fev1', 'fvc', 'ratio'];
+const tell = (t, part) => { if (t) bench.note(t, part || ask()?.part); }, warn = k => { const [, a, b] = W.mistakes[k]; bench.caution(k, a, b, 'screen'); }, calmed = () => { for (const n of bench.notes.querySelectorAll('.caution')) n.remove(); }, count = () => W.said.count.replace('{g}', s.blows.length).replace('{t}', s.tries);
+
+// ---- the drawing on the screen: flow against volume with 2 L/s as long as 1 L, and volume against time ----
+const INK = '#1c2b3a', LINE = '#c5d3de', BLUE = '#1b56a5', RUST = '#b04a12', text = (t, x, y, size, side = 'left', color = INK, weight = 600) => { pen.font = `${weight} ${size}px system-ui,sans-serif`; pen.textAlign = side; pen.fillStyle = color; pen.fillText(t, x, y); };
+function axes(tMax) {
+  const a = { x: 52, y: 78, w: 290, h: 290 }, b = { x: 398, y: 78, w: 200, h: 290 }; pen.lineWidth = 2; pen.strokeStyle = LINE; pen.beginPath(); for (let i = 0; i <= 5; i++) { pen.moveTo(a.x + i * 58, a.y); pen.lineTo(a.x + i * 58, a.y + a.h); pen.moveTo(a.x, a.y + i * 58); pen.lineTo(a.x + a.w, a.y + i * 58); pen.moveTo(b.x, b.y + i * 58); pen.lineTo(b.x + b.w, b.y + i * 58); } for (let i = 0; i <= 4; i++) { pen.moveTo(b.x + i * 50, b.y); pen.lineTo(b.x + i * 50, b.y + b.h); } pen.stroke();
+  pen.strokeStyle = INK; pen.lineWidth = 3; for (const q of [a, b]) { pen.beginPath(); pen.moveTo(q.x, q.y); pen.lineTo(q.x, q.y + q.h); pen.lineTo(q.x + q.w, q.y + q.h); pen.stroke(); }
+  text('10', a.x - 8, a.y + 10, 22, 'right'); text('0', a.x - 8, a.y + a.h, 22, 'right'); text('5', b.x - 8, b.y + 10, 22, 'right'); text('0', b.x - 8, b.y + b.h, 22, 'right'); text('Flow, L/s', a.x + 8, a.y - 10, 24); text('Volume, L', b.x + 4, b.y - 10, 24); text('Volume, L', a.x + a.w - 24, a.y + a.h + 34, 24, 'right'); text('5', a.x + a.w, a.y + a.h + 34, 22, 'center'); text('Time, s', b.x + b.w - 34, b.y + b.h + 34, 24, 'right'); text(`${tMax}`, b.x + b.w, b.y + b.h + 34, 22, 'center');
+  return { fv: (v, f) => [a.x + v * 58, a.y + a.h - f * 29], vt: (t, v) => [b.x + t / tMax * b.w, b.y + b.h - v * 58], b, a };
+}
+function trace(A, c, until, color, dash = [], wide = 5) { const n = Math.min(c.v.length, Math.round(until / c.dt) + 1); pen.save(); pen.strokeStyle = color; pen.lineWidth = wide; pen.lineJoin = 'round'; pen.setLineDash(dash); for (const at of [i => A.fv(c.v[i], Math.min(10, c.f[i])), i => A.vt(Math.min(A.max, i * c.dt), c.v[i])]) { pen.beginPath(); for (let i = 0; i < n; i += 1) pen.lineTo(...at(i)); pen.stroke(); } pen.restore(); }
+let reads = '';
+function show() {
+  pen.clearRect(0, 0, 800, 428); const words = []; if (!s.power) { pen.fillStyle = '#23292e'; pen.fillRect(0, 0, 800, 428); reads = W.said.off; map.needsUpdate = true; face.setAttribute('aria-label', reads); return B.redraw(); }
+  pen.fillStyle = '#ffffff'; pen.fillRect(0, 0, 800, 428); pen.fillStyle = '#3f6db4'; pen.fillRect(0, 0, 800, 44); const bar = t => { text(t, 20, 32, 27, 'left', '#ffffff', 700); words.push(t); }, right = 624;
+  if (s.view === 'details') {
+    bar('Example person'); pen.fillStyle = '#c9d9e8'; pen.beginPath(); pen.arc(130, 170, 52, 0, 7); pen.fill(); pen.beginPath(); pen.arc(130, 330, 96, Math.PI, 0); pen.fill(); [['Age', '46'], ['Height', '168 cm'], ['Weight', '71 kg'], ['Sex at birth', 'female'], ['Ethnicity', 'recorded']].forEach(([a, b], i) => { text(a, 280, 108 + i * 62, 34, 'left', '#4b5c6b', 500); text(b, 500, 108 + i * 62, 34); words.push(`${a} ${b}`); });
+  } else {
+    const comparing = s.view === 'compare', A = axes(comparing ? 12 : 8); A.max = comparing ? 12 : 8;
+    if (comparing) {
+      const k = s.pattern, c = PATTERN[k]; bar(W.do[k]); if (k !== 'healthy') trace(A, PATTERN.healthy, 15, '#6b7a86', [10, 9], 4); trace(A, c, 15, k === 'healthy' ? BLUE : RUST); if (k !== 'healthy') { text('- - healthy', right, 230, 24, 'left', '#4b5c6b'); }
+      [['FEV1', L(c.fev1)], ['FVC', L(c.fvc)], ['Ratio', L(c.fev1 / c.fvc)]].forEach(([a, b], i) => { text(a, right, 100 + i * 48, 27, 'left', '#4b5c6b'); text(b, 788, 100 + i * 48, 32, 'right'); words.push(`${a} ${b}`); });
+    } else if (s.view === 'result') {
+      const r = result(), c = s.blows[0], on = s.reading; bar(on ? { fev1: 'FEV1: the first second', fvc: 'FVC: all the air', ratio: 'Ratio: FEV1 ÷ FVC' }[on] : 'Three good blows'); s.blows.slice(0, 3).forEach((q, i) => trace(A, q, 15, [BLUE, '#5b8fd0', '#8fb3e0'][i], [], i ? 3 : 5));
+      pen.save(); pen.strokeStyle = RUST; pen.lineWidth = 4; const one = A.vt(1, r.fev1), end = A.vt(A.max, r.fvc), rule = (...q) => { pen.setLineDash([9, 7]); pen.beginPath(); q.forEach(z => pen.lineTo(...z)); pen.stroke(); pen.setLineDash([]); }, dot = q => { pen.fillStyle = RUST; pen.beginPath(); pen.arc(...q, 9, 0, 7); pen.fill(); };
+      if (on === 'fev1' || on === 'ratio') { rule([one[0], A.b.y + A.b.h], one, [A.b.x, one[1]]); dot(one); if (on === 'fev1') text('1 s', one[0] + 8, A.b.y + A.b.h - 12, 26, 'left', RUST, 700); const f = c.v.findIndex((_, i) => i * c.dt >= 1), q = A.fv(c.v[f], c.f[f]); dot(q); } if (on === 'fvc' || on === 'ratio') { rule([A.b.x, end[1]], end); dot(A.vt(c.end, r.fvc)); dot(A.fv(c.fvc, 0)); } pen.restore();
+      [['fev1', 'FEV1', L(r.fev1)], ['fvc', 'FVC', L(r.fvc)], ['ratio', 'Ratio', L(r.ratio)]].forEach(([k, a, b], i) => { const lit = on === k; if (lit) { pen.fillStyle = '#fbe6d8'; pen.fillRect(right - 10, 66 + i * 48, 182, 46); } text(a, right, 100 + i * 48, 27, 'left', lit ? RUST : '#4b5c6b', 700); text(b, 788, 100 + i * 48, 32, 'right', lit ? RUST : INK); words.push(`${a} ${b}`); });
+    } else {
+      const c = s.cur, t = c ? c.t : 0; bar(blowing() ? W.said.go : s.phase === 'judge' ? W.said.judge : c?.kind && !s.demo ? W.mistakes[c.kind][0] : s.demo && c ? W.mistakes[s.demo][0] : 'Ready'); if (s.ghost) { trace(A, s.ghost, 15, '#6b7a86', [10, 9], 3); text('- - good blow', right, 166, 23, 'left', '#4b5c6b'); } if (c) trace(A, c.c, t, s.ghost ? RUST : BLUE);
+      if (c) { const n = Math.min(c.c.v.length - 1, Math.round(t / c.c.dt)); text('Blown out', right, 92, 25, 'left', '#4b5c6b'); text(`${L(c.c.v[n])} L`, right, 130, 36); words.push(`${L(c.c.v[n])} L blown out`); } text(`Good: ${s.blows.length} of 3`, right, 196, 25); text(`Tries: ${s.tries}`, right, 226, 25); words.push(count());
+    }
+  }
+  reads = words.join('. '); face.setAttribute('aria-label', reads); map.needsUpdate = true; B.redraw();
+}
+
+// ---- the breath. It follows the clock and not the pictures, so a slow phone keeps the same time ----
+let clock = 0, drawn = 0, over = null;       // drawn: the screen is redrawn about 20 times a second, which is enough for the eye and easy on a phone
+ const slip = (k, to, ms) => { const a = s[k]; return play(ms, q => { s[k] = a + (to - a) * q; B.redraw(); }); };
+const canBreathe = () => !s.power ? W.why.power : cardsLeft() ? W.why.cards : busy() ? W.why.busy : !s.up ? W.why.sit : s.filter === 'bin' || s.gone ? W.why.used : s.phase === 'judge' ? W.why.judge : done3() ? W.why.done : spent() ? W.why.later : s.filter !== 'on' ? W.why.filter : null;
+const can = {
+  in: () => canBreathe() || (s.at === 'lips' ? W.why.lips : s.air > .99 ? W.why.full : null), blow: () => blowing() && !s.demo ? null : canBreathe() || (s.air < .5 ? W.why.in : s.at !== 'lips' ? W.why.seal : null), seal: () => canBreathe() || (s.air < .5 ? W.why.in : null), menu: () => canBreathe() || (s.at === 'lips' ? W.why.lips : null),
+  sit: () => cardsLeft() ? W.why.cards : null, fit: () => cardsLeft() ? W.why.cards : s.filter === 'bin' || s.gone ? W.why.used : null, clipOn: () => cardsLeft() ? W.why.cards : s.clip === 'bin' ? W.why.used : busy() ? W.why.busy : null, unfit: () => busy() ? W.why.busy : s.at === 'lips' ? W.why.lips : null, clipOff: () => busy() ? W.why.busy : null, off: () => busy() ? W.why.busy : null, lower: () => busy() ? W.why.busy : null };       // blow: the student's own blow goes on, however often its card is written again
+const refuse = k => { const w = can[k](); if (!w) return false; if (w === W.why.filter) { bench.caution('noFilter', ...W.noFilter, 'filter'); } else tell(w); return true; };
+function breathe(on) {       // held: the chest fills
+  if (!on) { if (s.flow === 'in') { s.air = Math.min(1, s.air + Math.min(4000, performance.now() - clock) / 2600); s.flow = null; if (s.air > .95) { s.air = 1; tell(W.said.full, 'sensor'); } if (s.air <= .95) tell(W.said.part); B.changed(); } return; }
+  if (refuse('in')) return false; calmed(); if (s.air <= .41) { s.cur = s.ghost = null; } s.view = 'blow'; s.flow = 'in'; clock = performance.now(); bench.clear(); show();
+}
+function start(c, kind = null) { s.cur = { c, kind, t: 0 }; s.view = 'blow'; s.flow = 'out'; s.from = s.air; bench.clear(); clock = performance.now(); s.began = clock; show(); }
+function blow(on) {       // held: the air goes out, until the line is flat or the student lets go
+  if (!on) { if (blowing() && !s.demo) finish(true); return; } if (blowing()) return; if (refuse('blow')) return false; calmed(); if (s.clip !== 'on') bench.caution('noClip', ...W.noClip, 'clip');
+  const full = s.air > .95, k = (s.air - 0) / 1; start(full ? GOOD[s.tries % GOOD.length] : curve({ ...BEST, fvc: BEST.fvc * k, pef: BEST.pef * (.35 + .65 * k), vp: .4 }), full ? null : 'half'); if (!bench.pressed && bench.picked !== 'person') bench.pick('screen');       // the larger curves come up by themselves
+}
+function finish(cut) {
+  const c = s.cur; s.flow = null; if (s.demo) { over?.(); over = null; return; } bench.stopped();
+  if (cut) { const n = Math.max(2, Math.round(c.t / c.c.dt)), v = c.c.v.slice(0, n), last = v.at(-1), f = [...c.c.f.slice(0, n), ...Array(50).fill(0)]; c.kind ||= 'early'; c.c = { ...c.c, v: [...v, ...Array(50).fill(last)], f, end: (n + 49) * c.c.dt, fvc: last, fev1: v[Math.min(100, n - 1)] }; } c.t = c.c.end; s.tries++; s.phase = 'judge'; s.at = 'near'; show(); bench.note(cut ? count() : W.said.flat, 'person'); bench.picked === 'screen' ? bench.refresh() : bench.pick('screen'); if (!bench.busy) B.changed(); over?.(); over = null;
+}
+stage.before.push(() => {       // one tick
+  if (!s || !s.flow) return false; const now = performance.now(), dt = Math.min(4000, now - clock) / 1000; clock = now;
+  if (s.flow === 'in') { s.air = Math.min(s.demo === 'half' ? .67 : s.demo === 'lean' ? .86 : 1, s.air + dt / 2.6); if (s.air >= (s.demo === 'half' ? .67 : s.demo === 'lean' ? .86 : 1)) { s.flow = null; if (s.demo) { over?.(); over = null; } else { tell(W.said.full, 'sensor'); bench.stopped(); if (!bench.busy) B.changed(); over?.(); over = null; } } }
+  else { const c = s.cur; c.t = Math.min(c.c.end, REAL((now - s.began) / 1000)); const n = Math.min(c.c.v.length - 1, Math.round(c.t / c.c.dt)); s.air = Math.max(0, s.from * (1 - c.c.v[n] / Math.max(BEST.fvc * s.from, c.c.fvc))); if (now - drawn > 45) { drawn = now; show(); } if (c.t >= c.c.end) finish(false); }
+  return true;
+});
+const until = () => new Promise(r => { over = r; });
+async function demo(k) {       // one mistake, played from start to end beside a good blow
+  s.demo = k; s.menu = false; s.cur = null; s.ghost = GOOD[0]; s.view = 'blow'; calmed(); show(); bench.pick('screen'); B.changed(); if (k === 'lean') await slip('lean', 26, 500); s.flow = 'in'; clock = performance.now(); B.redraw(); await until(); s.at = 'lips'; B.redraw(); await wait(550); if (s.demo !== k) return;
+  start(BAD[k], k); await until(); if (s.demo !== k) return; s.demo = null; s.at = 'rest'; warn(k); show(); bench.refresh(); B.changed(); slip('lean', 0, 500); slip('air', .4, 700);
+}
+
+// ---- what can be done ----
+const act = {
+  async on() { s.power = true; show(); tell(W.said.on); }, async off() { s.power = false; s.phase === 'judge' || (s.view = s.view === 'blow' && !s.cur ? 'details' : s.view); show(); tell(W.said.off); }, async doorOpen() { s.open = true; await slip('door', 1, 450); }, async doorShut() { await slip('door', 0, 450); s.open = false; },
+  async sit() { await slip('lean', 0, 500); s.up = true; tell(W.said.sat); },
+  async fit() { give(filter, sensorIn); s.filter = 'on'; calmed(); B.redraw(); await wait(450); tell(W.said.fitted); }, async unfit() { give(filter, rig); s.filter = 'rest'; B.home(s.fl, SPOT.filter); await wait(300); },
+  async clipOn() { give(clip, lean); s.clip = 'on'; s.worn = true; slip('clipK', 1, 500); await wait(520); await slip('grip', 1, 200); calmed(); tell(W.said.clipped); }, async clipOff() { await slip('grip', 0, 150); give(clip, rig); s.clip = 'rest'; B.home(s.cl, SPOT.clip); await slip('clipK', 0, 400); },
+  async filterBin() { give(filter, rig); s.filter = 'bin'; B.redraw(); await wait(550); s.gone = s.clip === 'bin' || !s.worn; tell(W.said.binned); }, async clipBin() { await slip('grip', 0, 150); give(clip, rig); s.clip = 'bin'; slip('clipK', 0, 400); await wait(550); s.gone = s.filter === 'bin'; tell(W.said.binned); },
+  async seal() { calmed(); s.at = 'lips'; s.sn.share = null; B.redraw(); await wait(450); tell(W.said.sealed); if (s.air <= .95) tell(W.said.sealedPart); }, async lower() { if (can.lower()) return tell(can.lower()); s.at = 'rest'; B.home(s.sn, SPOT.sensor); await wait(300); },
+  async in() { if (breathe(true) !== false) await until(); }, async blow() { if (blow(true) !== false) await until(); },
+  judge(says) { const c = s.cur, fine = !c.kind, right = (says === 'good') === fine; s.phase = 'idle'; s.at = 'rest'; B.home(s.sn, SPOT.sensor); if (fine) s.blows.push(c.c); slip('air', .4, 900); bench.pick(null); if (!fine) { warn(c.kind); s.ghost = GOOD[0]; } if (done3()) { s.view = 'result'; s.reading = null; } show(); tell(`${right ? W.right : W.wrong} ${fine ? W.good : W.mistakes[c.kind][1]} ${done3() ? W.said.three : spent() ? W.said.worst : W.said.rest}`); },
+  async good() { act.judge('good'); }, async again() { act.judge('again'); }, async later() { s.phase = 'idle'; s.at = 'rest'; B.home(s.sn, SPOT.sensor); s.tries = 0; s.blows = []; s.cur = s.ghost = null; s.view = 'details'; calmed(); show(); tell(W.said.later); },
+  async best() { s.best = true; s.view = 'result'; show(); tell(W.said.agree); }, async read(k) { s.view = 'result'; s.reading = k; s.read[k] = true; show(); const r = result(); tell(W.said[k].replace('{a}', L(r.fev1)).replace('{b}', L(r.fvc)).replace('{n}', L(r[k])) + (k === 'ratio' ? ' ' + W.said.zscore : '')); },
+  async compare(k) { s.view = 'compare'; s.pattern = k; s.seen[k] = true; show(); tell(W.said[k] + (k === 'healthy' ? '' : ' ' + W.said.reads)); },
+  async next() { renew(); show(); tell(W.said.next); }, async menu() { s.menu = true; }, async menuBack() { s.menu = false; },
+  async answer(k) { const c = W.cards[s.card], ok = k === c.key; s.said = `${ok ? W.right : W.wrong} ${c.yes}`; s.card++; if (cardsLeft()) tell(s.said, 'board'); else { bench.pick(null); tell(`${s.said.split('. ').slice(0, 2).join('. ').replace(/[.]?$/, '.')} ${W.cardsDone}`); } },
+}; for (const k of READS) act[k] = () => act.read(k); for (const k of PATTERNS) act[k] = () => act.compare(k); for (const k of ['carry', 'check']) act[k] = () => act.answer(k);
+const does = k => ({ key: k, label: W.do[k], why: can[k]?.() || null, run: () => act[k]() }), held = (k, f) => ({ key: k, label: W.do[k], why: can[k]() === W.why.filter ? null : can[k](), hold: on => { const r = f(on); return r; } });
+function choices(id) {
+  switch (id) {
+    case 'person': if (s.menu && !can.menu()) return [...Object.keys(BAD).map(k => ({ key: 'm_' + k, label: W.mistakes[k][0], run: () => { demo(k); } })), does('menuBack')]; if (!s.up) return [does('sit')]; if (s.gone) return [does('next')]; if (done3() || s.phase === 'judge' || s.demo) return []; if (spent()) return [does('later')];       // the last blow is judged first: it may be the third good one
+      return [s.at === 'lips' ? held('blow', blow) : held('in', breathe), ...(blowing() ? [] : s.at === 'lips' ? ['lower'] : s.air > .5 ? ['seal'] : ['menu']).map(does)];
+    case 'board': return ['carry', 'check'].map(does); case 'power': return [does(s.power ? 'off' : 'on')]; case 'door': return [does(s.open ? 'doorShut' : 'doorOpen')]; case 'machine': return s.power ? [] : [does('on')];
+    case 'screen': if (!s.power) return [does('on')]; if (s.phase === 'judge') return ['good', 'again'].map(does); if (!done3()) return []; return !s.best ? [does('best')] : [...READS, ...(READS.every(k => s.read[k]) ? PATTERNS : [])].map(does);
+    case 'sensor': return s.filter === 'bin' ? [] : [...(s.filter === 'on' ? s.at === 'lips' ? ['lower'] : s.up && !done3() ? ['seal'] : [] : ['fit'])].map(does); case 'filter': return (s.filter === 'bin' ? [] : cleaning() ? ['filterBin'] : [s.filter === 'on' ? 'unfit' : 'fit']).map(does); case 'clip': return (s.clip === 'bin' ? [] : cleaning() ? ['clipBin'] : [s.clip === 'on' ? 'clipOff' : 'clipOn']).map(does);
+  } return [];
+}
+function describe(id) {
+  const k = id.replace('part:', '').replace('sensor.', ''), [name, job] = W.parts[k]; if (B.apart) return { name, job, actions: [] };
+  if (k === 'board') { const c = W.cards[s.card]; return { name: W.asked.replace('{n}', s.card + 1), job: c.ask, actions: choices(k) }; }
+  if (k === 'screen') return { name, info: s.phase === 'judge' ? W.said.judge : '', extra: [face], actions: choices(k) }; if (k === 'person') return { name, job: s.menu || s.flow || bench.pressed ? '' : job, ...(s.view === 'blow' && s.power && !s.menu ? { extra: [face] } : {}), actions: choices(k) };
+  if (k === 'sensor' && B.inside) return { name, job: W.inside, lens: { at: sensor.getWorldPosition(V(0, 0)).add(V(0, 0)), wide: 168 }, actions: choices(k) }; return { name, job, actions: choices(k) };
+}
+
+// ---- where things lie. A tall table has the person above the machine; a wider one has them side by side ----
+function spots() {
+  const { lo, hi, side } = table, w = hi - lo, tall = 2 * side; SPOT.tall = tall >= 738 && w < 760; SPOT.wide = !SPOT.tall && w >= 760;
+  if (SPOT.tall) { const x = Math.max(0, w - 400), y = Math.max(0, tall - 762), P = [lo + 112 + x * .28, side - 474 - y * .3], m = [lo + 108 + x * .2, -side + 146 + y * .2], c = hi - 92 - x * .25; Object.assign(SPOT, { person: P, machine: m, board: [P[0] + 196 + x * .2, P[1] + 178], filter: [c + 14, m[1] + 24], sensor: [c - 8 + x * .05, m[1] + 100], clip: [c - 34, m[1] - 52], hint: [0, m[1] + 152] }); SPOT.bin = [SPOT.board[0], SPOT.board[1] - 4]; SPOT.apart = { sensor: [P[0] + 172 + x * .25, P[1] + 160], filter: [c + 14, m[1] + 34] }; }
+  else if (SPOT.wide) { const x = w - 760, y = Math.max(0, tall - 520), P = [lo + 124 + x * .16, side - 474 - y * .4], m = [hi - 116 - x * .16, -side + 176 + y * .3], c = (P[0] + 114 + m[0] - 102) / 2; Object.assign(SPOT, { person: P, machine: m, board: [c - 62 - x * .05, P[1] + 186], sensor: [c + 56 + x * .05, P[1] + 196], filter: [c + 62 + x * .05, P[1] + 92], clip: [c - 92 - x * .05, P[1] + 74], hint: [c, side - 40] }); SPOT.bin = [SPOT.board[0], SPOT.board[1]]; SPOT.apart = { sensor: [c - 40, P[1] + 236], filter: [c + 70, P[1] + 84] }; }
+  else { const x = Math.max(0, w - 450), y = Math.max(0, tall - 600), P = [lo + 110, side - 474 - y * .3], m = [hi - 106, -side + 150 + y * .1], top = m[1] + 134, room = P[1] + 286 - top, left = lo + 236, r = hi - 52; Object.assign(SPOT, { person: P, machine: m, board: [r, top + 66], sensor: [left + 48, top + 142], filter: [left + 42, top + 54], clip: x > 80 ? [left + 4, top - 78] : [left + 92, top + 206], hint: [0, side - 12] }); if (x > 80) { SPOT.sensor = [left + 56 + x * .1, top + 104]; SPOT.filter = [left + 48, top + 10];  } SPOT.bin = [r - 8, top + 60]; SPOT.apart = { sensor: [left + 60, top + 78], filter: [r - 14, top + 60] }; }
+}
+const give = (o, to) => { if (o.parent === to) return; rig.updateWorldMatrix(true, true); to.attach(o); const p = o.position; o.userData.now = { u: p.x, v: p.y, z: p.z, rx: 0, ry: 0, s: 1, sx: 1 }; o.quaternion.identity(); o.scale.set(1, 1, 1); };       // hand a thing over: it stays where it is seen, then glides from there
+const leaned = ([x, y]) => { const a = -s.lean * DEG, u = x - HIP[0], v = y - HIP[1]; return [HIP[0] + u * Math.cos(a) - v * Math.sin(a), HIP[1] + u * Math.sin(a) + v * Math.cos(a)]; }, onBody = p => { const q = leaned(p); return [SPOT.person[0] + q[0], SPOT.person[1] + q[1]]; };
+const Q = [new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), 60 * DEG).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)))];
+function inner(step) {       // what moves inside the figure, the clip, the door and the sensor
+  lean.rotation.z = (B.apart ? 0 : -s.lean) * DEG; const a = B.apart ? .4 : s.air; for (const l of lungs) l.morphTargetInfluences[0] = 1 - a; chest.morphTargetInfluences[0] = a;
+  const k = B.apart ? 0 : s.clipK; clipIn.quaternion.slerpQuaternions(...Q, k); const g = B.apart ? 0 : s.grip; N('clip_a').rotation.y = 17 * DEG * g; N('clip_b').rotation.y = -17 * DEG * g; doorNode.rotation.x = -100 * DEG * (B.apart ? 1 : s.door); sensorIn.rotation.z = s.at === 'lips' && !B.apart ? -s.lean * DEG : 0;
+  const to = B.apart ? 1 : 0, d = to - s.ex; s.ex = Math.abs(d) < .004 ? to : s.ex + d * step; for (const [k, y] of [['base', -30], ['element', 60], ['cone', 112]]) for (const n of PARTS[k]) N(n).position.set(home0[n].x + (k === 'cone' ? 24 : k === 'element' ? -12 : 0) * s.ex, home0[n].y, home0[n].z - y * s.ex); return s.ex !== to;
+}
+const clipSeat = [NOSE[0] - 9 * Math.cos(60 * DEG) - HIP[0], NOSE[1] - 9 * Math.sin(60 * DEG) - HIP[1]];
+function lay(step) {
+  const more = inner(step); B.put(machine, ...SPOT.machine, 0); B.put(person, ...SPOT.person, 44); const lips = onBody(LIPS), near = [lips[0] + 34, lips[1] - 60];
+  B.put(sensor, ...(s.at === 'lips' ? lips : s.at === 'near' ? near : [s.sn.u, s.sn.v]), s.at === 'rest' ? 29 : 44);
+  if (s.filter === 'on') B.put(filter, FIT, 0, 0); else if (s.filter === 'bin') B.put(filter, s.bn.u, s.bn.v, 24, 0, { ry: .5, s: .9 }); else B.put(filter, s.fl.u, s.fl.v, 33, 0, { ry: .42 });
+  if (s.clip === 'on') B.put(clip, ...clipSeat, 0); else if (s.clip === 'bin') B.put(clip, s.bn.u - 34, s.bn.v + 8, 34, 0, { s: .9 }); else B.put(clip, s.cl.u, s.cl.v, 3);
+  B.put(board, s.bd.u, s.bd.v, 0, 0, { s: cardsLeft() ? 1 : 0 }); B.put(bin, s.bn.u, s.bn.v, 0, 0, { s: binned() ? 1 : 0 }); return more;
+}
+const binned = () => cleaning();
+function pieces(step) { const more = inner(step), A = SPOT.apart, P = SPOT.person; B.put(machine, ...SPOT.machine, 0); B.put(person, ...P, 44); B.put(sensor, ...A.sensor, 29); const f = filter.parent === rig ? A.filter : [A.filter[0] - A.sensor[0], A.filter[1] - A.sensor[1]]; B.put(filter, ...f, filter.parent === rig ? 33 : 4, 0, { ry: .42 }); const c = clip.parent === rig ? SPOT.clip : [SPOT.clip[0] - P[0] - HIP[0], SPOT.clip[1] - P[1] - HIP[1]]; B.put(clip, ...c, clip.parent === rig ? 3 : -41); B.put(board, s.bd.u, s.bd.v, 0, 0, { s: 0 }); B.put(bin, s.bn.u, s.bn.v, 0, 0, { s: 0 }); return more; }
+// The hose follows the sensor
+const hoseMat = tint.hose; let tube = null, tubeWas = ''; stage.before.push(() => {
+  if (!s) return false; rig.updateWorldMatrix(true, true); const a = rig.worldToLocal(N('plug').getWorldPosition(V(0, 0))), p = sensorIn.rotation.z, [bx, by] = [machine.position.x + PORT[0], machine.position.y + PORT[1]]; const q = rig.worldToLocal(sensorIn.localToWorld(V(PLUG[0], PLUG[1] - 30 * s.ex, 0))), key = [q.x, q.y, q.z, bx, by, p].map(x => x.toFixed(1)).join(); if (key === tubeWas) return false; tubeWas = key; tube?.removeFromParent(); tube?.geometry.dispose();
+  const dir = V(Math.cos(p), Math.sin(p)), out = q.clone().addScaledVector(dir, 16), gap = q.y - by, room = table.hi - 7, turn = Math.min(room, q.x + 30), pts = gap > 60 ? [out, V(turn, q.y - 34, 14), V(Math.min(room, turn + 2), (q.y + by) / 2 + 20, 6), V((turn + bx) / 2, by + 52, 6), V(bx + 8, by + 34, 9)] : q.x < bx ? [out, V(q.x + 34, Math.max(q.y + 22, by + 6), 8), V((q.x + 34 + bx) / 2 + 8, by + 48, 6), V(bx, by + 34, 9)] : [out, V(turn, q.y + 24, 10), V(turn - 14, Math.max(by + 40, q.y + 56), 6), V((turn + bx) / 2 + 10, by + 62, 6), V(bx + 8, by + 34, 9)];
+  tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([q, ...pts, V(bx, by + 12, PORT[2]), V(bx, by, PORT[2])], false, 'centripetal'), 72, 4, 9), hoseMat); tube.castShadow = true; tube.userData.id = 'hose'; rig.add(tube); return false;
+});
+// The air: along the airway and through the mouth, and when blown, on through the filter and the sensor
+const AIRWAY = [[-40, 150], [-34, 183], [-14, 201], [-6, 236], [2, 270], [8, 298], [16, 318], [36, 324], [70, 320], [99, 320]]; stage.before.push(() => {
+  if (!s) return false; const on = !!s.flow && !B.apart; if (specks.visible !== on) specks.visible = on; const inside = B.inside && !B.apart; bars.visible = walls.visible = inside; const c = s.cur, n = c ? Math.min(c.c.v.length - 1, Math.round(c.t / c.c.dt)) : 0, f = blowing() ? clamp(c.c.f[n] / 8.6) : 0;
+  if (inside) BAR.forEach((b, i) => { const h = 8 + (i ? 22 : 37) * f; b.userData.fill.scale.y = h; b.userData.fill.position.y = 1.8 + h / 2; }); if (!on) return false;
+  const out = blowing(), path = [...AIRWAY.map(onBody), ...(out ? [[TIP + 10, 0], [EL0, 0], [EL1, 0], [HL, 0], [HL + 58, 0]].map(([x, y]) => { const p = rig.worldToLocal(sensorIn.localToWorld(V(x, y))); return [p.x, p.y]; }) : [onBody([124, 320]), onBody([190, 326])])]; if (!out) path.reverse(); const len = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1])), all = len.reduce((a, b) => a + b); s.puff = ((s.puff || 0) + (out ? .004 + .05 * f : .014) * (calm ? 0 : 1)) % 1;
+  for (let i = 0; i < SPECKS; i++) { let d = ((i / SPECKS + s.puff) % 1) * all, k = 0; while (k < len.length - 1 && d > len[k]) d -= len[k++]; const t = d / len[k], a = path[k], b = path[k + 1], seg = out ? k : path.length - 2 - k, far = (out && seg > AIRWAY.length - 1) || (!out && seg >= AIRWAY.length), lane = ((i * 7) % 11 - 5) / 5, wide = far ? out && seg > AIRWAY.length + 2 ? 17 : 13 : seg < 1 ? 16 : 4, dead = out && f < .012; M4.makeTranslation(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + lane * wide * (far && !out ? .5 + (1 - t) * .6 : 1), 44 + (far ? ((i * 3) % 5 - 2) * 4 : 0)); if (dead) M4.scale(V(0, 0, 0)); specks.setMatrixAt(i, M4); } specks.instanceMatrix.needsUpdate = true; return true;
+}); const EL0 = -5, EL1 = 27;
+const breath = () => { if (!s.flow) return null; if (s.flow === 'in') { const [u, v] = onBody([150, 322]); return { way: 'in', area: [u - 42, u + 42, v - 16, v + 16], to: [-1, 0], z: [38, 50] }; } const [u, v] = onBody([LIPS[0] + HL + 30, 320]); return { way: 'out', area: B.inside ? [u - 80, u + 30, v - 18, v + 92] : [u - 26, u + 30, v - 18, v + 18], to: [1, 0], z: [38, 50] }; };
+
+// ---- hands ----
+const near = (a, b, r) => Math.hypot(a[0] - b[0], a[1] - b[1]) < r, sensorAt = () => s.at === 'lips' ? onBody(LIPS) : [s.sn.u, s.sn.v], coneAt = () => { const [u, v] = sensorAt(); return [u + FIT, v]; }, lift = (o, key, it, dx = 0) => { rig.updateWorldMatrix(true, true); const p = rig.worldToLocal(o.getWorldPosition(V(0, 0))); give(o, rig); s[key] = 'rest'; Object.assign(it, { u: p.x + dx, v: p.y }); };
+function grab({ id }) {
+  if (busy()) return {}; const back = (it, spot) => () => { it.share = null; B.home(it, spot); };
+  if (id === 'person') return s.up ? { hold: on => { if (on) { if (s.gone || done3() || spent() || s.phase === 'judge') return; } return (on ? s.at === 'lips' : blowing()) ? blow(on) : breathe(on); }, look: true } : { slide: { dir: B.axis(-1), reach: 90, set: k => { if (!cardsLeft()) { s.lean = SLOUCH * (1 - k); B.redraw(); } }, end: k => { const w = can.sit(); if (w) { tell(w); return; } if (k > .35) bench.run({ run: act.sit }); else slip('lean', SLOUCH, 150); } } };
+  if (id === 'filter') return { free: () => { if (s.filter === 'bin') return null; const on = s.filter === 'on', w = on && can.unfit(); if (w) { tell(w); return null; } if (on) lift(filter, 'filter', s.fl); return B.carry(s.fl, FOOT.filter, [filter], () => { const p = [s.fl.u, s.fl.v]; if (binned() && near(p, [s.bn.u, s.bn.v], 70)) return B.attempt(null, act.filterBin); if (near(p, coneAt(), on ? 14 : 58)) return B.attempt(can.fit(), act.fit, back(s.fl, SPOT.filter)); if (on) back(s.fl, SPOT.filter)(); B.changed(); }); } };
+  if (id === 'clip') return { free: () => { if (s.clip === 'bin') return null; const on = s.clip === 'on'; if (on) { lift(clip, 'clip', s.cl); s.grip = 0; s.clipK = 0; } return B.carry(s.cl, FOOT.clip, [clip], () => { const p = [s.cl.u + 10, s.cl.v]; if (binned() && near([p[0] + 24, p[1]], [s.bn.u, s.bn.v], 70)) return B.attempt(null, act.clipBin); if (near(p, onBody(NOSE), on ? 14 : 62)) return B.attempt(can.clipOn(), act.clipOn, back(s.cl, SPOT.clip)); if (on) back(s.cl, SPOT.clip)(); B.changed(); }); } };
+  if (id.startsWith('sensor')) return { free: () => { if (s.at !== 'rest') { const [u, v] = [sensor.position.x, sensor.position.y]; s.at = 'rest'; Object.assign(s.sn, { u, v }); } return B.carry(s.sn, FOOT.sensor, [sensor], () => { if (near([s.sn.u, s.sn.v], onBody(LIPS), 90) && !cleaning()) { if (can.seal()) { refuse('seal'); back(s.sn, SPOT.sensor)(); return B.changed(); } return bench.run({ run: act.seal }); } back(s.sn, SPOT.sensor)(); B.changed(); }); } };
+  return { look: true };
+}
+const tapped = ({ id }) => { if (B.apart) return 'part:' + (id === 'screen' || id === 'power' ? 'machine' : id === 'door' ? 'door' : id); return id === 'roll' ? 'door' : id.startsWith('sensor') ? 'sensor' : id; };
+const kids = l => l.map(N), CASE = kids(['shell', 'strip', 'under', 'panel']).concat(glass), DOORS = kids(['door_plate', 'release']), nodes = id => { const k = id.replace('part:', '').replace('sensor.', ''); return { person: [chest], machine: [...CASE, ...(B.apart ? [] : DOORS)], screen: [N('panel'), glass], power: [N('power')], door: DOORS, roll: [N('roll')], sensor: B.apart ? kids(['sensor_shell', 'mesh', 'ring']) : [sensorFlat], filter: [filter], clip: [clip], hose: tube ? [tube] : [], board: [board], bin: [bin], cone: [N('cone')], element: kids(['sleeve', 'bundle']), base: [N('sensor_base')] }[k] || []; };
+const shown = () => B.apart ? ['person', 'machine', 'door', 'roll', 'sensor', 'sensor.cone', 'sensor.element', 'sensor.base', 'filter', 'clip', 'hose'] : [...(cardsLeft() ? ['board'] : []), 'person', 'sensor', 'filter', 'clip', 'machine', 'screen', 'power', 'door', 'hose', ...(binned() ? ['bin'] : [])];
+const labels = () => { const h = table.px(4), at = (k, [u, v], f, du = 0) => ({ id: k, text: k === 'board' ? W.parts.board[0] : W.parts[k.replace('sensor.', '')][k === 'door' ? 0 : 0], at: [u + (f[0] + f[1]) / 2 + du, v + f[2] - h], side: [0, 1] }), P = SPOT.person, l = [at('person', [P[0] - 50, P[1]], FOOT.person), at('machine', SPOT.machine, FOOT.machine)];
+  if (B.apart) { const A = SPOT.apart, [u, v] = A.sensor; l.push(...[['sensor.cone', 112], ['sensor.element', 60], ['sensor', 0]].map(([k, y]) => ({ id: k, text: k === 'sensor' ? 'Casing' : W.parts[k.replace('sensor.', '')][0], at: [u + 44, v + y], side: [1, 0] })), { id: 'base', text: W.parts.base[0], at: [u, v - 64], side: [0, 1] }, at('filter', A.filter, FOOT.filter), at('clip', SPOT.clip, FOOT.clip)); return l; }
+  if (s.at === 'rest') l.push(at('sensor', [s.sn.u, s.sn.v], [-HL, HL, -32, 29])); if (s.filter === 'rest') l.push(at('filter', [s.fl.u, s.fl.v], FOOT.filter)); if (s.clip === 'rest') l.push(at('clip', [s.cl.u, s.cl.v], FOOT.clip)); if (cardsLeft()) l.push(at('board', [s.bd.u, s.bd.v], FOOT.board)); if (binned()) l.push(at('bin', [s.bn.u, s.bn.v], FOOT.bin)); return l; };
+const WORDS = (f, n) => { const p = table.px(n / 2 + 4), c = (f[0] + f[1]) / 2; return [c - p, c + p, f[2] - table.px(24), f[2]]; }, loose = () => [...(s.at === 'rest' ? [{ it: s.sn, foot: FOOT.sensor, home: SPOT.sensor, words: WORDS(FOOT.sensor, 100) }] : []), ...(s.filter === 'rest' ? [{ it: s.fl, foot: FOOT.filter, home: SPOT.filter, words: WORDS(FOOT.filter, 36) }] : []), ...(s.clip === 'rest' ? [{ it: s.cl, foot: FOOT.clip, home: SPOT.clip, words: WORDS(FOOT.clip, 56) }] : []), { it: s.bd, foot: FOOT.board, home: SPOT.board }, { it: s.bn, foot: FOOT.bin, home: SPOT.bin }];
+
+// ---- the next step, worked out from how things stand. The tour and the touch marks both use it ----
+function plan(free) {
+  const step = (part, key, phase, id = key) => { const [a, b] = W.steps[id]; return { id, part, key, phase, do: a, why: b, run: () => { const w = can[key]?.(); return w ? tell(w) : act[key](); } }; };
+  if (!s.power) return step('machine', 'on', 1); if (cardsLeft()) return { ...step('board', W.cards[s.card].key, 0, 'ask'), id: 'ask' + s.card, do: W.steps.ask[0].replace('{n}', s.card + 1) }; if (busy()) return { id: 'wait', part: 'person', key: '', phase: 2, do: W.steps.judge[0], why: '' };
+  if (s.gone) return free ? step('person', 'next', 0) : null; if (!s.up) return step('person', 'sit', 1);
+  if (!done3()) { if (s.phase === 'judge') { const q = step('screen', s.cur.kind ? 'again' : 'good', 2, 'judge'); return { ...q, id: 'judge' + s.tries, quiz: true }; } if (spent()) return step('person', 'later', 2); if (s.filter === 'rest') return step('filter', 'fit', 1); if (s.clip === 'rest') return step('clip', 'clipOn', 1); const n = s.tries; if (s.at === 'lips' && s.air <= .95) return { ...step('sensor', 'lower', 2), id: 'lower' + n }; if (s.at === 'lips') return { ...step('person', 'blow', 2), id: 'blow' + n }; if (s.air <= .95) return { ...step('person', 'in', 2), id: 'in' + n }; return { ...step('sensor', 'seal', 2), id: 'seal' + n }; }
+  if (!s.best) return step('screen', 'best', 3); for (const k of READS) if (!s.read[k]) return step('screen', k, 3); for (const k of PATTERNS) if (!s.seen[k]) return step('screen', k, 4); if (s.worn && s.clip !== 'bin') return step('clip', 'clipBin', 5); if (s.filter !== 'bin') return step('filter', 'filterBin', 5); return free ? step('person', 'next', 0) : null;
+}
+const secret = q => q && (q.quiz || q.part === 'board'), next = () => { const q = plan(); return secret(q) ? { ...q, key: 'quiz' } : q; }, ask = () => plan(!B.tour.on), from = (a, b) => [b[0] - a[0], b[1] - a[1]];
+// tiny: with the tour open on a short phone the screen’s numbers cannot be read on the table, only in the card, so the mark may lie over them
+function marks() {
+  const q = ask(); if (!q?.key) return []; const { part, key } = q, on = (sign, at, to) => [{ id: part, key: B.tour.on && secret(q) ? 'quiz' : key, sign, at, to }], chest = onBody(CHEST), fl = s.filter === 'on' ? [sensorAt()[0] + FIT, sensorAt()[1]] : [s.fl.u, s.fl.v], bn = [s.bn.u, s.bn.v];
+  if (key === 'in' || key === 'blow') return on('hold', chest); if (key === 'sit') return on('swipe', onBody([-10, 380]), [-1, 0]); if (key === 'fit') return on('swipe', fl, from(fl, coneAt())); if (key === 'filterBin') return on('swipe', fl, from(fl, bn)); if (key === 'seal') { const a = sensorAt(); return on('swipe', a, from(a, onBody(LIPS))); }
+  if (key === 'clipOn') { const a = [s.cl.u + 40, s.cl.v + 14]; return on('swipe', a, from([s.cl.u, s.cl.v], onBody(NOSE))); } if (key === 'clipBin') { const a = s.clip === 'on' ? onBody([NOSE[0] + 14, NOSE[1] + 24]) : [s.cl.u + 40, s.cl.v + 14]; return on('swipe', a, from(a, bn)); }
+  if (bench.picked === part && !q.quiz && part !== 'board') return []; const m = SPOT.machine; return on('tap', { sensor: sensorAt(), board: [s.bd.u, s.bd.v - 6], person: chest, machine: [m[0] + 74, m[1] + 14], screen: [m[0] + onGlass(tiny() ? 690 : 779, 0)[0], m[1] + onGlass(0, tiny() ? 250 : 418)[1]] }[part]);
+}
+const tiny = () => stage.size()[1] < 400, read = () => { if (tiny()) return []; const [u, v] = SPOT.machine, a = onGlass(0, 428), b = onGlass(608, 0), c = onGlass(800, 226); return [[u + a[0], u + b[0], v + a[1], v + b[1]], [u + b[0], u + c[0], v + c[1], v + b[1]]]; };
+const takes = id => id === 'filter' ? binned() ? ['bin'] : s.filter === 'rest' || !s.filter ? [coneAt()] : [] : id === 'clip' ? binned() ? ['bin'] : [onBody(NOSE)] : id === 'sensor' ? done3() ? [] : [onBody(MOUTH)] : [];
+// The button the next step needs carries the same sign in its card; a card that asks a question does not give the answer away. A card whose step is done makes way for the next part
+let asked = null; stage.after.push(() => {
+  if (!s || B.apart || bench.busy || bench.dragging) return; const q = ask(), was = asked; asked = q?.part || null; if (was && asked && was !== asked && bench.picked === was && !busy()) bench.pick(null); if (asked && was !== asked) { for (const n of bench.notes.children) n.about = asked; bench.moved = true; B.redraw(); }
+  for (const b of bench.bubble.querySelectorAll('.row button')) b.classList.toggle('asked', bench.picked === asked && b.dataset.key === q?.key && !q.quiz && asked !== 'board');
+});
+function renew() { for (const [o, to] of [[filter, rig], [clip, rig]]) if (o.parent !== to) give(o, to); const keep = { power: s.power, door: s.door, open: s.open }; s = { ...fresh(), ...keep }; calmed(); for (const [it, k] of [[s.sn, 'sensor'], [s.fl, 'filter'], [s.cl, 'clip'], [s.bd, 'board'], [s.bn, 'bin']]) B.home(it, SPOT[k]); }
+
+B.start({
+  spots, lay, pieces, describe, grab, tapped, nodes, labels, loose, next, marks, leads: true, read, takes, breath, parts: () => shown().map(k => [B.apart ? 'part:' + k : k, W.parts[k.replace('sensor.', '')][0]]), ground: () => [lies(SPOT.machine, FOOT.machine), lies(SPOT.person, FOOT.person)], keep: id => id === 'screen' ? ['person', 'sensor'] : id === 'person' ? ['screen'] : ['person', 'machine'],
+  inside: { cut: () => [...kids(['sensor_shell', 'sensor_base', 'cone', 'bundle', 'sleeve', 'ring', 'mesh', 'plug'])] },
+  reset: () => { over = null; if (s) for (const [o, to] of [[filter, rig], [clip, rig]]) if (o.parent !== to) give(o, to); s = fresh(); show(); }, begin: () => { if (s.gone) { renew(); show(); } }, hint: () => SPOT.hint,
+  colours: [{ name: 'Machine colour', value: '#f1f1f2', paint: [tint.shell] }]
+});
+window.__state = () => ({ ...s, blows: s.blows.length, cur: s.cur && { kind: s.cur.kind, t: s.cur.t }, reads, picked: bench.picked, busy: bench.busy, k: table.k, notes: bench.notes.textContent, ask: ask() && { part: ask().part, key: ask().key, id: ask().id } });       // for tests
+window.__at = (n, dx = 0, dy = 0) => { const o = nodes(n), c = new THREE.Box3(); for (const x of o) c.expandByObject(x); const q = stage.canvas.getBoundingClientRect(), [x, y] = stage.spot(n === 'person' ? B.world(...onBody(CHEST), 44) : c.getCenter(V(0, 0))); return [x + q.left + dx, y + q.top + dy]; };
+</script>
+</html>

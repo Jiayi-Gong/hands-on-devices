@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dropper bottles, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="Four medicine droppers on a bench: an eye drop bottle, a small single-use eye unit, an ear drop bottle with a rubber bulb, and a larger brown bottle with a separate marked dropper.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, lies, play, wait, clamp, calm } from '../learning.js';
+
+// The colour of the eye bottle's cap and seal ring. White, as no colour scheme is known to apply here; the slider starts from it.
+const EYE_CAP = '#f4f3ef';
+
+// Every word a student reads. The facts behind them are in the private device notes.
+const W = {
+  heading: "How medicine droppers work",
+  alt: "An eye bottle, three single-use eye units, an ear bottle and a mouth bottle with a separate dropper, with pictures of an eye, an ear and a mouth.",
+  finished: "That was the last step. Now try any dropper yourself.",
+  phases: ["use the eye bottle", "use a single-use unit", "give the ear drops", "give the mouth drops"],
+  hints: ["Drag a bottle over the eye, ear or mouth.", "Press and hold a soft bottle or rubber bulb to squeeze it.", "Pull a cap up to take it off."],
+  about: ["Every drop here is the same size. Real drops vary.", "The eye cap's colour means nothing here."],
+  links: [{ name: 'Healthify: eye drops', url: 'https://healthify.nz/medicines-a-z/e/eye-drops' }, { name: 'Healthify: ear drops', url: 'https://healthify.nz/medicines-a-z/e/ear-drops' }, { name: 'Glaucoma NZ: all about eye drops', url: 'https://glaucoma.org.nz/about-glaucoma/treatment/eyedrops/' }],
+  device: {
+    eye: "Eye bottle",
+    ear: "Ear bottle",
+    oral: "Mouth bottle",
+    unit: "Single-use units"
+  },
+  names: {
+    unit: "Single-use unit",
+    eardrop: "Ear dropper",
+    oraldrop: "Mouth dropper"
+  },
+  parts: {
+    eye_cap: {"name": "Cap", "job": "Do not leave it off for any length of time, to avoid contamination."},
+    eye_ring: {"name": "Safety seal", "job": "Tamper evidence. Break it and bin the loose ring before first use."},
+    eye_tip: {"name": "Dropper tip", "job": "Keep it off the eye, eyelid and anything else to help stop contamination."},
+    eye_bottle: {"name": "Soft bottle", "job": "5 mL. Turn upside down above the eye. Gently squeeze the sides for 1 drop."},
+    unit_tab: {"name": "Twist-off end", "job": "Twist and pull it off to break the seal."},
+    unit_body: {"name": "Tip and tube", "job": "One piece, 0.5 mL. Use once, then bin at once with any left in it."},
+    ear_bulb: {"name": "Rubber bulb", "job": "Squeeze to draw liquid up. Squeeze gently to let drops into the ear."},
+    ear_collar: {"name": "Dropper cap", "job": "Replaces the bottle's own cap and holds the dropper in."},
+    ear_tube: {"name": "Dropper tube", "job": "Carries the liquid. Keep the tip off fingers, the ear and surfaces."},
+    ear_bottle: {"name": "Glass bottle", "job": "10 mL. Holds the ear drops."},
+    oral_cap: {"name": "Bottle cap", "job": "Goes back on after each use."},
+    oral_bulb: {"name": "Rubber bulb", "job": "Also called a teat. Squeeze to fill and empty the dropper."},
+    oral_collar: {"name": "Collar", "job": "A plain ring the bulb and tube sit in."},
+    oral_tube: {"name": "Dropper tube", "job": "Plastic. The line marks 1 mL. After use, wash in warm water and let dry."},
+    oral_bottle: {"name": "Glass bottle", "job": "60 mL bottle, holds 48 mL. Shake well before use."}
+  },
+  tips: {
+    eye: "Narrow plastic tip plugged into a soft bottle. Gently squeeze the sides.",
+    unit: "Twist off the end to open. Squeeze the tube.",
+    ear: "Open tube with a rounded end. Squeeze the bulb.",
+    oral: "Wider, tapered tube with a 1 mL line. Squeeze the bulb."
+  },
+  targets: {
+    eye: {"name": "Eye", "job": "Room for about one drop."},
+    ear: {"name": "Ear", "job": "The head is tilted so it faces up."},
+    mouth: {"name": "Mouth", "job": "Hold the medicine here as long as possible before swallowing."},
+    bin: {"name": "Bin", "job": "For the seal ring, twist-off ends and used units."}
+  },
+  caution: {
+    seal: {"what": "The safety seal is still on.", "why": "Break it and bin the loose ring first. It is tamper evidence."},
+    extra: {"what": "You put a second drop in the same eye.", "why": "An eyelid holds about one drop. Any extra runs out."},
+    touchEye: {"what": "The tip touched the eye.", "why": "This can contaminate the drops."},
+    touchEar: {"what": "The tip touched the ear.", "why": "This can contaminate the drops."},
+    wrong: {"what": "These drops are for somewhere else.", "why": ""},
+    earInEye: {"what": "You put ear drops in the eye.", "why": "They are not suitable for use in the eye."}
+  },
+  note: {
+    capOn: "No drop. The cap is still on.",
+    notOver: "No drop. Turn the bottle upside down first.",
+    sealedUnit: "No drop. Twist the end off first.",
+    emptyDropper: "The dropper is empty. Fill it in the bottle.",
+    oralCapOn: "The bottle cap is on. Take it off first.",
+    dropperIn: "The dropper is in the bottle. Take it out first.",
+    shake: "Shake the bottle, then take off the cap."
+  },
+  tour: {
+    eyeSeal: {"do": "Break the safety seal and bin the loose ring.", "why": "Do this before first use. It is tamper evidence."},
+    eyeShake: {"do": "Shake the bottle.", "why": ""},
+    eyeCap: {"do": "Take the cap off.", "why": ""},
+    eyeOver: {"do": "Turn the bottle upside down.", "why": ""},
+    eyeHold: {"do": "Hold the tip above the eye without touching it.", "why": "Helps stop contamination."},
+    eyeDrop: {"do": "Gently squeeze the sides for 1 drop.", "why": "An eyelid holds about one drop."},
+    eyeCorner: {"do": "Close the eye and gently press the inner corner for 1 to 2 minutes.", "why": "Otherwise medicine drains into the nose and throat, and less stays in the eye."},
+    eyeCapOn: {"do": "Turn the bottle up and put the cap on.", "why": "To avoid contamination."},
+    unitShake: {"do": "Shake the unit.", "why": ""},
+    unitTwist: {"do": "Twist and pull the end off.", "why": "This breaks the seal."},
+    unitOver: {"do": "Turn the unit upside down.", "why": ""},
+    unitHold: {"do": "Hold the tip above the eye without touching it.", "why": "Helps stop contamination."},
+    unitDrop: {"do": "Squeeze the tube for 1 drop.", "why": "An eyelid holds about one drop."},
+    unitBin: {"do": "Bin the unit at once, with any liquid left.", "why": "Use each unit once."},
+    earShake: {"do": "Shake the bottle.", "why": ""},
+    earFill: {"do": "Squeeze the bulb, then let go to fill the dropper.", "why": ""},
+    earOut: {"do": "Lift the dropper out.", "why": ""},
+    earHold: {"do": "Hold the tip close to the ear without touching it.", "why": "Helps stop contamination."},
+    earDrop: {"do": "Gently squeeze a drop into the ear.", "why": "Keep the head tilted for about one minute so drops reach deeper."},
+    earIn: {"do": "Put the dropper back in the bottle.", "why": ""},
+    oralShake: {"do": "Shake the bottle well.", "why": ""},
+    oralCap: {"do": "Take the bottle cap off.", "why": ""},
+    oralIn: {"do": "Put the dropper in the bottle.", "why": ""},
+    oralFill: {"do": "Squeeze the bulb, then let go to fill to the 1 mL line in this example.", "why": ""},
+    oralOut: {"do": "Lift the dropper out.", "why": ""},
+    oralHold: {"do": "Hold the dropper over the mouth.", "why": ""},
+    oralDrop: {"do": "Squeeze the medicine into the mouth.", "why": "Hold it there as long as possible before swallowing."},
+    oralCapOn: {"do": "Put the cap back on. Wash the dropper in warm water.", "why": "Then let it dry."}
+  },
+  eyeCapColour: "Eye cap colour",
+  do: {
+    seal: "Break seal",
+    shake: "Shake",
+    capOff: "Take cap off",
+    capOn: "Put cap on",
+    over: "Turn over",
+    up: "Turn up",
+    holdEye: "Hold over eye",
+    holdEar: "Hold close to ear",
+    holdMouth: "Hold over mouth",
+    back: "Move away",
+    squeeze: "Squeeze",
+    fill: "Fill dropper",
+    out: "Lift out",
+    "in": "Put in bottle",
+    twist: "Twist end off",
+    bin: "Put in bin",
+    corner: "Close eye, press corner",
+    openEye: "Open eye",
+    moreUnits: "Take new units"
+  },
+  // "Try it without help": the words that only a run needs. Approved wording
+  run: {
+    task: "Put one drop in the eye from the eye bottle.",
+    shakeWhy: "The instructions for these drops say to shake the bottle first.",
+    unit: {"what": "You put a drop in the eye from a single-use unit.", "why": "The task was the eye bottle."},
+    many: {"what": "You put {n} drops in the eye.", "why": "The task was one drop."}
+  }
+};
+/** In a run a card keeps only its first sentence, where the rest would tell what to do. */
+const brief = text => B.alone.on ? text.slice(0, text.indexOf('.') + 1) : text;
+
+// ---- sizes in mm, the same numbers as build.py. Each device stands on its own origin and points up the screen; down the screen is down, so drops fall and liquid settles that way
+const TIP = { eye: 54.5, unit: 21.8, ear: 5, oral: 12.8 }, FILL = { eye: 5, unit: .5, ear: 10, oral: 48 }, DRAWN = { ear: 25, oral: 36 };       // mL in each bottle (leaflets); how far up each dropper fills: 36 mm is the 1 mL line, 25 is an estimate
+const CAP = { eye: 29.8, oral: 71.9, tab: 21.8 }, FLOOR = -19.4, CARD = [17, 15], TIPGAP = 3;       // where each cap's foot sits on its bottle; the table; half the width and height of the eye, ear and mouth; how near a tip is held
+const FOOT = { eye: [-10.6, 10.6, 0, 55.8], eyeOver: [-10.6, 10.6, -55.8, 0], unit: [-4.2, 4.2, 0, 33.4], unitOver: [-4.2, 4.2, -33.4, 0], ear: [-12.1, 12.1, 0, 85.6], oral: [-19.3, 19.3, 0, 90.9], eyecap: [-10.2, 10.2, 0, 26], oralcap: [-15.4, 15.4, 0, 19], tab: [-4.2, 4.2, 0, 11.6], eardrop: [-10.2, 10.2, 5, 85.6], oraldrop: [-15.4, 15.4, 12.8, 114.4] };
+const B = openBench({ ...W, least: { long: 240, wide: 146 }, turns: false, floor: FLOOR }), { table, bench, stage, redraw, home, settle } = B;
+
+// ---- the model ----
+const model = await loadModel('dropper-bottles'), P = {}, planes = [], hollows = {}; stage.r.localClippingEnabled = true;
+const LOOK = { cap: ['#f4f3ef', 1, .5, 0], rubber: ['#d9d2c4', 1, .7, 0], mark: ['#22282c', 1, .6, 0], tip: ['#eef2f2', 1, .4, 0], soft: ['#eef2f2', .6, .45, 4, .3], ampoule: ['#e8f0f2', .5, .3, 4, .3], amber: ['#7a3b0e', .66, .08, 4], tube: ['#dfeaee', .34, .08, 3] };
+const WET = { clear_liquid: ['#bfe0ec', .7], white_liquid: ['#f1efe8', 1], cream_liquid: ['#f0e3b0', 1] };       // the leaflets' own words: clear, colourless (Minims); white to off-white (Ciproxin HC); light creamy yellow (Devatis)
+const looks = Object.fromEntries(Object.entries(LOOK).map(([k, [color, opacity, roughness, , lift = 0]]) => [k, new THREE.MeshStandardMaterial({ color, roughness, transparent: opacity < 1, opacity, depthWrite: opacity === 1, emissive: color, emissiveIntensity: lift })])), capPaint = new THREE.MeshStandardMaterial({ color: EYE_CAP, roughness: .5 });
+/** Points spread evenly through a bottle's hollow, so its liquid can find its own level at any angle. */
+function hollow(mesh) {
+  const q = mesh.geometry.attributes.position, wide = new Map(); let lo = 1e9, hi = -1e9; for (let i = 0; i < q.count; i++) { const y = +q.getY(i).toFixed(2); wide.set(y, Math.max(wide.get(y) || 0, Math.hypot(q.getX(i), q.getZ(i)))); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  const ring = [...wide].filter(e => e[1] > .1).sort((a, b) => a[0] - b[0]), out = [], n = 70;
+  for (let i = 0; i < n; i++) { const y = lo + (hi - lo) * (i + .5) / n, k = Math.max(1, ring.findIndex(e => e[0] >= y)), a = ring[k - 1], b = ring[k] || a, R = b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * clamp((y - a[0]) / (b[0] - a[0])), v = Math.PI * R * R * (hi - lo) / n / 1000; for (let j = 0; j < 20; j++) { const r = R * Math.sqrt((j + .5) / 20), t = j * 2.39996; out.push([r * Math.cos(t), y, r * Math.sin(t), v / 20]); } }
+  return out;
+}
+const levelOf = (points, { elements: e }, ml) => { const ys = points.map(p => [e[1] * p[0] + e[5] * p[1] + e[9] * p[2] + e[13], p[3]]).sort((a, b) => a[0] - b[0]); let sum = 0; for (const [y, v] of ys) if ((sum += v) >= ml) return y; return ys.at(-1)[0]; };
+function part(name, id, as = name) {       // one part on the bench: its own copy, look and id; a liquid is cut level by a plane of its own
+  const o = model.getObjectByName(name).clone(false), kind = name === 'eye_tip' ? 'tip' : o.material.name, wet = WET[kind]; o.userData = { id, name }; P[as] = o; B.rig.add(o); o.geometry.boundingBox = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position);       // its size at rest, not pressed or broken open
+  if (!wet) { o.material = kind === 'eye_cap' ? capPaint : looks[kind]; o.renderOrder = LOOK[kind]?.[3] || 0; o.castShadow = kind !== 'tube' && kind !== 'mark'; o.receiveShadow = !o.renderOrder; return o; }
+  const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), [color, opacity] = wet; planes.push({ o, plane, name }); hollows[name] ??= hollow(o);
+  o.material = new THREE.MeshStandardMaterial({ color, opacity, transparent: true, roughness: .25, depthWrite: false, clippingPlanes: [plane] }); o.renderOrder = 2;
+  const back = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(.93), opacity, transparent: true, side: THREE.BackSide, clippingPlanes: [plane] })); back.morphTargetInfluences = o.morphTargetInfluences; back.renderOrder = 1; back.userData.ghost = true; o.add(back); return o;       // seen through the cut, the far wall reads as the surface
+}
+for (const [id, names] of Object.entries({ eye: ['eye_bottle', 'eye_liquid'], eyetip: ['eye_tip'], seal: ['eye_ring'], eyecap: ['eye_cap'], ear: ['ear_bottle', 'ear_liquid'], eardrop: ['ear_bulb', 'ear_collar', 'ear_tube', 'ear_draw'], oral: ['oral_bottle', 'oral_liquid'], oralcap: ['oral_cap'], oraldrop: ['oral_bulb', 'oral_collar', 'oral_tube', 'oral_mark', 'oral_scale', 'oral_draw'] })) for (const n of names) part(n, id);
+for (const i of [0, 1, 2]) { part('unit_body', `u${i}`, `body${i}`); part('unit_liquid', `u${i}`, `wet${i}`); part('unit_tab', `u${i}tab`, `tab${i}`); }
+const DROPPER = { eardrop: ['ear_bulb', 'ear_collar', 'ear_tube', 'ear_draw'], oraldrop: ['oral_bulb', 'oral_collar', 'oral_tube', 'oral_mark', 'oral_scale', 'oral_draw'] };
+
+// The eye, the ear and the mouth: plain drawings on cards, not anatomy. The bin is the insulin pen's, in one colour.
+const cards = {}, INK = '#4a443c', SKIN = '#cdc2b1';
+function paintCard(k) {
+  const { g, tex } = cards[k], w = 340, h = 300, line = (...p) => { g.beginPath(); g.moveTo(...p[0]); for (const q of p.slice(1)) q.length === 4 ? g.quadraticCurveTo(...q) : q.length === 6 ? g.bezierCurveTo(...q) : g.lineTo(...q); }; g.fillStyle = SKIN; g.fillRect(0, 0, w, h); g.strokeStyle = INK; g.lineWidth = 6; g.lineCap = 'round';
+  if (k === 'eye' && s?.closed) { line([50, 140], [170, 215, 290, 140]); g.stroke(); for (const x of [90, 130, 170, 210, 250]) { line([x, 170 - Math.abs(x - 170) * .12], [x + (x - 170) * .12, 200 - Math.abs(x - 170) * .12]); g.stroke(); } g.fillStyle = '#8b7f6d'; g.beginPath(); g.ellipse(290, 146, 26, 20, -.5, 0, 7); g.fill(); g.stroke(); }       // shut, with a fingertip on the inner corner
+  else if (k === 'eye') { line([50, 130], [170, 20, 290, 130], [170, 262, 50, 130]); g.fillStyle = '#fbfaf6'; g.fill(); g.stroke(); g.fillStyle = '#7d8890'; g.beginPath(); g.arc(170, 108, 40, 0, 7); g.fill(); g.fillStyle = '#23282c'; g.beginPath(); g.arc(170, 108, 18, 0, 7); g.fill(); line([64, 146], [170, 206, 276, 146], [170, 262, 64, 146]); g.fillStyle = '#e3b4a4'; g.fill(); g.lineWidth = 4; g.stroke(); }       // the lower lid is drawn down into a pocket
+  else if (k === 'ear') { line([120, 250], [90, 210, 84, 150, 90, 110], [100, 30, 190, 20, 226, 60], [270, 110, 220, 160, 200, 190], [186, 220, 180, 270, 146, 272], [128, 272, 126, 262, 120, 250]); g.fillStyle = '#dccfbc'; g.fill(); g.stroke(); line([122, 120], [130, 60, 200, 60, 204, 100], [206, 130, 176, 140, 172, 168]); g.lineWidth = 5; g.stroke(); g.fillStyle = '#23282c'; g.beginPath(); g.ellipse(140, 160, 17, 22, 0, 0, 7); g.fill(); }
+  else { line([40, 140], [110, 60, 170, 96], [230, 60, 300, 140], [170, 330, 40, 140]); g.fillStyle = '#c98f83'; g.fill(); g.stroke(); line([74, 142], [170, 100, 266, 142], [170, 268, 74, 142]); g.fillStyle = '#3b2421'; g.fill(); g.stroke(); g.fillStyle = '#fbfaf6'; line([100, 133], [170, 108, 240, 133], [170, 146, 100, 133]); g.fill(); g.fillStyle = '#c9776e'; g.beginPath(); g.ellipse(170, 180, 52, 22, 0, 0, 7); g.fill(); }
+  tex.needsUpdate = true;
+}
+for (const k of ['eye', 'ear', 'mouth']) {
+  const c = document.createElement('canvas'); c.width = 340; c.height = 300; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; const o = new THREE.Group(), slab = new THREE.Mesh(new THREE.BoxGeometry(CARD[0] * 2, CARD[1] * 2, 3), new THREE.MeshStandardMaterial({ color: SKIN, roughness: .8 })), face = new THREE.Mesh(new THREE.PlaneGeometry(CARD[0] * 2, CARD[1] * 2), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  slab.position.z = FLOOR + 1.5; face.position.z = FLOOR + 3.1; slab.castShadow = true; o.add(slab, face); o.userData.id = `at:${k}`; B.rig.add(o); cards[k] = { o, g: c.getContext('2d'), tex };
+}
+const bin = new THREE.Group(); { const m = new THREE.MeshStandardMaterial({ color: '#5b6670', roughness: .5 }), a = new THREE.Mesh(new THREE.BoxGeometry(26, 26, 14), m), d = new THREE.Mesh(new THREE.CircleGeometry(9, 40), new THREE.MeshBasicMaterial({ color: '#1b1e21' })), lip = new THREE.Mesh(new THREE.TorusGeometry(9.3, .7, 10, 48), new THREE.MeshStandardMaterial({ color: '#8d98a1', roughness: .4 })); a.position.z = FLOOR + 7; d.position.z = lip.position.z = FLOOR + 14.2; a.castShadow = true; bin.add(a, d, lip); bin.userData.id = 'bin'; B.rig.add(bin); }
+const ball = new THREE.SphereGeometry(3.37 / 2, 20, 14), wetPaint = Object.fromEntries(Object.entries({ eye: 'clear_liquid', unit: 'clear_liquid', ear: 'white_liquid', oral: 'cream_liquid' }).map(([k, n]) => [k, new THREE.MeshStandardMaterial({ color: k === 'eye' || k === 'unit' ? '#7fbdd6' : WET[n][0], roughness: .15 })]));       // 0.02 mL, the one size used for every drop; clear drops are drawn a little bluer than life, to be seen
+
+// ---- where things belong: bottles along the top, what they are for along the foot, and room to work between them ----
+const SPOT = {}, AT = {}; let s, tall = true;
+function spots() {
+  const L = table.hi, V = table.side, up = tall = table.upright, word = table.px(20), more = table.more.long, base = V - 4 - 91; const low = table.buttons.filter(b => b[3] < 0);       // the zoom buttons; a hidden one measures as the top left corner
+  let x0 = -L, x1 = L; for (const b of low) b[0] < 0 ? x0 = Math.max(x0, b[1]) : x1 = Math.min(x1, b[0]);
+  let foot = -V + word + CARD[1]; const lift = () => { x0 = -L; x1 = L; foot = Math.max(...low.map(b => b[3])) + word + CARD[1] + 2; }, row = up ? V - 3 - 56 : base; SPOT.eye = [-L + 12, row];
+  if (up) {
+    const m = clamp((2 * L - 146) / 8, 0, 12); SPOT.eye[0] += m; SPOT.u = i => [SPOT.eye[0] + 20 + m + i * (10.5 + m / 4), row]; SPOT.oral = [L - 20.5 - m, base]; SPOT.ear = [SPOT.oral[0] - 34 - m * 1.5, base];
+    if (low.length && x1 - x0 < 136) lift();       // beside the zoom buttons there is no room for all four, so they stand above them
+    const w = x1 - x0; AT.mouth = [x0 + 18.5, foot]; AT.ear = [x0 + 18.5 + (w - 33.5) * .33, foot]; AT.eye = [x0 + 18.5 + (w - 33.5) * .665, foot]; AT.bin = [x1 - 15, foot];
+  } else {
+    const m = Math.max(0, more) / 9; if (low.length && x1 - 1 - (-L + 107.5 + m * 4.3 + 21) < 106) lift(); const R = Math.min(x1, L) - 1; SPOT.eye[0] += m * .5; SPOT.u = i => [SPOT.eye[0] + 19 + m * .8 + i * (10.5 + m / 6), row]; SPOT.ear = [SPOT.eye[0] + 62 + m * 2, base]; SPOT.oral = [SPOT.ear[0] + 35 + m, base];
+    const from = SPOT.oral[0] + 21, gap = Math.min(24, (R - from - 104) / 3); AT.mouth = [R - 17 - gap * .2, foot]; AT.ear = [AT.mouth[0] - 35 - gap, foot]; AT.eye = [AT.ear[0] - 35 - gap, foot]; AT.bin = [-L + 15 + m * .5, foot];
+  }
+  SPOT.oraldrop = holdAt('oral', 'mouth'); for (const [k, c] of Object.entries(cards)) c.o.position.set(...AT[k], 0); bin.position.set(...AT.bin, 0);
+}
+/** Where a device is held so that its tip stands just clear of the eye, ear or mouth, pointing down at it. */
+const holdAt = (kind, k) => [AT[k][0], AT[k][1] + CARD[1] + TIPGAP + (kind === 'eye' || kind === 'unit' ? TIP[kind] : -TIP[kind])];
+
+// ---- the state ----
+let puddles = [];
+const fresh = () => ({ eye: { u: 0, v: 0, over: false, press: 0, lift: 0, k: 0, seal: true, tear: 0, cap: { on: true, u: 0, v: 0 } }, units: [0, 1, 2].map(i => ({ i, u: 0, v: 0, over: false, press: 0, lift: 0, k: 0, gone: false, tab: { on: true, u: 0, v: 0, gone: false } })), ear: { u: 0, v: 0 }, eardrop: { u: 0, v: 0, in: true, fill: 0, press: 0, lift: 0, k: 0 }, oral: { u: 0, v: 0, lift: 0, k: 0, cap: { on: true, u: 0, v: 0 } }, oraldrop: { u: 0, v: 0, in: false, fill: 0, press: 0, lift: 0, k: 0 }, shake: {}, shook: {}, got: 0, closed: false, on: 'eye', round: {}, kept: { eye: 0, unit: 0, ear: 0, oral: 0, shaken: false, corner: false, opened: false } });       // got: drops of eye medicine in the eye since it was last opened. gave, on a device: its drop has gone where it belongs. shut: the corner has been pressed since
+// kept is for the end of a run, because finish() clears the rest: the drops in the eye from each kind of device; whether the eye bottle was shaken before its first one; whether the corner was pressed after the last one that belongs there; whether the eye bottle's cap has been off
+const inEye = () => s.kept.eye + s.kept.unit > 0, wetted = () => inEye() || s.kept.ear + s.kept.oral > 0;
+const ORDER = ['eye', 'unit', 'ear', 'oral'], givers = k => k === 'eye' ? [s.eye] : k === 'unit' ? s.units : [s[`${k}drop`]];
+/** One drop given and everything put away: the round is over, and the device is ready for the next one. */
+const finish = k => { s.round[k] = true; s.shook[k] = false; for (const o of givers(k)) { o.gave = o.shut = false; if (k === 'ear' || k === 'oral') o.fill = 0; } if ((k === 'eye' || k === 'unit') && !(s.eye.gave && !s.eye.shut) && !(B.alone.on && wetted() && !s.kept.corner)) openEye(); };       // in a run the eye is not a new one until its corner has been pressed
+const settled = () => { for (const k of ORDER) if (k === 'unit' ? s.units.some(q => q.gave && q.gone) && !s.units.some(q => q.gave && !q.gone) : givers(k)[0].gave && !steps(k).length) finish(k); };       // looked at whenever something has been put away, in whatever order that was done
+const kindOf = id => id[0] === 'u' ? 'unit' : id.startsWith('ear') ? 'ear' : id.startsWith('oral') ? 'oral' : 'eye', find = id => id[0] === 'u' ? s.units[+id[1]] : s[id], bottleOf = d => kindOf(d) === 'ear' ? s.ear : s.oral, open_ = (id, o = find(id)) => id[0] === 'u' ? !o.tab.on : !o.cap.on;
+const where = d => { const o = find(d); return o.in ? bottleOf(d) : o; }, tipAt = id => { const k = kindOf(id), o = where(id); return [o.u, o.v + (k === 'eye' || k === 'unit' ? (o.over ? -1 : 1) * TIP[k] : TIP[k])]; };
+const Z = { eye: FLOOR + 10.7, unit: FLOOR + 4.2, ear: FLOOR + 12.2, oral: FLOOR + 19.4, tab: FLOOR + 2.3, ring: FLOOR + 10.2 }, footOf = id => { const k = kindOf(id), o = find(id); return o.over ? FOOT[`${k}Over`] : FOOT[id[0] === 'u' ? 'unit' : id]; };
+
+// ---- how it looks: lay() says where the state puts every part ----
+function look() {
+  for (const [n, o] of Object.entries(P)) { const i = o.morphTargetInfluences; if (i) i[0] = n === 'eye_ring' ? s.eye.tear : n.startsWith('eye') ? s.eye.press : n.startsWith('body') || n.startsWith('wet') ? s.units[+n.at(-1)].press : n === 'ear_bulb' ? s.eardrop.press : s.oraldrop.press; }
+  P.ear_draw.visible = s.eardrop.fill > .01; P.oral_draw.visible = s.oraldrop.fill > .01;
+}
+const sway = id => s.shake[id] || 0;
+function lay() {
+  look(); for (const m of puddles) m.visible = true; for (const c of Object.values(cards)) c.o.visible = true; bin.visible = true;
+  const e = s.eye, dir = o => o.over ? -1 : 1, rx = o => (o.over ? Math.PI : 0) + (o.tip || 0), mid = (o, long) => o.tip ? (o.over ? -1 : 1) * long / 2 * (1 - Math.cos(o.tip)) : 0, ev = e.v + sway('eye') + mid(e, 55);
+  for (const n of ['eye_bottle', 'eye_liquid', 'eye_tip']) B.put(P[n], e.u, ev, Z.eye, rx(e)); e.cap.on ? B.put(P.eye_cap, e.u, ev + dir(e) * e.lift, Z.eye, rx(e), { ry: e.k }) : B.put(P.eye_cap, e.cap.u, e.cap.v - CAP.eye, Z.ring);
+  e.seal ? B.put(P.eye_ring, e.u, ev, Z.eye + 14 * e.tear, rx(e)) : B.put(P.eye_ring, AT.bin[0], AT.bin[1] - 27, Z.ring, 0, { s: 0 });
+  for (const q of s.units) { const v = q.v + sway(`u${q.i}`) + mid(q, 22), g = { s: q.gone ? 0 : 1 }; for (const n of ['body', 'wet']) B.put(P[n + q.i], q.u, v, Z.unit, rx(q), g); const t = q.tab; t.on ? B.put(P[`tab${q.i}`], q.u, v + dir(q) * q.lift, Z.unit, rx(q), { ...g, ry: q.k }) : B.put(P[`tab${q.i}`], t.u, t.v - CAP.tab, Z.tab, 0, { s: t.gone ? 0 : 1 }); }
+  for (const n of ['ear_bottle', 'ear_liquid']) B.put(P[n], s.ear.u, s.ear.v + sway('ear'), Z.ear); for (const n of ['oral_bottle', 'oral_liquid']) B.put(P[n], s.oral.u, s.oral.v + sway('oral'), Z.oral);
+  const c = s.oral.cap; c.on ? B.put(P.oral_cap, s.oral.u, s.oral.v + sway('oral') + s.oral.lift, Z.oral, 0, { ry: s.oral.k }) : B.put(P.oral_cap, c.u, c.v - CAP.oral, FLOOR + 15.5);
+  for (const [d, names] of Object.entries(DROPPER)) { const o = s[d], at = where(d), k = kindOf(d); for (const n of names) B.put(P[n], at.u, at.v + (o.in ? o.lift + sway(k) : 0), k === 'ear' ? Z.ear : o.in ? Z.oral : FLOOR + 15.5, 0, { ry: /mark|scale/.test(n) ? 0 : o.k }); }
+}
+// Take apart: each device in a column of its own, in the order its parts go together, with the bottles they belong to.
+const COLUMN = { eye: ['eye_cap', 'eye_ring', 'eye_tip', 'eye_bottle'], unit: ['tab0', 'body0'], eardrop: ['ear_bulb', 'ear_collar', 'ear_tube'], oraldrop: ['oral_bulb', 'oral_collar', 'oral_tube'], ear: ['ear_bottle'], oral: ['oral_cap', 'oral_bottle'] }, WITH = { eye_bottle: ['eye_liquid'], body0: ['wet0'], ear_bottle: ['ear_liquid'], oral_bottle: ['oral_liquid'], oral_tube: ['oral_mark', 'oral_scale'] };
+let head = {};
+function pieces() {
+  const all = new Set(Object.values(P)); for (const i of Object.values(P)) if (i.morphTargetInfluences) i.morphTargetInfluences[0] = 0; for (const m of puddles) m.visible = false; for (const c of Object.values(cards)) c.o.visible = false; bin.visible = false; head = {};
+  const L = table.hi, V = table.side, word = table.px(20), half = { eye: 10.6, unit: 4.2, eardrop: 10.2, oraldrop: 15.4, ear: 12.1, oral: 19.3 }, stack = (id, u, top) => { head[id] = [u, top]; let v = top - word; for (const n of COLUMN[id]) { const { min: { y: lo }, max: { y: hi } } = P[n].geometry.boundingBox; for (const q of [n, ...WITH[n] || []]) { B.put(P[q], u, v - hi, FLOOR + half[id] + .2); all.delete(P[q]); } v -= hi - lo + 3.5; } return v; };
+  if (2 * L < 200) { const x = [-L + 13, -L + 38, L - 58, L - 19], a = stack('eye', x[0], V - 1), c = stack('eardrop', x[2], V - 1), h = { ...head }; stack('unit', x[1], V - 1); h.unit = head.unit; stack('oraldrop', x[3], V - 1); h.oraldrop = head.oraldrop; stack('oral', x[0] + 9, a); stack('ear', x[2], c); Object.assign(h, { oral: head.oral, ear: head.ear }); head = h; }
+  else { const ids = ['eye', 'unit', 'eardrop', 'ear', 'oraldrop', 'oral'], tops = {}; const wide = ids.reduce((n, id) => n + 2 * half[id], 0), gap = Math.min(34, (2 * L - 6 - wide) / ids.length); let u = -(wide + gap * (ids.length - 1)) / 2; for (const id of ids) { u += half[id]; stack(id, u, V - 1); tops[id] = id === 'ear' || id === 'oral' ? [u, V + 1 - word - (id === 'ear' ? 63.4 : 106.5)] : [u, V - 1]; u += half[id] + gap; } head = tops; }
+  for (const o of all) B.put(o, o.userData.now?.u || 0, o.userData.now?.v || 0, 0, 0, { hide: true });
+}
+stage.before.push(() => { for (const { o, plane, name } of planes) { if (!o.visible) continue; o.updateWorldMatrix(true, false); const k = name.split('_')[0]; if (name.endsWith('draw')) { const d = s[`${k}drop`]; plane.constant = new THREE.Vector3(0, TIP[k] + DRAWN[k] * d.fill, 0).applyMatrix4(o.matrixWorld).y; } else plane.constant = levelOf(hollows[name], o.matrixWorld, FILL[k]); } return false; });       // after the parts have glided, each liquid finds its level
+
+// ---- what can be done ----
+const say = (k, part) => bench.note(W.note[k], part, k !== 'shake'), warn = (k, part) => k === 'seal' && B.alone.on ? bench.note(W.caution.seal.what, part, true) : bench.caution(k, W.caution[k].what, W.caution[k].why, part);       // all but the hint to shake say why something did not work, and in a run so does the seal's
+async function shakeIt(id) { await play(700, k => { s.shake[id] = 5 * Math.sin(k * Math.PI * 6) * (1 - k); redraw(); }); s.shake[id] = 0; s.shook[kindOf(id)] = true; }
+const shaken = id => () => { s.shook[kindOf(id)] = true; B.changed(); };       // by hand, which counts as the button does. learning.js asks for it only in a run
+async function sealOff() { const e = s.eye; await play(420, k => { e.tear = k; redraw(); }); e.seal = false; redraw(); await wait(250); e.tear = 0; if (e.cap.on) say('shake', 'eye'); }
+function loosen(id) {       // a cap, or a unit's end, comes off: it turns, lifts, and finds a free place on the table
+  const unit = id[0] === 'u', o = find(id), c = unit ? o.tab : o.cap, base = CAP[unit ? 'tab' : id];
+  return async () => {
+    if (id === 'eye' && o.seal) { o.lift = 0; warn('seal', 'eye'); return; } const from = o.lift, up = unit ? 7 : 15; await play(420, k => { o.k = (unit ? 1.5 : 2) * Math.PI * k; o.lift = from + (up - from) * k; redraw(); });
+    c.on = false; if (id === 'eye') s.kept.opened = true; c.u = o.u; c.v = o.over ? o.v - base - o.lift - (unit ? 12 : 26) : o.v + base + o.lift; o.lift = o.k = 0; settle(c, [o.u + (unit ? 0 : id === 'eye' ? 14 : -24), o.v - (unit ? 22 : 34)]); };
+}
+const capOn = id => async () => { const o = find(id), c = o.cap; if (id === 'oral' && s.oraldrop.in) return say('dropperIn'); if (id === 'eye' && o.over) { turn('eye'); home(o, SPOT.eye); } o.lift = 15; c.on = true; redraw(); await wait(220); await play(300, k => { o.lift = 15 * (1 - k); o.k = 2 * Math.PI * (1 - k); redraw(); }); o.lift = o.k = 0; settled(); };
+function turn(id) { const o = find(id), k = kindOf(id), long = k === 'eye' ? 55 : 22; o.over = !o.over; o.held = null; o.share = null; [o.u, o.v] = table.clear([o.u, o.v + (o.over ? long : -long)], footOf(id)); redraw(); }
+async function flip(id) { turn(id); await wait(420); const o = find(id); if (o.over) settle(o, [o.u, o.v]); else if (id === 'eye') home(o, SPOT.eye); else home(o, SPOT.u(o.i)); }
+async function holdOver(id, k) { const o = find(id); if (o.in) return; if ((id === 'eye' || id[0] === 'u') && !o.over) turn(id); home(o, holdAt(kindOf(id), k)); o.held = k; for (const q of [s.eye, ...s.units, s.eardrop, s.oraldrop]) if (q !== o && q.held === k && !q.gone && !q.in) { q.held = null; settle(q, [q.u, q.v + 20]); } if (k === 'eye' && s.closed) openEye(); redraw(); await wait(450); }
+async function into(d) { const k = kindOf(d), o = s[d]; if (k === 'oral' && s.oral.cap.on) { say('oralCapOn'); if (o.held !== 'mouth') home(o, SPOT.oraldrop); return; } const b = bottleOf(d); o.held = null; o.share = null; if (k === 'oral' && !b.share) home(b, [SPOT.oral[0], SPOT.oral[1] - 26]); home(o, [b.u, b.v + (k === 'ear' ? 62 : 76)]); redraw(); await wait(380); o.lift = k === 'ear' ? 62 : 76; o.in = true; await play(420, t => { o.lift = (k === 'ear' ? 62 : 76) * (1 - t); redraw(); }); o.lift = 0; settled(); }
+async function out(d) { const k = kindOf(d), o = s[d], b = bottleOf(d), high = k === 'ear' ? 62 : 76, from = o.lift; if (k === 'ear') await play(300, t => { o.k = 3 * Math.PI * t; redraw(); }); await play(420, t => { o.lift = from + (high - from) * t; redraw(); }); o.in = false; o.k = 0; if (k === 'oral' && !b.share) home(b, SPOT.oral); home(o, [b.u, b.v + high]); o.lift = 0; redraw(); await wait(60); const [u, v] = holdAt(k, k === 'ear' ? 'ear' : 'mouth'); settle(o, k === 'ear' ? [u, v + Math.max(17, table.px(32)) + 5] : [u + 36, v + 12]);       // the ear dropper waits higher than the mark's arrow is long, so the arrow ends clear of the ear
+  redraw(); await wait(420); }
+/** The soft part is pressed all the way in. by: the press of a finger in a run, which is still only a finger at rest until then. If it moves on, takeBack() lets the part out again, and this says false. */
+async function pushIn(o, ms, by) {
+  if (by && calm) await new Promise(r => setTimeout(r, ms)); await play(ms, k => { if (by?.undone) return; o.press = k; redraw(); }); if (!by) return true;       // calm: nothing is seen to move, but a finger needs the time all the same
+  by.deep = true; return !by.undone;
+}
+async function fillUp(d, until, by) { const o = s[d]; if (!await pushIn(o, 260, by)) return; await until; await play(520, k => { o.press = 1 - k; o.fill = Math.max(o.fill, k); redraw(); }); }
+const openEye = () => { s.closed = false; s.got = 0; wipe('eye'); paintCard('eye'); }, wipe = k => { puddles = puddles.filter(m => { if (k && m.userData.on !== k) return true; m.removeFromParent(); return false; }); };
+async function corner() { s.closed = true; if (wetted()) s.kept.corner = true; for (const o of [s.eye, ...s.units]) if (o.gave) o.shut = true; wipe('eye'); paintCard('eye'); redraw(); await wait(300); settled(); }
+/** Squeeze: the soft part gives, and one drop leaves the tip if there is a way out. One at a time: asked again before the drop has landed, it is still the same squeeze. */
+let flow = null; const squeeze = (id, until, by) => { if (flow) return flow; const mine = flow = spurt(id, until, by).finally(() => { if (flow === mine) flow = null; }); return mine; };
+async function spurt(id, until, by) {
+  const o = find(id), k = kindOf(id), bottle = k === 'eye' || k === 'unit', was = s; if (o.in) return fillUp(id, until, by); if (!await pushIn(o, 200, by)) return; const why = id === 'eye' && o.seal ? 'seal' : bottle && !open_(id) ? k === 'eye' ? 'capOn' : 'sealedUnit' : bottle && !o.over ? 'notOver' : !bottle && !o.fill ? 'emptyDropper' : null;
+  if (!why) await drop(id); await until; await play(200, t => { o.press = 1 - t; redraw(); }); if (s !== was) return; if (why === 'seal') warn('seal', 'eye'); else if (why) say(why, id);
+}
+let live = null;
+/** Pressed by hand: one squeeze for each press, let go when the finger is. What is still falling then is waited for, like any other movement. */
+const pressed = id => on => { if (!on) { if (!live) return; live.off(); if (!bench.busy) bench.busy = live.busy = true; return; } if (live) return; const q = live = { id }; const until = new Promise(r => { q.off = r; }); squeeze(id, until, B.alone.on && q).finally(() => { if (q.undone) return; live = null; if (q.busy) bench.busy = false; B.changed(); }); };
+/** In a run, a finger that rested and then moves meant to drag. learning.js asks for this only there. Once the squeeze is all the way in, it stays one. The next touch can come at once. */
+function takeBack() {
+  const q = live; if (!q || q.deep) return false; q.undone = true; live = flow = null; const o = find(q.id), from = o.press; play(120, k => { if (live?.id !== q.id) o.press = from * (1 - k); redraw(); }); return true;
+}
+const LAND = { eye: -5.2, ear: -.8, mouth: -3 }, FLAT = [1.25, .8, .4], WET_Z = FLOOR + 4.6;       // FLAT, WET_Z: how a drop lies once it has landed
+const bead = (k, on) => { const m = new THREE.Mesh(ball, wetPaint[k]); m.userData = { ghost: true, on }; B.rig.add(m); puddles.push(m); if (puddles.length > 24) puddles.shift().removeFromParent(); return m; };
+const under = ([u, v]) => ['eye', 'ear', 'mouth'].find(q => Math.abs(u - AT[q][0]) < CARD[0] - 3 && v > AT[q][1] - 4 && v < AT[q][1] + 95);       // where a drop from a tip at this place lands
+async function drop(id) {
+  const k = kindOf(id), o = find(id), was = s, [u, v] = tipAt(id), on = under([u, v]), right = { eye: 'eye', unit: 'eye', ear: 'ear', oral: 'mouth' }[k]; if (on === 'eye' && s.closed) openEye(); const n = puddles.filter(q => q.userData.on === (on || 'table')).length, m = bead(k, on || 'table');
+  const to = on ? AT[on][1] + LAND[on] : Math.max(-table.side + 3, v - 26), z = WET_Z, x = on === 'eye' || !n ? 0 : ((n * 7) % 11 - 5) * .8, at = (a, b) => { m.position.set(a, b, 4); redraw(); };
+  await play(130, t => { m.scale.setScalar(.3 + .7 * t); at(u, v - 1.6 * t); }); const goal = on ? AT[on][0] + x : u + x; await play(430, t => at(u + (goal - u) * t, v - 1.6 + (to - v + 1.6) * t * t)); if (s !== was) return; m.position.z = z; m.scale.set(...FLAT); redraw();
+  const keep = () => { if (on) m.userData.at = [m.position.x - AT[on][0], m.position.y - AT[on][1]]; }; keep();       // a drop stays on its card when the table changes size
+  if (on === 'eye') { const { kept } = s; if (k === 'eye' && !kept.eye) kept.shaken = !!s.shook.eye; kept[k]++; if (on === right) kept.corner = false; }
+  if (on === right) { o.gave = true; o.shut = false; if (on === 'eye' && ++s.got > 1) { const side = s.got % 2 ? 1 : -1; await play(700, t => { m.position.set(AT.eye[0] + side * (3 + 5 * t), AT.eye[1] + LAND.eye - 8.4 * t, z); m.scale.set(.9, 1.5, .4); redraw(); }); if (s !== was) return; keep(); } }
+  if (on && on !== right) warn(k === 'ear' && on === 'eye' ? 'earInEye' : 'wrong', `at:${on}`); else if (on === 'eye' && s.got > 1) warn('extra', 'at:eye'); settled();
+}
+async function binIt(id) { const o = find(id); o.gone = true; o.held = null; home(o, [AT.bin[0], AT.bin[1] - (o.over ? -11 : 11)]); redraw(); await wait(420); if (o.tab.on) o.tab.gone = true; settled(); }
+async function binTab(i) { const t = s.units[i].tab; home(t, [AT.bin[0], AT.bin[1] - 6]); t.gone = true; redraw(); await wait(300); }
+async function moreUnits() { s.round.unit = false; for (const q of s.units) if (q.gone || q.tab.gone || !q.tab.on) { const n = fresh().units[q.i]; Object.assign(q, n); home(q, SPOT.u(q.i)); } redraw(); }
+const oralHome = () => s.oraldrop.in ? [SPOT.oral[0], SPOT.oral[1] - 26] : SPOT.oral;       // lower while the dropper is in, so that its bulb stays on the table, clear of the buttons
+const act = (key, run, more = {}) => ({ key, label: W.do[key], run, ...more });
+
+// ---- the cards ----
+const inHand = id => { if (id && !/^(part:|at:|bin)/.test(id)) s.on = id === 'seal' ? 'eye' : id.startsWith('ear') ? 'ear' : id.startsWith('oral') ? 'oral' : id[0] === 'u' ? 'unit' : 'eye'; };
+const close = id => { const [u, v] = tipAt(id); return { at: B.world(u, v + (find(id).over === false ? -6 : 6), Z[kindOf(id)]), mm: 26 }; };
+function describe(id) {
+  if (bench.picked === id) inHand(id);
+  if (id.startsWith('part:')) { const n = id.slice(5), k = { eye_tip: 'eye', unit_body: 'unit', ear_tube: 'ear', oral_tube: 'oral' }[n], at = k && B.goal.get(P[nodeOf(n)]); return { ...W.parts[n], ...(at ? { info: W.tips[k], lens: { at: B.world(at.u, at.v + TIP[k] + (k === 'eye' || k === 'unit' ? -5 : 5), at.z), mm: 26 } } : {}), actions: [] }; }       // the four tips, each close up at the same scale, to be compared
+  if (id === 'bin') return { ...W.targets.bin, actions: s.units.some(q => q.gone || !q.tab.on) ? [act('moreUnits', moreUnits)] : [] };
+  if (id.startsWith('at:')) { const k = id.slice(3); return { ...W.targets[k], actions: k === 'eye' ? [s.closed ? act('openEye', async () => { openEye(); redraw(); }) : act('corner', corner)] : [] }; }
+  const e = s.eye, over = (d, k, key) => act(find(d).held === k && (find(d).over !== false) ? 'back' : key, async () => { const o = find(d); if (o.held === k && o.over !== false) { o.held = null; settle(o, d === 'eye' ? [o.u, o.v + 20] : [o.u, o.v + 20]); } else await holdOver(d, k); });
+  if (id === 'eye') return { ...W.parts.eye_bottle, name: W.device.eye, job: brief(W.parts.eye_bottle.job), actions: [...(e.seal ? [act('seal', sealOff)] : []), act('shake', () => shakeIt('eye')), act(e.cap.on ? 'capOff' : 'capOn', e.cap.on ? loosen('eye') : capOn('eye')), act(e.over ? 'up' : 'over', () => flip('eye')), ...(e.held === 'eye' ? [] : [act('holdEye', () => holdOver('eye', 'eye'))]), act('squeeze', () => squeeze('eye'))] };
+  if (id === 'eyecap') return { ...W.parts.eye_cap, job: B.alone.on ? '' : W.parts.eye_cap.job, actions: [act(e.cap.on ? 'capOff' : 'capOn', e.cap.on ? loosen('eye') : capOn('eye'))] };
+  if (id === 'seal') return e.seal ? { ...W.parts.eye_ring, actions: [act('seal', sealOff)] } : null; if (id === 'eyetip') return { ...W.parts.eye_tip, job: B.alone.on ? '' : W.parts.eye_tip.job, info: brief(W.tips.eye), lens: close('eye'), actions: [] };
+  if (id[0] === 'u') { const q = find(id), base = `u${q.i}`; if (id.endsWith('tab')) return q.tab.gone ? null : { ...W.parts.unit_tab, actions: q.tab.on ? [act('twist', loosen(base))] : [act('bin', () => binTab(q.i))] };
+    return q.gone ? null : { ...W.parts.unit_body, name: W.names.unit, info: q.tab.on ? '' : W.tips.unit, ...(q.tab.on ? {} : { lens: close(id) }), actions: [act('shake', () => shakeIt(id)), ...(q.tab.on ? [act('twist', loosen(id))] : []), act(q.over ? 'up' : 'over', () => flip(id)), ...(q.held === 'eye' ? [] : [act('holdEye', () => holdOver(id, 'eye'))]), act('squeeze', () => squeeze(id)), act('bin', () => binIt(id))] }; }
+  if (id === 'ear') return { ...W.parts.ear_bottle, name: W.device.ear, actions: [act('shake', () => shakeIt('ear')), s.eardrop.in ? act('out', () => out('eardrop')) : act('in', () => into('eardrop'))] }; if (id === 'oral') return { ...W.parts.oral_bottle, name: W.device.oral, actions: [act('shake', () => shakeIt('oral')), act(s.oral.cap.on ? 'capOff' : 'capOn', s.oral.cap.on ? loosen('oral') : capOn('oral')), s.oraldrop.in ? act('out', () => out('oraldrop')) : act('in', () => into('oraldrop'))] };
+  if (id === 'oralcap') return { ...W.parts.oral_cap, actions: [act(s.oral.cap.on ? 'capOff' : 'capOn', s.oral.cap.on ? loosen('oral') : capOn('oral'))] };
+  const o = s[id], k = kindOf(id), t = k === 'ear' ? 'ear' : 'mouth'; return { name: W.names[id], job: W.parts[`${k}_tube`].job, info: W.tips[k], lens: o.in ? undefined : close(id), actions: o.in ? [act('fill', () => squeeze(id)), act('out', () => out(id))] : [act('in', () => into(id)), ...(o.held === t ? [] : [act(k === 'ear' ? 'holdEar' : 'holdMouth', () => holdOver(id, t))]), act('squeeze', () => squeeze(id))] };
+}
+
+// ---- what a finger can do ----
+const MESHES = id => Object.values(P).filter(o => o.userData.id === id), group = id => id === 'eye' ? [...MESHES('eye'), P.eye_tip, ...(s.eye.cap.on ? [P.eye_cap] : []), ...(s.eye.seal ? [P.eye_ring] : [])] : id === 'ear' ? [...MESHES('ear'), ...(s.eardrop.in ? MESHES('eardrop') : [])] : id === 'oral' ? [...MESHES('oral'), ...(s.oral.cap.on ? [P.oral_cap] : []), ...(s.oraldrop.in ? MESHES('oraldrop') : [])] : /^u\d$/.test(id) ? [...MESHES(id), ...(find(id).tab.on ? MESHES(id + 'tab') : [])] : MESHES(id);
+/** Where a device or a cap is wanted next, as the place of its own origin; the touch marks point there, and a short swipe that way is enough.
+    So is one as long as a mark's arrow (46 px at most) from close by, which would run past the place: following a mark must never touch the eye or ear. */
+function wanted(id) {
+  const o = find(id), k = kindOf(id); if (id === 'eyecap' || id === 'oralcap') { const d = id === 'eyecap' ? 'eye' : 'oral', b = s[d]; return b.cap.on || d === 'oral' && s.oraldrop.in ? null : [b.u, b.over ? b.v - 55.8 : b.v + CAP[d]]; } if (id.endsWith('tab')) return o.tab.on ? null : [AT.bin[0], AT.bin[1] - 6];
+  if (k === 'eye') return o.over && !o.cap.on && !o.gave ? holdAt('eye', 'eye') : null; if (k === 'unit') return o.gave ? [AT.bin[0], AT.bin[1] + (o.over ? 11 : -11)] : o.over && !o.tab.on ? holdAt('unit', 'eye') : null;
+  if (o.in) return null; const b = bottleOf(id); return o.fill && !o.gave ? holdAt(k, k === 'ear' ? 'ear' : 'mouth') : k === 'oral' && (s.oral.cap.on || o.gave) ? null : [b.u, b.v + (k === 'ear' ? 62 : 76)];
+}
+const flicked = (from, at, to) => { if (!to) return false; const a = [at.u - from[0], at.v - from[1]], b = [to[0] - from[0], to[1] - from[1]], n = Math.hypot(...a), m = Math.hypot(...b); return n * stage.scale() < 80 && n < Math.max(m, table.px(52)) && (a[0] * b[0] + a[1] * b[1]) / (n * m || 1) > .8; };
+function landed(id, from, swung) {       // a device has been put down: is it held over something, or touching it? swung: a shake that ends a little nearer the eye was no swipe towards it
+  const o = find(id); o.held = null; if (id === 'ear' || id === 'oral') return B.changed(); const [u, v] = tipAt(id), k = kindOf(id), down = k === 'eye' || k === 'unit' ? o.over && open_(id) : true, to = wanted(id), flick = !swung && flicked(from, o, to);
+  if (id[0] === 'u' && (Math.hypot(o.u - AT.bin[0], o.v + (o.over ? -11 : 11) - AT.bin[1]) < 20 || flick && o.gave)) return B.attempt(null, () => binIt(id));
+  if (!down) return B.changed(); const right = { eye: 'eye', unit: 'eye', ear: 'ear', oral: 'mouth' }[k], spot = holdAt(k, right); if (flick || Math.abs(o.u - spot[0]) < 9 && Math.abs(o.v - spot[1]) < 9) return B.attempt(null, () => !o.fill && (k === 'ear' || k === 'oral') && flick ? into(id) : flick && o.gave ? into(id) : holdOver(id, right));
+  // In a run the mouth dropper's tip is not watched: it lies loose from the start, a student may put it out of the way anywhere, and no source speaks of its tip.
+  // Held means that a drop would land there and the tip touches nothing. With its tip lower than that, it still has to be held over the place.
+  for (const q of ['eye', 'ear', 'mouth']) if (Math.abs(u - AT[q][0]) < CARD[0] - 3 && v < AT[q][1] + 30 && v > AT[q][1] - CARD[1]) { if (v < AT[q][1] + CARD[1] - 4 && q !== 'mouth') { if (!B.alone.on || k !== 'oral') warn(q === 'eye' ? 'touchEye' : 'touchEar', `at:${q}`); } else if (under([u, v]) === q) { o.held = q; if (q === 'eye' && s.closed) openEye(); } }
+  B.changed();
+}
+const carry = (id, list = group(id)) => () => { const o = find(id), from = [o.u, o.v]; let swung = false; o.held = null; return { ...B.carry(o, footOf(id), list, () => landed(id, from, swung)), shook: () => { swung = true; shaken(id)(); } }; };
+function pull(id, o, run, reach, limit = () => true) { return { dir: [0, o.over ? -1 : 1, 0], reach, set: k => { o.lift = limit() ? reach * k : 1.2 * Math.min(1, k * 4); redraw(); }, end: k => k > .4 ? B.attempt(null, run) : (o.lift = 0, B.changed()), shook: shaken(id) }; }
+/** Turned end over end by a drag down it, or up it once a drop has been given. A drag any other way carries it. */
+const tipping = id => { const o = find(id), up = o.over; return !open_(id) || up && !o.gave ? undefined : { dir: [0, up ? 1 : -1, 0], reach: 20, set: k => { o.tip = Math.PI * k * .999; redraw(); }, end: k => { o.tip = 0; if (k > .4) { bench.marks?.made(id, 'turn'); B.attempt(null, () => flip(id)); } else B.changed(); }, shook: shaken(id) }; };
+/** Only the soft part gives: a bottle's body, a unit's tube, a rubber bulb. A finger that rests anywhere else before it drags squeezes nothing. Nor does one on an eye bottle or a unit that has given its drop: it is most likely there to put it away. A second drop is on its card, which a press then opens. */
+const onSoft = (id, mesh, point) => { const k = kindOf(id), o = find(id); if ((k === 'eye' || k === 'unit') && o.gave) return false; return k === 'eye' ? Math.abs(point.y - o.v) < 22 : k === 'unit' ? Math.abs(point.y - o.v) < 13 : mesh.userData.name?.endsWith('bulb'); };
+function grab({ id, mesh, point }) {
+  if (live) return {}; inHand(id); if (id === 'at:eye' && !s.closed && (B.alone.on || s.got)) { const no = () => bench.note('corner', id, true), pressIt = () => B.alone.on && !wetted() ? no() : B.attempt(null, corner), on = [point.x - AT.eye[0], point.y - AT.eye[1]]; let at = on; return { hold: go => { if (go) pressIt(); }, free: () => ({ move: (x, y) => { at = [on[0] + x, on[1] + y]; }, drop: () => { if (Math.abs(at[0]) < CARD[0] + 12 && Math.abs(at[1]) < CARD[1] + 12) pressIt(); else if (B.alone.on) no(); } }) }; }       // in a run whatever has dropped into the eye counts, ear drops too, and before that the press is refused, in the words the bench has for every refusal in a run. A finger that slides at once has pressed as well, as long as it lets go on the eye or close by
+  if (id === 'bin' || id.startsWith('at:')) return {}; const sq = d => onSoft(d, mesh, point) ? { hold: pressed(d), undo: takeBack } : {}, near = (a, b, r) => Math.hypot(a[0] - b[0], a[1] - b[1]) < r;
+  if (id === 'eyecap' || id === 'oralcap') { const d = id === 'eyecap' ? 'eye' : 'oral', o = find(d), c = o.cap; return c.on ? { slide: pull(d, o, loosen(d), 15, () => !o.seal), free: carry(d) } : { free: () => { const from = [c.u, c.v]; return B.carry(c, FOOT[id], MESHES(id), () => near([c.u, c.v], [o.u, o.over ? o.v - CAP[d] - 26 : o.v + CAP[d]], 16) || flicked(from, c, wanted(id)) ? B.attempt(null, capOn(d)) : B.changed()); } }; }
+  if (id === 'seal') return { free: carry('eye'), slide: { dir: [1, 0, 0], reach: 17, set: k => { s.eye.tear = k; redraw(); }, end: k => k > .4 ? B.attempt(null, sealOff) : (s.eye.tear = 0, B.changed()), shook: shaken('eye') } }; if (id === 'eyetip') return { free: carry('eye'), slide: tipping('eye') };
+  if (id.endsWith('tab')) { const q = find(id), base = `u${q.i}`; return q.tab.on ? { turn: { axis: [0, 1, 0], set: k => { q.k = 1.5 * Math.PI * k; redraw(); }, end: k => k > .4 ? B.attempt(null, loosen(base)) : (q.k = 0, B.changed()) }, slide: pull(base, q, loosen(base), 7), free: carry(base) } : { free: () => { const from = [q.tab.u, q.tab.v]; return B.carry(q.tab, FOOT.tab, MESHES(id), () => near([q.tab.u, q.tab.v + 6], AT.bin, 19) || flicked(from, q.tab, wanted(id)) ? B.attempt(null, () => binTab(q.i)) : B.changed()); } }; }
+  if (id === 'eye' || id[0] === 'u') return { free: carry(id), ...sq(id), slide: tipping(id) }; if (id === 'ear' || id === 'oral') return { free: carry(id) };
+  const o = s[id], b = bottleOf(id), k = kindOf(id); return o.in ? { slide: pull(id, o, () => out(id), 17), free: carry(k), ...sq(id) } : { ...sq(id), free: () => { const from = [o.u, o.v]; o.held = null; return B.carry(o, FOOT[id], MESHES(id), () => Math.abs(o.u - b.u) < 14 && o.v > b.v - 12 && o.v < b.v + 90 ? B.attempt(null, () => into(id)) : landed(id, from)); } };
+}
+
+// ---- what comes next with a device: the one place that both the tour and the touch marks read it from, worked out from how the table stands ----
+// The first is the step the tour asks for; the others can be done just as well. extra: only the marks offer it. sign, at, to: its touch mark; a step without one, such as shaking, has no mark, and the step behind it is already there to be done.
+const unitInUse = () => { const l = s.units.filter(q => !q.gone); return l.find(q => q.gave) || l.find(q => q.held === 'eye') || l.find(q => !q.tab.on) || l[0]; };       // the used one before any other, so that it is the one that goes in the bin
+function steps(k) {
+  const l = [], e = s.eye, add = (id, part, key, run, sign, at, to, more) => l.push({ id, part, key, run, sign, at, to, ...more }), shake = (id, part) => { if (!s.shook[k]) add(id, part, 'shake', () => shakeIt(part)); }, aim = (id, o) => { const w = wanted(id); return w && [w[0] - o.u, w[1] - o.v]; };
+  const full = s.got && !s.closed, shut = more => add('eyeCorner', 'at:eye', 'corner', corner, 'hold', [AT.eye[0] + 14, AT.eye[1] + 1], null, more);       // full: this eye has had its drop, so its corner comes before the next one
+  const alone = B.alone.on;       // in a run one drop in the eye is all, from whatever it came: "Stuck? Show me" must not lead to another once finish() has cleared the round
+  if (k === 'eye') {
+    if (alone ? inEye() : e.gave) { if (alone ? !s.kept.corner : !e.shut) shut(); if (!e.cap.on) e.over ? add('eyeCapOn', 'eye', 'up', capOn('eye'), 'turn', [e.u, e.v - 27], [0, 1]) : add('eyeCapOn', 'eyecap', 'capOn', capOn('eye'), 'swipe', [e.cap.u, e.cap.v + 9], aim('eyecap', e.cap)); }
+    else if (e.seal) add('eyeSeal', 'seal', 'seal', sealOff, 'swipe', [e.u, e.v + 27], [1, 0]);
+    else if (e.cap.on) { shake('eyeShake', 'eye'); add('eyeCap', 'eyecap', 'capOff', loosen('eye'), 'swipe', [e.u, e.v + (e.over ? -33 : 33)], [0, e.over ? -1 : 1]); }
+    else if (!e.over) add('eyeOver', 'eye', 'over', () => flip('eye'), 'turn', [e.u, e.v + 27], [0, -1]);
+    else if (full) shut();
+    else if (e.held !== 'eye') add('eyeHold', 'eye', 'holdEye', () => holdOver('eye', 'eye'), 'swipe', [e.u, e.v - 29], aim('eye', e));
+    else add('eyeDrop', 'eye', 'squeeze', () => squeeze('eye'), 'hold', [e.u, e.v - 11]);
+  } else if (k === 'unit') {
+    const q = unitInUse(), id = q && `u${q.i}`; if (!q) add(null, 'bin', 'moreUnits', moreUnits, 'tap', AT.bin);
+    else if (q.gave) { if (full) shut({ extra: true }); add('unitBin', id, 'bin', () => binIt(id), 'swipe', [q.u, q.v + (q.over ? -17 : 17)], aim(id, q)); }
+    else if (q.tab.on) { shake('unitShake', id); add('unitTwist', `${id}tab`, 'twist', loosen(id), 'turn', [q.u, q.v + (q.over ? -28 : 28)], [1, 0]); }
+    else if (!q.over) add('unitOver', id, 'over', () => flip(id), 'turn', [q.u, q.v + 11], [0, -1]);
+    else if (full) shut();
+    else if (q.held !== 'eye') add('unitHold', id, 'holdEye', () => holdOver(id, 'eye'), 'swipe', [q.u, q.v - 17], aim(id, q));
+    else add('unitDrop', id, 'squeeze', () => squeeze(id), 'hold', [q.u, q.v - 6]);
+  } else {
+    const ear = k === 'ear', id = `${k}drop`, o = s[id], b = bottleOf(id), c = s.oral.cap, at = where(id), bulb = [at.u, at.v + (ear ? 76 : 103)], grip = [at.u, at.v + (ear ? 60 : 80)], there = ear ? 'ear' : 'mouth';
+    const lift = () => add(`${k}Out`, id, 'out', () => out(id), 'swipe', [at.u, at.v + (ear ? 54 : 74)], [0, 1]), dip = () => add(`${k}In`, id, 'in', () => into(id), 'swipe', grip, aim(id, o));
+    if (o.gave) { if (ear) { if (!o.in) dip(); } else if (o.in) lift(); else if (!c.on) add('oralCapOn', 'oralcap', 'capOn', capOn('oral'), 'swipe', [c.u, c.v + 8], aim('oralcap', c)); }
+    else if (!o.fill) { if (ear ? o.in : c.on) shake(`${k}Shake`, k); if (o.in) add(`${k}Fill`, id, 'fill', () => squeeze(id), 'hold', bulb); else if (!ear && c.on) add('oralCap', 'oralcap', 'capOff', loosen('oral'), 'swipe', [b.u, b.v + 75.5], [0, 1]); else dip(); }
+    else if (o.in) lift();
+    else if (o.held !== there) add(`${k}Hold`, id, ear ? 'holdEar' : 'holdMouth', () => holdOver(id, there), 'swipe', grip, aim(id, o));
+    else add(`${k}Drop`, id, 'squeeze', () => squeeze(id), 'hold', bulb);
+  }
+  return l;
+}
+const toDo = () => B.alone.on ? 'eye' : ORDER.find(k => !s.round[k]);       // a run's task is the eye bottle's
+/** The tour: the first step of the first device whose round is not over. */
+function next() {
+  const k = toDo(), q = k && steps(k).find(q => !q.extra); if (!q) return null; if (!q.id) { moreUnits(); return next(); }       // every unit is in the bin: new ones come first
+  return { ...q, phase: ORDER.indexOf(k), ...W.tour[q.id], ...B.alone.on && q.id === 'eyeShake' && { why: W.run.shakeWhy } };
+}
+/** The touch marks: the steps that can be done now with the device in hand, or with the one the tour is at. None in a run: they are not drawn there, but a swipe along one would still do its step. */
+function marks() {
+  if (B.alone.on) return [];
+  const k = B.tour.on || s.round[s.on] ? toDo() : s.on; if (!k) return []; if (B.tour.on) s.on = k;
+  return steps(k).filter(q => q.sign).map(({ part, sign, at, to, key }) => ({ id: part, sign, at, to, key }));
+}
+/** Where the part under the finger would be taken: a dashed ring stands there, on the body and never where a drop lands. */
+function takes(id) {
+  const body = (k, [u, v]) => [u, v + { eye: -27, unit: -11, ear: 60, oral: 82 }[k]]; if (id === 'eyecap' || id === 'oralcap') { const w = wanted(id); return w ? [[w[0], w[1] + 10]] : []; } if (id.endsWith('tab')) return find(id).tab.on ? [] : ['bin']; if (id === 'eyetip') id = 'eye'; const o = find(id), k = kindOf(id); if (id === 'ear' || id === 'oral' || !o) return [];
+  if (k === 'eye' || k === 'unit') return [...o.over && open_(id) ? [body(k, holdAt(k, 'eye'))] : [], ...k === 'unit' ? ['bin'] : []]; if (o.in) return []; const b = bottleOf(id); return [...o.fill ? [body(k, holdAt(k, k === 'ear' ? 'ear' : 'mouth'))] : [], ...k === 'oral' && s.oral.cap.on ? [] : [[b.u, b.v + (k === 'ear' ? 63 : 84)]]];
+}
+/** No mark may cover where a drop is still to land, nor the way it falls from a tip that is held there, nor the 1 mL line. */
+const read = () => { const l = marks(), falls = l.some(q => q.key === 'squeeze'), given = l.some(q => q.key === 'corner'); return [...['eye', 'ear', 'mouth'].filter(k => k !== 'eye' || !given).map(k => [AT[k][0] - 2.5, AT[k][0] + 2.5, AT[k][1] + LAND[k] - 3, falls ? AT[k][1] + CARD[1] + TIPGAP : AT[k][1] + LAND[k] + 3]), (({ u, v }) => [u - 5, u + 5, v + 47, v + 53])(where('oraldrop'))]; };
+
+// ---- "Try it without help": the steps that count, and the bench just before each ----
+const COUNTS = ['eyeHold', 'eyeDrop', 'eyeCorner', 'eyeCapOn'], before = id => () => {
+  const e = s.eye, k = COUNTS.indexOf(id); e.seal = false; if (id === 'eyeShake') return; s.shook.eye = true; Object.assign(e.cap, { on: false, u: e.u + 14, v: e.v - 34 }); turn('eye'); if (k > 0) { home(e, holdAt('eye', 'eye')); e.held = 'eye'; } if (k > 1) { e.gave = true; s.got = 1; }
+  if (id === 'eyeCorner') { const m = bead('eye', 'eye'); m.position.z = WET_Z; m.scale.set(...FLAT); m.userData.at = [0, LAND.eye]; } if (id === 'eyeCapOn') { e.shut = s.closed = true; paintCard('eye'); }
+}, counts = (id, missed, more) => ({ id, tour: id, ...W.tour[id], missed, before: before(id), ...more });
+// For the tests: a button on a part's card; and a real finger (B.finger in learning.js), which comes down on the part at a place on the table.
+const tap = (id, key) => async () => { const a = describe(id)?.actions.find(q => q.key === key); if (!a) throw new Error(`the card of ${id} has no ${key}`); await bench.run(a, false, id); };
+const { px } = B, finger = (id, at, way, rest) => () => B.finger(id, () => px(at()), way, { rest });
+const AWAY = [-60, -40], SWING = [[0, 40], [0, -40], [0, 40], [0, -40]], body = () => [s.eye.u, s.eye.v + (s.eye.over ? -11 : 11)], capAt = () => s.eye.cap.on ? [s.eye.u, s.eye.v + (s.eye.over ? -42 : 42)] : [s.eye.cap.u, s.eye.cap.v + 13], ringAt = () => [s.eye.u, s.eye.v + 27], grip = (d, up) => () => [s[d].u, s[d].v + up];
+const refused = go => async () => { bench.clear(); await go(); if (![...bench.notes.querySelectorAll('.plain')].some(n => n.textContent === "That can't be done yet.")) throw new Error("it did not say That can't be done yet."); };
+const by = (o, to) => { const a = px([o.u, o.v]), b = px(to); return [b[0] - a[0], b[1] - a[1]]; }, eyeTo = to => finger('eye', body, () => [by(s.eye, to())]), touching = k => () => [AT[k][0], AT[k][1] + TIP.eye];
+
+// ---- what the bench needs to know ----
+const names = () => [['eye', W.device.eye], ['eyecap', W.parts.eye_cap.name], ...(s.eye.seal ? [['seal', W.parts.eye_ring.name]] : []), ...(s.eye.cap.on ? [] : [['eyetip', W.parts.eye_tip.name]]), ...s.units.filter(q => !q.gone).map(q => [`u${q.i}`, `${W.names.unit} ${q.i + 1}`]), ...s.units.filter(q => !q.tab.gone && !(q.gone && q.tab.on)).map(q => [`u${q.i}tab`, `${W.parts.unit_tab.name} ${q.i + 1}`]), ['ear', W.device.ear], ['eardrop', W.names.eardrop], ['oral', W.device.oral], ['oralcap', W.parts.oral_cap.name], ['oraldrop', W.names.oraldrop], ...['eye', 'ear', 'mouth'].map(k => [`at:${k}`, W.targets[k].name]), ['bin', W.targets.bin.name]];
+const PIECES = Object.values(COLUMN).flat(), partKey = n => n.replace(/^tab\d$/, 'unit_tab').replace(/^(body|wet)\d$/, 'unit_body').replace('_liquid', '_bottle').replace(/oral_(mark|scale)/, 'oral_tube'), nodeOf = k => ({ unit_tab: 'tab0', unit_body: 'body0' })[k] || k;
+const snug = () => !tall && s.oral.u - s.ear.u < table.px(80) && s.oral.u > s.ear.u, resting = () => s.units.filter(q => !q.gone && !q.over && !q.share), foot = id => { const o = find(id); return o.over ? [o.u, o.v + 1] : [o.u, o.v - 1]; }, words = px => [-table.px(px / 2), table.px(px / 2), -table.px(20), 0];
+if (location.hash === '#test') window.__drops = { get s() { return s; }, B };       // for marks_test.cjs
+B.start({
+  spots, lay, pieces, describe, grab, next, reset: () => { wipe(); s = fresh(); for (const k in cards) paintCard(k); [s.eye.u, s.eye.v] = SPOT.eye; for (const q of s.units) [q.u, q.v] = SPOT.u(q.i); for (const k of ['ear', 'oral', 'oraldrop']) [s[k].u, s[k].v] = SPOT[k]; s.oraldrop.held = 'mouth'; },
+  nodes: id => id.startsWith('part:') ? [P[nodeOf(id.slice(5))]] : id === 'bin' ? [bin] : id.startsWith('at:') ? [cards[id.slice(3)].o] : id === 'eye' || /^u\d$/.test(id) ? group(id) : MESHES(id), parts: () => B.apart ? PIECES.map(n => [`part:${partKey(n)}`, W.parts[partKey(n)].name]) : names(), tapped: hit => B.apart ? `part:${partKey(hit.mesh.userData.name === 'unit_body' || hit.mesh.userData.name === 'unit_liquid' ? 'body0' : hit.mesh.userData.name || '')}` : hit.id,
+  loose: () => [{ it: s.eye, foot: footOf('eye'), ...(s.eye.held ? { home: holdAt('eye', s.eye.held) } : s.eye.over ? { near: [s.eye.u, s.eye.v] } : { home: SPOT.eye, words: words(66) }) }, ...(s.eye.cap.on ? [] : [{ it: s.eye.cap, foot: FOOT.eyecap, near: [s.eye.cap.u, s.eye.cap.v] }]), ...s.units.filter(q => !q.gone).flatMap(q => [{ it: q, foot: footOf(`u${q.i}`), ...(q.held ? { home: holdAt('unit', q.held) } : q.over ? { near: [q.u, q.v] } : { home: SPOT.u(q.i), words: [-5, 5, -table.px(20), 0] }) }]), ...s.units.filter(q => !q.tab.on && !q.tab.gone).map(q => ({ it: q.tab, foot: FOOT.tab, near: [q.tab.u, q.tab.v] })), { it: s.ear, foot: FOOT.ear, home: SPOT.ear, words: words(68) }, ...(s.eardrop.in ? [] : [{ it: s.eardrop, foot: FOOT.eardrop, ...(s.eardrop.held ? { home: holdAt('ear', s.eardrop.held) } : { near: [s.eardrop.u, s.eardrop.v] }) }]), { it: s.oral, foot: FOOT.oral, home: oralHome(), words: words(84) }, ...(s.oral.cap.on ? [] : [{ it: s.oral.cap, foot: FOOT.oralcap, near: [s.oral.cap.u, s.oral.cap.v] }]), ...(s.oraldrop.in ? [] : [{ it: s.oraldrop, foot: FOOT.oraldrop, ...(s.oraldrop.held ? { home: holdAt('oral', s.oraldrop.held) } : { near: [s.oraldrop.u, s.oraldrop.v] }) }])],
+  ground: () => [...['eye', 'ear', 'mouth'].map(k => lies(AT[k], [-CARD[0], CARD[0], -CARD[1] - table.px(20), CARD[1]])), lies(AT.bin, [-13, 13, -13 - table.px(20), 13])],
+  labels: () => B.apart ? Object.entries(head).filter(([k]) => W.device[k] || W.names[k]).map(([k, at]) => ({ id: `head:${k}`, text: W.device[k] || W.names[k], at: k === 'unit' ? [at[0], at[1] - table.px(20) - 40] : at, side: [0, 1] })) : [...['eye', 'ear', 'oral'].map(k => ({ id: k, text: W.device[k], ...(k !== 'eye' && snug() ? { at: [s[k].u + (k === 'ear' ? 9 : -16), s[k].v - 1], side: [k === 'ear' ? -1 : 1, 1] } : { at: foot(k), side: [0, s[k].over ? -1 : 1] }) })), ...(resting().length ? [{ id: 'units', text: W.device.unit, at: [resting().reduce((n, q) => n + q.u, 0) / resting().length + table.px(9), resting()[0].v + 34], side: [0, -1] }] : []), ...['eye', 'ear', 'mouth'].map(k => ({ id: `at:${k}`, text: W.targets[k].name, at: [AT[k][0], AT[k][1] - CARD[1]], side: [0, 1] })), { id: 'bin', text: W.targets.bin.name, at: [AT.bin[0], AT.bin[1] - 13], side: [0, 1] }],
+  marks, leads: true, takes, read, keep: id => id.startsWith('at:') ? [] : find(id.replace('tab', ''))?.held ? [`at:${find(id.replace('tab', '')).held}`] : [], hint: () => [0, tall ? SPOT.ear[1] - table.px(34) : SPOT.ear[1] + 18], begin: () => { s.round = {}; }, moved: () => { for (const m of puddles) if (m.userData.at) { const [u, v] = AT[m.userData.on]; m.position.set(u + m.userData.at[0], v + m.userData.at[1], m.position.z); } },
+  alone: {
+    task: W.run.task, given: inEye, shows: () => false,
+    steps: [
+      counts('eyeHold', () => !wetted() && ![s.eye, ...s.units, s.eardrop, s.oraldrop].some(o => o.held === 'eye')),
+      counts('eyeDrop', () => s.kept.unit ? W.run.unit : s.kept.eye > 1 ? { ...W.run.many, what: W.run.many.what.replace('{n}', s.kept.eye) } : !s.kept.eye),
+      counts('eyeCorner', () => !s.kept.corner),
+      counts('eyeCapOn', () => !s.eye.cap.on || !s.kept.opened && !inEye()),       // a drop from a unit alone leaves no cap to put back
+      counts('eyeShake', () => s.kept.eye ? !s.kept.shaken : !s.shook.eye, { why: W.run.shakeWhy, advice: true })
+    ],
+    slips: { touchEye: 'eyeHold', touchEar: 'eyeHold', extra: 'eyeDrop', earInEye: 'eyeDrop', wrong: 'eyeDrop' }, tries: {},       // seal is no slip: warn() makes a refusal of it
+    act: {
+      ...Object.fromEntries(['seal', 'shake', 'over', 'squeeze'].map(k => [k, tap('eye', k)])), capOff: tap('eyecap', 'capOff'), capOn: tap('eyecap', 'capOn'), hold: tap('eye', 'holdEye'), corner: tap('at:eye', 'corner'),
+      unitOpen: tap('u0', 'twist'), unitHold: tap('u0', 'holdEye'), unitSqueeze: tap('u0', 'squeeze'), unitBin: tap('u0', 'bin'), earFill: tap('eardrop', 'fill'), earOut: tap('eardrop', 'out'), earSqueeze: tap('eardrop', 'squeeze'), mouthFill: async () => { await tap('oralcap', 'capOff')(); for (const k of ['in', 'fill', 'out']) await tap('oraldrop', k)(); }, mouthSqueeze: tap('oraldrop', 'squeeze'),
+      sealPull: finger('seal', ringAt, () => [[50, 0]]), sealPart: finger('seal', ringAt, () => [[12, 0]]), capPull: finger('eyecap', capAt, () => [[0, -50]]), capPart: finger('eyecap', capAt, () => [[0, -13]]), capDrag: finger('eyecap', capAt, () => [by(s.eye.cap, wanted('eyecap'))]), turnDown: finger('eye', body, () => [[0, 60]]), turnPart: finger('eye', body, () => [[0, 15]]), turnUp: finger('eye', body, () => [[0, -60]]),
+      carryToEye: eyeTo(() => holdAt('eye', 'eye')), eyeToEar: eyeTo(() => holdAt('eye', 'ear')), touchEye: eyeTo(touching('eye')), touchEar: eyeTo(touching('ear')), earToEye: finger('eardrop', grip('eardrop', 60), () => [by(s.eardrop, holdAt('ear', 'eye'))]), mouthToEye: finger('oraldrop', grip('oraldrop', 80), () => [by(s.oraldrop, holdAt('oral', 'eye'))]),
+      press: finger('eye', body, undefined, 300), pressCorner: finger('at:eye', () => [AT.eye[0] + 14, AT.eye[1] + 1], undefined, 300), moveBottle: finger('eye', body, () => [[40, -20]]), moveMouth: finger('oraldrop', grip('oraldrop', 80), () => [by(s.oraldrop, [AT.ear[0], AT.ear[1] - TIP.oral])]), moveCap: finger('eyecap', capAt, () => [[40, 20]]), moveUpDown: finger('eye', body, () => SWING.slice(0, 3)),
+      shakeBody: finger('eye', body, () => SWING), shakeSmall: finger('eye', body, () => [[0, 20], [0, -20], [0, 20], [0, -20], [0, 20], [0, -20], [0, 0]]), shakeCap: finger('eyecap', capAt, () => SWING.map(([x, y]) => [x, -y])), shakeTowards: finger('eye', body, () => { const [x, y] = by(s.eye, holdAt('eye', 'eye')), n = Math.hypot(x, y) / 45; return [...SWING, [x / n, y / n]]; }),
+      // Fingers that are slow to set off: they rest, or creep at 30 px a second. AWAY is clear of the eye and the ear, and no way to turn a bottle
+      restAway: finger('eye', body, () => [AWAY], 230), restLongAway: finger('eye', body, () => [AWAY], 300), creepAway: finger('eye', body, () => [[-24, -12, 900], AWAY]), restTurnUp: finger('eye', body, () => [[0, -60]], 230), restShake: finger('eye', body, () => SWING, 250), restUnitBin: finger('u0', () => [s.units[0].u, s.units[0].v - 6], () => [by(s.units[0], [AT.bin[0], AT.bin[1] + 11])], 230), restEarOut: finger('eardrop', () => [s.ear.u, s.ear.v + 76], () => [[0, -60]], 230),
+      pressLong: finger('eye', body, undefined, 2000), pressThenAway: finger('eye', body, () => [AWAY], 900), cornerRefused: refused(finger('at:eye', () => [AT.eye[0] + 14, AT.eye[1] + 1], undefined, 300)), cornerSlid: refused(finger('at:eye', () => [AT.eye[0] + 14, AT.eye[1] + 1], () => [[24, 6]])), cornerSlides: finger('at:eye', () => [AT.eye[0] + 14, AT.eye[1] + 1], () => [[24, 6]]), cornerFar: refused(finger('at:eye', () => [AT.eye[0] + 14, AT.eye[1] + 1], () => [[-20, -120]])),
+      cardOpens: async () => { await finger('eye', body, undefined, 900)(); if (bench.picked !== 'eye') throw new Error(`a press on a bottle that has given its drop opens ${bench.picked}`); bench.pick(null); },
+      squeezeAndFinish: () => Promise.all([tap('eye', 'squeeze')(), B.alone.finish()]), again: () => B.alone.begin(), stuck: () => B.alone.stuck()
+    }
+  },
+  colours: [{ name: W.eyeCapColour, value: EYE_CAP, paint: [capPaint] }]
+});
+</script>
+</html>

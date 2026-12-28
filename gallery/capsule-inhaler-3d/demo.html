@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capsule inhaler, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="A stone-coloured capsule inhaler with its cap on and a charcoal button on each side.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { openBench, play, wait, clamp, calm, heard } from '../learning.js';
+import { loadModel } from '../device-model.js';
+
+const COLOURS = { body: '#91887c', button: '#33353a', powder: '#e0a02c' }, AIR = '#2b6ca3', BREATH = '#6b7780';
+
+// ---- the words. Where each fact comes from is in the private device notes ----
+const W = {
+  heading: 'How a capsule inhaler works', alt: 'A capsule inhaler with its cap on, beside a card of capsules in blisters.', start: 'Start by pulling the cap off.',
+  phases: ['open it', 'put a capsule in', 'make the holes', 'breathe out', 'breathe in', 'check the capsule', 'put it away'],
+  hints: ['Drag the mouthpiece to open or close it.', 'Here, pressing either button presses both.', 'Drag anywhere else on the inhaler to move it.', 'To clean a real one, wipe the mouthpiece with a clean, dry, lint-free cloth. Never use water.'],
+  about: ['The powder is for breathing in. Never swallow the capsule.', 'The powder is amber here only so that you can see it. The spin is slowed down.'],
+  links: [{ name: 'How to use a capsule inhaler', url: 'https://www.healthify.nz/medicines-a-z/b/breezhaler' }],
+  finished: 'That was the last step. Now try any part yourself.',
+  parts: {
+    cover: ['Cap', 'Covers the mouthpiece. Pull it off to start. Put it back at the end.'],
+    mouthpiece: ['Mouthpiece', 'Tips open to load a capsule. Your lips close round it to breathe in.'],
+    base: ['Base', 'Holds the capsule chamber. Tap it if the capsule is stuck.'],
+    buttons: ['Buttons', 'Each one pushes a pin into the capsule. Press both together, once.'],
+    pins: ['Pins', 'Make one hole in each end of the capsule. They come out when you let go.'],
+    button: ['Button', 'Pushes its pin into one end of the capsule.'],
+    mesh: ['Mesh', 'Stops the capsule going up the mouthpiece.'],
+    card: ['Blister card', 'Keeps each capsule dry until you need it.'],
+    blister: ['Blister', 'Keeps the capsule dry until you need it.'],
+    capsule: ['Capsule', 'Holds the powder. It goes in the chamber, never in the mouthpiece.'],
+    old: ['Empty capsule', 'Its powder has gone. Put it in the rubbish.']
+  },
+  do: { off: 'Pull cap off', on: 'Put cap on', open: 'Open', close: 'Close', tear: 'Tear one off', peel: 'Peel foil off', load: 'Put in chamber', mouth: 'Put in mouthpiece', press: 'Hold to press', keep: 'Keep pressed in', free: 'Let go', out: 'Breathe out, away', into: 'Breathe out into it', in: 'Breathe in', weak: 'Breathe in weakly', knock: 'Tap the base', tip: 'Tip capsule out', bin: 'Throw away' },
+  why: { cover: 'Pull the cap off first.', open: 'Close the mouthpiece first.', shut: 'Open the mouthpiece first.', held: 'Let go of the buttons first.', card: 'Tear one blister off the card first.', foil: 'Peel the foil off first.', inside: 'Tip the capsule out first.' },
+  info: { none: 'No capsule in the chamber.', whole: 'The capsule has no holes yet.', ready: 'The capsule is ready. Breathe out first.', out: 'Now breathe in.', check: 'Open it to check the capsule.', stuck: 'The capsule may be stuck. Tap the base.', left: 'Powder is left. Close it and breathe in again.', empty: 'The capsule is empty.', held: 'The buttons are pressed in.' },
+  said: { click: 'Click! It is closed.', holes: 'One hole in each end. Now let go.', whirr: 'Whirr! The capsule spun. Now hold your breath for as long as is comfortable, up to 10 seconds.', knock: 'This can loosen a stuck capsule. Then breathe out and in again.' },
+  label: { left: 'Powder left', empty: 'Empty' },
+  caution: {
+    held: ['You kept the buttons pressed in.', 'Let go of both before you breathe in.'],
+    into: ['You breathed out into the inhaler.', 'Breathe out away from it.'],
+    mouth: ['You put the capsule in the mouthpiece.', 'Put it in the chamber.'],
+    none: ['There was no capsule.', 'You breathed in only air.'],
+    whole: ['The capsule had no holes.', 'Press both buttons once first.'],
+    weak: ['The breath was weak, with no whirring.', 'Open it and look for powder left.'],
+    twice: ['You pressed the buttons again.', 'Press once only. A second press can break the capsule into small pieces.'],
+    noOut: ['You did not breathe out first.', 'Breathe out, away from the inhaler, then breathe in.']
+  },
+  steps: {
+    off: [0, 'Pull the cap off.', ''], open: [0, 'Tip the mouthpiece open.', ''], tear: [1, 'Tear one blister off the card.', ''], peel: [1, 'Peel the foil back. Never push the capsule through it.', 'Dry your hands first. Take the capsule out only just before use.'], load: [1, 'Put the capsule in the chamber.', 'Never put it in the mouthpiece.'],
+    close: [1, 'Close the mouthpiece until it clicks.', ''], press: [2, 'Press both buttons at the same time, once. Then let go.', 'Hold the inhaler upright. The pins make a hole in each end.'], free: [2, 'Let go of the buttons.', 'Do not press them while you breathe in.'],
+    out: [3, 'Breathe out fully, away from the inhaler.', 'Never breathe out into it.'], in: [4, 'Close your lips round the mouthpiece. Breathe in fast and deep. Listen for whirring.', 'Hold your breath for as long as is comfortable, up to 10 seconds.'],
+    look: [5, 'Open it and look for powder left in the capsule.', ''], again: [5, 'Powder is left. Close it and breathe in again.', 'Use the same capsule. Do not press the buttons again.'], knock: [5, 'Tap the base.', 'There was no whirring, so the capsule may be stuck.'], tip: [5, 'Tip the empty capsule out.', 'Put it in the rubbish.'], shut: [6, 'Close the mouthpiece.', ''], on: [6, 'Put the cap back on.', '']
+  },
+  // "Try it without help": approved wording. The words that are not here are the tour's own
+  run: {
+    task: 'Take the medicine from one capsule.', cap: 'You tried to put the cap on with the capsule still inside.', left: 'Powder is left.', doses: { what: 'You took {n} doses.', why: 'The task was one dose.' },
+    why: { load: 'The medicine is in the capsule.', in: 'The buttons only make the holes. Your breath takes the medicine in.', look: 'If powder is left, you have not had all the medicine.' },
+    said: { click: 'Click! It is closed.', holes: 'One hole in each end.', whirr: 'Whirr! The capsule spun.', knock: 'This can loosen a stuck capsule.' },
+    job: { base: 'Holds the capsule chamber.', buttons: 'Each one pushes a pin into the capsule.', capsule: 'Holds the powder.' }
+  },
+  colours: { body: 'Body colour', button: 'Button colour' }
+};
+const FLOOR = -20, B = openBench({ ...W, least: { long: 150, wide: 120 }, turns: false, comfort: 1.2, floor: FLOOR }), { table, bench, stage, rig } = B;
+
+// ---- the model. holder (the bench moves it) > roll (tips the capsule out) > lean > yaw > body, which has the sizes of build.py: x button to button, y up, z to the front ----
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), group = to => { const g = new THREE.Group(); to.add(g); return g; }, model = await loadModel('capsule-inhaler'), node = n => model.getObjectByName(n), named = {};
+model.traverse(o => { if (o.name) named[o.name] = o; });
+stage.scene.add(new THREE.HemisphereLight(0xffffff, 0xd8cfc2, .7));
+const holder = group(rig), roll = group(holder), lean = group(roll), yaw = group(lean), body = group(yaw), MID = 28; body.position.y = -MID;
+const OPEN = 95 * Math.PI / 180, TRAVEL = 3.6, SPRING = [9.8, 11.8], HINGE = [17.5, -11], SEAT = 9.475, SPIN = 20.85, HOLE = 7.9, CAPMID = 38.4, UP = 48;       // the same numbers as build.py; SPRING is where it starts and its length at rest
+const WHOLE = ['base', 'lid', 'tube', 'mesh', 'button_L', 'button_R', 'cover'], paint = { whole: {}, cut: {} };
+const cover = group(body), mouth = named.mouthpiece, buttons = [], tag = (o, id) => { o.userData.id = id; return o; }; tag(cover, 'cover'); cover.position.y = CAPMID;
+for (const n of ['base', 'base_cut']) { body.add(named[n]); tag(named[n], 'base'); } body.add(mouth); tag(mouth, 'mouthpiece'); for (const n of ['mesh', 'mesh_cut']) tag(named[n], 'mesh');
+for (const n of ['cover', 'cover_cut']) { cover.add(named[n]); named[n].position.y = -CAPMID; }
+for (const [n, s] of [['L', -1], ['R', 1]]) { const g = group(body), pins = tag(group(g), 'pins'); tag(g, 'buttons'); pins.add(named['pin_' + n], named['post_' + n]); g.add(named['button_' + n], named[`button_${n}_cut`]); const spring = named['spring_' + n]; tag(spring, 'pins'); body.add(spring); buttons.push({ g, pins, spring, side: s }); }
+const kind = (o, set) => o.traverse(m => { if (!m.isMesh) return; const n = m.material.name; m.material = paint[set][n] ??= Object.assign(m.material.clone(), { name: n }); m.castShadow = m.receiveShadow = true; });
+for (const n of WHOLE) { if (n === 'cover') continue; kind(named[n], 'whole'); kind(named[n + '_cut'], 'cut'); } for (const o of [named.pin_L, named.pin_R, named.spring_L, named.spring_R]) kind(o, 'cut'); for (const o of [named.post_L, named.post_R]) kind(o, 'cut');
+paint.coverWhole = {}; paint.coverCut = {}; kind(named.cover, 'coverWhole'); kind(named.cover_cut, 'coverCut'); Object.assign(paint.cut.metal, { metalness: .35, roughness: .4 }); paint.cut.metal.color.set('#8d959c');
+const softer = (m, by) => ({ color: { set: v => m.color.set(v).lerp(new THREE.Color('#ffffff'), by) } });       // a cut face is a paler shade of its own part
+
+// The capsule: two clear halves with the powder in them. The same capsule goes from the blister to the chamber and out again; old is the empty one that was tipped out before.
+const SHELL = new THREE.MeshStandardMaterial({ color: '#f4f8fa', transparent: true, opacity: .3, roughness: .12, depthWrite: false }), DUST = new THREE.MeshStandardMaterial({ color: COLOURS.powder, roughness: 1 }), capsule = named.capsule;
+capsule.removeFromParent(); capsule.position.set(0, 0, 0); for (const n of ['cap', 'body']) for (const h of ['', '_holed']) { const m = named[`capsule_${n}${h}`]; m.material = SHELL; m.renderOrder = 2; } named.powder.material = DUST; named.powder.castShadow = true;
+const rims = [-1, 1].map(s => { const m = new THREE.Mesh(new THREE.TorusGeometry(.72, .16, 8, 24), new THREE.MeshBasicMaterial({ color: '#2f2d2a' })); m.rotation.y = Math.PI / 2; m.position.x = s * HOLE; m.userData.ghost = true; capsule.add(m); return m; });       // a dark edge, or a hole in clear plastic could not be seen
+const pill = tag(group(rig), 'capsule'); pill.add(capsule); const old = tag(group(rig), 'old'); { const c = capsule.clone(true); for (const m of [...c.children]) if (m.name === 'powder' || m.name === 'capsule_cap' || m.name === 'capsule_body') m.removeFromParent(); old.add(c); }
+const ground0 = named.powder.geometry.attributes.position, full = Float32Array.from(ground0.array); let level = 1;
+function powder(k) {       // how much is left: the top of the heap sinks towards the floor of the capsule
+  if (level === k) return; level = k; const a = ground0.array, RI = 5.85 / 2 - .27, LE = 15.9 / 2 - .32; named.powder.visible = k > .02;
+  for (let i = 0; i < a.length; i += 3) { const over = Math.max(0, Math.abs(full[i]) - (LE - RI)), r2 = Math.max(1e-4, RI * RI - over * over) * .99, low = -Math.sqrt(Math.max(0, r2 - full[i + 2] ** 2)); a[i + 1] = low + (full[i + 1] - low) * k; } ground0.needsUpdate = true;
+}
+// The mouth of the pocket shows through the foil as a faint line, the same on every blister. It is part of the foil, so it rolls back with it. Sizes as in build.py.
+function pressed() { const mm = 40, c = document.createElement('canvas'); c.width = 35 * mm; c.height = 23 * mm; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = '#a9adb1'; g.lineWidth = .3 * mm; g.beginPath(); g.roundRect((35 - 24.5) / 2 * mm, (23 - 15.5) / 2 * mm, 24.5 * mm, 15.5 * mm, 7.7 * mm); g.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+// The blister, foil side up, and its foil, which rolls back as it is peeled.
+const pack = tag(group(rig), 'blister'), tray = named.blister, side = group(pack); side.add(tray); tray.castShadow = tray.receiveShadow = true; Object.assign(tray.material, { metalness: .3, roughness: .5, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 3 }); const PL = 35, PW = 23, CUT = 4.5, NX = 48, foil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, NX, 1), new THREE.MeshStandardMaterial({ color: '#b9bfc5', metalness: .3, roughness: .38, side: THREE.DoubleSide })); foil.castShadow = foil.receiveShadow = true; foil.material.map = pressed(); foil.frustumCulled = false; side.add(foil); named.foil.removeFromParent(); let rolled = -1;
+function peel(k) {
+  if (rolled === k) return; rolled = k; const p = foil.geometry.attributes.position, edge = PL / 2 - k * PL * .92, R = 3;
+  for (let i = 0; i <= NX; i++) { const x0 = -PL / 2 + PL * i / NX, past = Math.max(0, x0 - edge), a = past / R, r = R * (1 - .035 * a), half = PW / 2 - Math.max(0, x0 - (PL / 2 - CUT)); for (const j of [0, 1]) p.setXYZ(j * (NX + 1) + i, past ? edge + r * Math.sin(a) : x0, .3 + (past ? R - r * Math.cos(a) : 0), (j ? 1 : -1) * half); }
+  p.needsUpdate = true; foil.geometry.computeVertexNormals(); foil.geometry.computeBoundingBox();
+}
+peel(0);
+// The card: blisters of the same shape in two columns, peel ends outward, joined by dotted tear lines. pack is always the next one to come off, so the rest is drawn without it. slot(k) is the same sum as in build.py: down the right side first, then down the left.
+const ROWS = 3, ALL = 2 * ROWS, PITCH = [PL + .1, PW + .1], way = k => k < ROWS ? 1 : -1, slot = k => [way(k) * PITCH[0] / 2, ((ROWS - 1) / 2 - k % ROWS) * PITCH[1]], card = tag(group(rig), 'card'), flat = foil.geometry.clone(), others = [], lines = [];
+const set = (o, k) => { const [x, y] = slot(k); o.position.set(x, 0, -y); o.rotation.y = way(k) > 0 ? 0 : Math.PI; card.add(o); return o; };
+for (let k = 0; k < ALL; k++) { const g = set(new THREE.Group(), k); for (const m of [new THREE.Mesh(tray.geometry, tray.material), new THREE.Mesh(flat, foil.material)]) { m.castShadow = m.receiveShadow = true; g.add(m); } others.push(g); }
+for (let k = 0; k < ALL; k++) for (const [name, on, a, b] of [['tear_side', k % ROWS < ROWS - 1, k < ROWS ? k + 1 : k, k + 1], ['tear_end', k < ROWS, k, k + ROWS]]) if (on) { const m = set(named[name].clone(), a); m.position.y = .3; m.material.metalness = 0; lines.push({ m, of: [k, b] }); } for (const n of ['tear_side', 'tear_end']) named[n].removeFromParent();
+
+// ---- what the inhaler is doing ----
+let s; const fresh = () => ({ dev: { u: 0, v: 0 }, face: 'front', cover: { on: true, k: 0, u: 0, v: 0 }, open: 0, press: 0, down: false, kept: false, tip: 0, card: { u: 0, v: 0 }, pack: { u: 0, v: 0, n: 0, off: false, pull: [0, 0], peeled: 0 }, cap: { at: 'pack', holes: false, left: 1, u: 0, v: 0 }, old: null, out: false, check: false, done: false, ended: false, stuck: false, breath: 0, kind: '', look: false,
+  aired: '', tried: false, took: false, doses: 0, unseen: false, holed: false, pushed: false, again: false, since: 0 });       // for a run without help. aired: the last breath out since a breath in, 'out' or 'into'; tried: breathed in; took: a capsule was emptied, and doses: how many were; unseen: powder was taken and the capsule not looked at since; holed: holes were made; pushed: the buttons went right in; again, since: this press is one too many, and when it began
+const inside = () => s.cap.at === 'chamber', FACE = { front: { lean: .12, yaw: 0, z: 0 }, load: { lean: 1.02, yaw: -.75, z: 30 } }, eye = { lean: .12, yaw: 0, z: 0, peek: 0, press: 0 };
+const used = () => s.cap.holes && s.cap.left === 0, blown = () => s.out || B.alone.on && s.aired === 'out', say = key => B.alone.on ? W.run.said[key] : W.said[key];       // in a run a breath out counts until the next breath in, though the inhaler was opened, shut or pressed in between; and a note is cut to what happened
+const caution = (key, part) => bench.caution(key, ...W.caution[key], part);
+// The one thing to do next. The touch marks and the tour both follow it, so neither can lead anywhere else.
+function next() {
+  const c = s.cap, over = s.done || B.alone.on && s.took; if (s.kept) return 'free'; if (s.cover.on) return 'off';
+  if (s.open < 1) return !inside() ? over ? 'on' : 'open' : !c.holes ? 'press' : s.check || c.left === 0 ? 'look' : s.stuck ? 'knock' : blown() ? 'in' : 'out';
+  if (inside()) return !c.holes ? 'close' : c.left > 0 ? 'again' : 'tip'; if (over) return 'shut'; return c.at !== 'pack' ? 'load' : !s.pack.off ? 'tear' : s.pack.peeled < 1 ? 'peel' : 'load';
+}
+const DOES = { look: 'open', again: 'close', shut: 'close' }, ON = { off: 'cover', on: 'cover', open: 'mouthpiece', look: 'mouthpiece', close: 'mouthpiece', again: 'mouthpiece', shut: 'mouthpiece', tear: 'card', peel: 'blister', load: 'capsule', press: 'buttons', free: 'buttons', knock: 'base', out: 'mouthpiece', in: 'mouthpiece', tip: 'base' };
+
+// ---- where things lie ----
+const SPOT = {}, FOOT = { dev: [-28, 47, -31, 42], cover: [-23.5, 23.5, -24, 24], pack: [-18, 18, -12, 12], cap: [-8.5, 8.5, -3.5, 3.5] }; let sheet = {};
+function spots() {
+  // The inhaler is at the left and the card at the right, with the torn-off blister above the card. The cap goes under the inhaler, or between the two when the table is long enough. Everything has its own ground, down to the smallest phone.
+  const h = table.side, up = table.upright, half = table.long / 2, line = table.px(20), low = -h + line + 36, room = 2 * h - 120;
+  if (up) { const m = Math.max(0, table.long - 140) * .2, spare = Math.max(0, 2 * h - 150), dev = [-half + 29 + m, h - 43 - spare * .15], at = [half - 36 - m, low + spare * .15], top = at[1] + 24; Object.assign(SPOT, { dev, card: at, cover: [-half + 25 + m, at[1]], pack: [half - 19 - m, Math.max(dev[1] - 12, at[1] + 49 + line)], old: dev[1] - 31 - top > 18 ? [-half + 25 + m, top + 8 + line] : [half - 19 - m, dev[1] + 26] }); }
+  else { const gap = (table.long - 192) / 4, long = gap > 0, m = Math.max(0, gap), at = [half - 36 - m, low + room * .2], dev = [-half + 29 + m, long ? -3 : h - 43]; Object.assign(SPOT, { dev, card: at, cover: long ? [dev[0] + 71 + m, -6] : [-half + 25, -h + line + 24], pack: [at[0] + 16, at[1] + 49 + line], old: long ? [dev[0] + 71 + m, 30 + line] : [at[0] - 20, at[1] + 49 + line] }); }
+  // taken apart: rows of parts with their names, drawn smaller only when they would not fit
+  const rows = up ? [['cover', 'mouthpiece'], ['buttonL', 'base', 'buttonR'], ['mesh', 'capsule', 'blister']] : [['cover', 'mouthpiece', 'mesh', 'blister'], ['buttonL', 'base', 'buttonR', 'capsule']], name = table.px(26), W0 = table.long - table.px(10), H0 = 2 * h - table.px(8), wide = id => Math.max(APART[id].size[0], table.px(74));
+  const w = Math.max(...rows.map(q => q.reduce((a, id) => a + wide(id) + 3, 0))), tallest = q => Math.max(...q.map(id => APART[id].size[1])), all = rows.reduce((a, q) => a + tallest(q) + name + 3, 0), k = Math.min(1, W0 / w, H0 / all); let y = Math.min(H0, all * k + 12) / 2; sheet = {};
+  for (const q of rows) { const t = tallest(q) * k, need = q.reduce((a, id) => a + wide(id) * k, 0), gap = clamp((W0 - need) / q.length, 0, 14); let x = -(need + gap * (q.length - 1)) / 2; for (const id of q) { sheet[id] = { u: x + wide(id) * k / 2, v: y - t + APART[id].size[1] * k / 2, foot: y - t, k }; x += wide(id) * k + gap; } y -= t + name + 3; }
+}
+// A place on the inhaler, on the table: turned to a face, with the mouthpiece as far open as asked.
+const spot = (x, y, z, face = s.face, open = null) => {
+  if (open !== null) { const a = -OPEN * open, c = Math.cos(a), n = Math.sin(a), j = y - HINGE[0], k = z - HINGE[1]; y = HINGE[0] + j * c - k * n; z = HINGE[1] + j * n + k * c; }
+  const f = FACE[face], a = f.lean + (face === 'front' ? .18 * eye.peek : 0), [cy, sy] = [Math.cos(f.yaw), Math.sin(f.yaw)], u = x * cy + z * sy, w = -x * sy + z * cy, h = y - MID; return covers([s.dev.u + u, s.dev.v + h * Math.cos(a) - w * Math.sin(a)], f.z + h * Math.sin(a) + w * Math.cos(a)); };
+// What stands above the table looks a little further from its middle than it is. covers gives the place on the table that a thing z above it covers; sunk is the way back.
+const high = () => stage.now && Math.abs(stage.now.spin) + Math.abs(stage.now.tilt) < .02 ? stage.size()[1] / stage.scale(stage.now.zoom) / 2 / Math.tan(stage.cam.fov * Math.PI / 360) : Infinity, scaled = ([u, v], k) => [stage.now.x + (u - stage.now.x) * k, stage.now.y + (v - stage.now.y) * k];
+const covers = (p, z) => { const f = high(); return f < 1e9 ? scaled(p, f / (f - z)) : p; }, sunk = (u, v, z) => { const f = high(); return f < 1e9 ? scaled([u, v], (f - z) / f) : [u, v]; }, under = o => { const p = o.getWorldPosition(V()); return high() < 1e9 ? B.where(...stage.spot(p)) : [rig.worldToLocal(p).x, p.y]; };
+const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
+
+// ---- how it looks. The bench glides whole things to their places; what turns inside the inhaler is set here ----
+// The blisters still on the card: the ground they cover, measured from the middle of a whole card, and where the card's name goes. With none left there is no card.
+const left = () => Array.from({ length: ALL }, (_, k) => k).filter(k => k > s.pack.n || k === s.pack.n && !s.pack.off), ground = () => { const at = left().map(slot), us = at.map(p => p[0]), vs = at.map(p => p[1]); return [Math.min(...us) - PL / 2, Math.max(...us) + PL / 2, Math.min(...vs) - PW / 2, Math.max(...vs) + PW / 2]; };
+// The next blister is pulled upwards, so the card keeps this much clear above it, in mm: enough for the pull and its mark, and clear of the buttons. above: that ground by itself; wide: the card's ground with it.
+const PULL = 18, above = () => { const k = s.pack.n + (s.pack.off ? 1 : 0); if (k >= ALL) return null; const [x, y] = slot(k); return [x - PL / 2, x + PL / 2, y + PW / 2, y + PW / 2 + PULL]; }, wide = () => { const g = ground(), a = above(); return a ? [g[0], g[1], g[2], Math.max(g[3], a[3])] : g; };
+const TABLED = { cover: { z: FLOOR + 13.4, rx: 0 }, pack: { z: FLOOR + 6.9, rx: Math.PI / 2 }, cap: { z: FLOOR + 3, rx: Math.PI / 2 } }, HAND = 40;
+const give = (o, to, own) => { if (o.parent !== to) to.attach(o); if (own) o.userData.now = { u: o.position.x, v: o.position.y, z: o.position.z, rx: own.rx, ry: 0, s: 1, sx: 1 }; };       // hand a thing over without moving it; own: from now on the bench glides it
+const held = o => bench.dragging && B.inHand === o, lie = (o, at, how) => held(o) ? B.put(o, ...sunk(at.u, at.v, HAND), HAND, how.rx) : B.put(o, at.u, at.v, how.z, how.rx);
+function lay() {
+  B.put(holder, s.dev.u, s.dev.v); lie(card, s.card, TABLED.pack);
+  if (s.pack.off) lie(pack, s.pack, TABLED.pack); else { const [x, y] = slot(s.pack.n), [a, b] = s.pack.pull, z = Math.min(1, Math.hypot(a, b) / tearAt()) * (HAND - TABLED.pack.z), on = s.card, [u, v] = z ? sunk(on.u + x + a, on.v + y + b, TABLED.pack.z + z) : [on.u + x, on.v + y]; q > 0 ? B.put(pack, u, v, TABLED.pack.z, TABLED.pack.rx) : B.put(pack, u - on.u, v - on.v, z, TABLED.pack.rx, { on: card }); }       // still on the card, it goes exactly where the card goes; pulled, it rises to the finger
+  if (!s.cover.on && cover.parent === rig) lie(cover, s.cover, TABLED.cover); if (s.cap.at === 'table' && pill.parent === rig && !s.cap.flying) lie(pill, s.cap, TABLED.cap);
+  old.visible = !!s.old; if (s.old && !s.old.flying) lie(old, s.old, TABLED.cap);
+}
+const pieces = () => { const h = sheet.blister; B.put(holder, s.dev.u, s.dev.v); B.put(card, s.card.u, s.card.v, TABLED.pack.z, TABLED.pack.rx, { hide: true }); B.put(pack, h.u, h.v, TABLED.pack.z, TABLED.pack.rx, { s: h.k }); };
+const smooth = (t, a = 0, b = 1) => { t = clamp((t - a) / (b - a)); return t * t * (3 - 2 * t); }, TURNS = 6, turned = t => { t = clamp((t - .1) / .76); const r = .16, k = 1 / (1 - r); return TURNS * k * (t < r ? t * t / 2 / r : t > 1 - r ? 1 - r - (1 - t) ** 2 / 2 / r : t - r / 2); };       // the spin starts, runs steady and stops after whole turns, level with the slot
+function chamber() {       // where the capsule lies, or flies, in the chamber
+  const b = s.breath, spins = b && s.kind === 'spin', up = spins ? smooth(b, .03, .12) - smooth(b, .87, .97) : 0, a = spins ? 2 * Math.PI * turned(b) : 0, shake = b && s.kind === 'weak' ? Math.sin(b * 90) * .25 * smooth(b, .1, .3) * (1 - smooth(b, .7, .9)) : 0;
+  pill.position.set(up * .75 * Math.sin(a * 2.3) + shake, SEAT + (SPIN - SEAT) * up, up * .75 * Math.cos(a * 1.7)); pill.rotation.set(0, -a, 0); return -a;       // clockwise from above, the way the two inlets send the air
+}
+function fade(whole, cut, k, set) { whole.visible = k < 1; cut.visible = k > 0; for (const m of Object.values(paint[set])) { const see = k > 0; if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; } m.opacity = 1 - k; m.depthWrite = !see; } whole.traverse(m => { if (m.isMesh) m.castShadow = k < .5; }); }
+stage.before.push((dt, step) => {
+  if (!s) return false; let moving = false; const near = (key, to, ms) => { if (eye[key] === to) return; if (calm) { eye[key] = to; return; } moving = true; const d = to - eye[key]; if (ms) eye[key] = Math.abs(d) <= dt / ms ? to : eye[key] + Math.sign(d) * dt / ms; else eye[key] = Math.abs(d) < .004 ? to : eye[key] + d * step * .8; };
+  const f = FACE[s.face]; near('peek', B.inside || s.look ? 1 : 0, 350); near('lean', f.lean + (s.face === 'front' ? .18 * eye.peek : 0)); near('yaw', f.yaw); near('z', f.z + (s.face === 'front' ? 4 * eye.peek : 0)); near('press', s.down || s.kept ? 1 : 0, 260);
+  roll.rotation.z = -2.3 * s.tip; roll.position.y = s.knock || 0; roll.position.z = eye.z + 22 * Math.sin(Math.PI * Math.min(1, s.tip * 1.2) / 2); lean.rotation.x = eye.lean; yaw.rotation.y = eye.yaw; mouth.rotation.x = -OPEN * s.open;
+  for (const { g, spring, side } of buttons) { g.position.x = -side * TRAVEL * eye.press; const k = 1 - TRAVEL * eye.press / SPRING[1]; spring.scale.x = k; spring.position.x = side * SPRING[0] * (1 - k); }
+  for (const n of WHOLE) if (n !== 'cover') fade(named[n], named[n + '_cut'], eye.peek, 'whole'); fade(named.cover, named.cover_cut, s.cover.on ? eye.peek : 0, 'coverWhole');
+  if (s.cover.on && cover.parent === body && !s.cover.flying) { cover.position.set(0, CAPMID + UP * s.cover.k, 0); cover.quaternion.identity(); }
+  pack.userData.id = B.apart || s.pack.off ? 'blister' : 'card'; side.rotation.y = way(s.pack.n) > 0 ? 0 : Math.PI; others.forEach((g, k) => { g.visible = k > s.pack.n; }); { const here = left(), whole = !s.pack.pull[0] && !s.pack.pull[1]; for (const { m, of } of lines) m.visible = of.every(k => here.includes(k) && (k !== s.pack.n || whole)); }
+  if (eye.press === 1 && (s.down || s.kept)) deep(); peel(s.pack.peeled); powder(Math.round(s.cap.left * 200) / 200); const angle = inside() && !s.cap.flying ? chamber() : 0; if (s.cap.at === 'pack' && pill.parent === pack) { pill.position.set(0, -3.62, 0); pill.quaternion.identity(); }
+  for (const n of ['cap', 'body']) { named['capsule_' + n].visible = !s.cap.holes; named[`capsule_${n}_holed`].visible = s.cap.holes; } for (const m of rims) m.visible = s.cap.holes;
+  explode(dt) && (moving = true); flow(angle); return moving;
+});
+
+// ---- the breath, drawn as specks. In: air comes in at both sides, goes round with the capsule, through the mesh and up the mouthpiece, and the powder goes with it from the two holes. Out: air goes away beside the inhaler ----
+const LONG = 7.5, dice = i => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, one = new THREE.Matrix4(), specks = (n, size, colour) => { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(size, 10, 8), new THREE.MeshBasicMaterial({ color: colour, toneMapped: false }), n); m.frustumCulled = false; m.userData.ghost = true; m.renderOrder = 3; m.visible = false; m.geometry.boundingBox = new THREE.Box3(V(0, 30), V(0, 30)); body.add(m); return m; }, air = specks(90, .6, AIR), dust = specks(150, .65, '#d98a00'), away = specks(60, .8, BREATH);
+const dot = (m, i, x, y, z, k) => { one.makeScale(k, k, k).setPosition(x, y, z); m.setMatrixAt(i, one); }, rise = (a, r, t, i) => {       // from the round space (t 0) through the mesh and up to well above the mouthpiece (t 1)
+  const y = SPIN + 60 * t ** 1.5, in_ = smooth(t, 0, .22), q = r + (1.2 + 3 * dice(i + 40) - r) * in_, wide = 1 + Math.max(0, y - 57) * .05; return [Math.cos(a) * q * wide, y, Math.sin(a) * q * wide]; };
+function flow(angle) {
+  const b = B.apart ? 0 : s.breath, drawn = b > 0 && s.kind !== 'out' && s.kind !== 'into', weak = s.kind === 'weak'; air.visible = drawn; dust.visible = drawn && !!s.gives; away.visible = b > 0 && !drawn; if (!b) return;
+  if (drawn) {
+    const T = b * LONG, edge = calm ? 1 : smooth(b, 0, .06) * (1 - smooth(b, .9, 1)), pace = weak ? .32 : .6;
+    for (let i = 0; i < 90; i++) { const side = i % 2 ? 1 : -1, t = (T * pace + dice(i)) % 1; let p; if (t < .3) { const q = t / .3; p = [side * (31 - 24.5 * q), 20.6 + 1.6 * (dice(i + 9) - .5), side * (5.6 + .5 * q)]; } else { const q = (t - .3) / .7, a = (side > 0 ? .7 : .7 + Math.PI) + 7 * smooth(q, 0, .6); p = rise(a, 8.4, q, i); } dot(air, i, ...p, edge * (weak ? .7 : 1)); }
+    if (s.gives) for (let i = 0; i < 150; i++) { const born = .16 + .6 * i / 150, age = (b - born) * LONG / 1.7; if (age <= 0 || age >= 1 || weak && i % 6) { dot(dust, i, 0, 0, 0, 0); continue; } const then = -2 * Math.PI * turned(born), end = i % 2 ? 0 : Math.PI, a = -then + end + 2.4 * age; dot(dust, i, ...rise(a, HOLE + .8 * smooth(age, 0, .1), age, i), smooth(age, 0, .05) * (1 - smooth(age, .9, 1))); }
+    air.instanceMatrix.needsUpdate = dust.instanceMatrix.needsUpdate = true; return;
+  }
+  for (let i = 0; i < 60; i++) { const t = calm ? dice(i) : clamp(b * 1.7 - dice(i) * .7), a = 6.283 * dice(i + 300), r = Math.sqrt(dice(i + 600)), k = Math.min(1, 5 * Math.sin(Math.PI * t)); if (s.kind === 'into') { const y = 80 - 58 * t, w = y > 57 ? 3 + (y - 57) * .15 : y > 25 ? 3.6 : 7; dot(away, i, Math.cos(a) * r * w, y, Math.sin(a) * r * w, k); } else { const w = 2 + 9 * t; dot(away, i, 17 + 46 * t, 50 + 6 * t + Math.sin(a) * r * w, 14 + Math.cos(a) * r * w * .5, k); } } away.instanceMatrix.needsUpdate = true;
+}
+
+// ---- taken apart: copies of the main parts, which come off along the way they really do and then lie down in rows ----
+const APART = { cover: { of: [named.cover], mid: [0, 38.4, 0], size: [47, 47], lean: .1, first: [0, 46, 0] }, mouthpiece: { of: [named.lid, named.tube], mid: [0, 40.2, 0], size: [30, 39], lean: .3, first: [0, 26, 0] }, mesh: { of: [named.mesh], mid: [0, 24.75, 0], size: [13, 13], lean: 1.25, first: [0, 9, 0] }, base: { of: [named.base], mid: [0, 11.5, 0], size: [32, 34], lean: .9, first: [0, 0, 0] },
+  buttonL: { of: [named.button_L, named.pin_L, named.post_L, named.spring_L], mid: [-16.3, 7.6, 0], size: [15, 21], lean: .45, first: [-18, 0, 0] }, buttonR: { of: [named.button_R, named.pin_R, named.post_R, named.spring_R], mid: [16.3, 7.6, 0], size: [15, 21], lean: .45, first: [18, 0, 0] }, capsule: { size: [17, 8], lean: Math.PI / 2 }, blister: { size: [36, 24] } };
+const SAME = { buttonL: 'button', buttonR: 'button' }, bits = group(rig); bits.visible = false; let q = 0; B.redraw();
+for (const [id, p] of Object.entries(APART)) { if (!p.of) continue; p.g = tag(group(bits), `part:${id}`); body.updateMatrixWorld(true); for (const o of p.of) { const c = o.clone(false); c.visible = true; o.updateWorldMatrix(true, false); c.position.copy(V()); c.matrixAutoUpdate = false; c.matrix.copy(body.matrixWorld.clone().invert().multiply(o.matrixWorld)); c.matrix.premultiply(new THREE.Matrix4().makeTranslation(-p.mid[0], -p.mid[1], -p.mid[2])); p.g.add(c); } }
+{ const p = APART.capsule, c = capsule.clone(true); p.g = tag(group(bits), 'part:capsule'); for (const m of [...c.children]) if (!['powder', 'capsule_cap', 'capsule_body'].includes(m.name)) m.removeFromParent(); p.g.add(c); }
+function explode(dt) {
+  const to = B.apart ? 1 : 0; let moving = false; if (q !== to) { q = calm ? to : clamp(q + Math.sign(to - q) * dt / 1300); moving = true; } const out = q > 0; bits.visible = out; holder.visible = !out; if (cover.parent === rig) cover.visible = !out; pill.visible = !out; if (!out) return moving; old.visible = false;
+  holder.updateMatrixWorld(true); const inv = rig.matrixWorld.clone().invert(), a = smooth(q, 0, .4), e = smooth(q, .3, 1), at = new THREE.Matrix4(), p0 = V(), r0 = new THREE.Quaternion(), one_ = V(), X = V(1), r1 = new THREE.Quaternion();
+  for (const [id, p] of Object.entries(APART)) { if (!p.g) continue; const h = sheet[id], loose = id === 'capsule' || id === 'cover' && cover.parent === rig, from = id === 'capsule' ? pill : loose ? cover : body; from.updateMatrixWorld(true); at.copy(inv).multiply(from.matrixWorld); if (!loose) at.multiply(new THREE.Matrix4().makeTranslation(p.mid[0] + p.first[0] * a, p.mid[1] + p.first[1] * a, 0)); at.decompose(p0, r0, one_); p.g.position.lerpVectors(p0, V(h.u, h.v, 0), e); p.g.quaternion.slerpQuaternions(r0, r1.setFromAxisAngle(X, p.lean), e); p.g.scale.setScalar(1 + (h.k - 1) * e); }
+  return moving;
+}
+
+// ---- what can be done ----
+const redraw = f => k => { f(k); B.redraw(); }, turn = async to => { s.face = to; B.redraw(); for (let n = 0; n < 200; n++) { await wait(16); if (Math.abs(eye.yaw - FACE[to].yaw) < .01) return; } }, still = () => { s.breath = 0; s.kind = ''; s.look = false; };
+const carryIn = async (o, to, at, ms, arc = 0) => { give(o, to); const p = o.position.clone(), r = o.quaternion.clone(), e = new THREE.Quaternion(), end = V(...at); await play(ms, redraw(k => { o.position.lerpVectors(p, end, k); o.position.y += arc * Math.sin(Math.PI * k); o.quaternion.slerpQuaternions(r, e, k); })); };       // into a part of the inhaler, along its own axes
+function pierced() { if (!inside() || s.cap.holes || s.open > 0) return; s.cap.holes = true; B.sound('pierce'); s.holed = true; bench.note(say('holes'), 'buttons'); }
+// The buttons are right in. In a run a second press counts only from here: a finger that rested on a button and then moves the inhaler takes the press back (REST ms from its start), and has pressed nothing.
+const REST = 260;
+function deep(sure) { if (B.alone.on && !sure && performance.now() - s.since < REST) return; s.pushed = true; if (s.again) { s.again = false; caution('twice', 'buttons'); } pierced(); }
+const undo = () => { if (!s.down || performance.now() - s.since >= REST) return false; s.down = s.look = s.again = false; B.redraw(); return true; };
+// A breath out counts only until something else is done: s.out goes when the inhaler is opened, shut, pressed, tapped or capped.
+function press(on, keep = false) {
+  if (on) { const no = cannot.press(); if (no) { bench.note(no, 'buttons'); return false; } still(); if (!s.down && !s.kept) { if (s.cap.holes && inside()) B.alone.on ? s.again = true : caution('twice', 'buttons'); s.out = false; s.since = performance.now(); if (B.alone.on) setTimeout(B.redraw, REST + 20); } s.face = 'front'; s.look = true; s.kept = keep; s.down = !keep; }
+  else if (s.down || s.kept) { if (calm && (s.down || B.alone.on)) { eye.press = 1; deep(true); } s.down = s.kept = s.again = false; let n = 0; const shut = () => { if (s.down || s.kept || s.breath) return; if (eye.press > 0 || n++ < 6) { B.redraw(); setTimeout(shut, 80); return; } s.look = false; B.changed(); }; shut(); } B.changed(); return true;
+}
+const breathe = async (kind, gives, ms) => { const spin = kind === 'spin', whirr = on => B.sound('whirr', { on }); s.kind = kind; s.gives = gives; if (kind === 'out' || kind === 'into') B.sound('breathOutLong', { seconds: calm ? 3 : ms / 1000 }); if (calm) { s.breath = .5; B.redraw(); whirr(spin); await new Promise(done => setTimeout(done, 3000)); s.breath = 0; B.redraw(); } else { await play(ms, redraw(k => { s.breath = Math.max(.001, k); if (spin) whirr(k > .1 && k < .844); })); s.breath = 0; } whirr(false); };       // in the app the capsule whirrs for as long as it spins
+const act = {
+  async off() { still(); bench.calmDown(); await turn('front'); const from = s.cover.k; await play(700 * (1 - from) + 1, redraw(k => { s.cover.k = from + (1 - from) * k; })); uncover(); },
+  async on() { still(); s.look = s.out = false; await turn('front'); s.cover.flying = true; const { x, y } = cover.position; if (cover.parent === rig) await carryIn(cover, body, [0, CAPMID + UP, 0], 650, 0); s.cover.on = true; await play(600, redraw(k => { cover.position.set(0, CAPMID + UP * (1 - k), 0); })); Object.assign(s.cover, { flying: false, k: 0, share: null }); if (s.done) { s.done = false; s.ended = true; } },
+  async open() { still(); await turn('load'); await swing(1); }, async close() { still(); await turn('load'); await swing(0); },
+  async tear() { still(); s.done = false; const [a, b] = s.pack.pull; await play(420, redraw(k => { s.pack.pull = [a * (1 - k), b + (24 - b) * k]; })); tornOff(); B.settle(s.pack, SPOT.pack); await wait(450); },
+  async peel() { const from = s.pack.peeled; s.done = false; const on = from < .1 && B.sound('foil', { seconds: .9 }); await play(900 * (1 - from) + 1, redraw(k => { s.pack.peeled = from + (1 - from) * k; })); await heard(on, 900); },
+  async load() { still(); bench.calmDown(); s.done = false; s.cap.flying = true; await carryIn(pill, body, [0, 34, 0], 450, 0); await play(260, redraw(k => { pill.position.y = 34 + (SEAT - 34) * k; })); Object.assign(s.cap, { at: 'chamber', flying: false, share: null }); },
+  async mouth() { still(); await turn('load'); s.cap.flying = true; const o = s.open, a = -OPEN * o, along = h => [0, HINGE[0] + (h - HINGE[0]) * Math.cos(a) - 11 * Math.sin(a), HINGE[1] + (h - HINGE[0]) * Math.sin(a) + 11 * Math.cos(a)], up = new THREE.Quaternion().setFromAxisAngle(V(1), a).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2));
+    if (pill.parent === pack) { [s.cap.u, s.cap.v] = under(pill); } give(pill, body); const go = async (h, ms) => { const p = pill.position.clone(), r = pill.quaternion.clone(), end = V(...along(h)); await play(ms, redraw(k => { pill.position.lerpVectors(p, end, k); pill.quaternion.slerpQuaternions(r, up, Math.min(1, k * 1.4)); })); }; await go(68, 500); await go(52, 300); caution('mouth', 'mouthpiece'); await wait(900); await go(68, 300);
+    give(pill, rig, TABLED.cap); s.cap.at = 'table'; s.cap.flying = false; B.settle(s.cap, SPOT.old); },
+  async keep() { press(true, true); await wait(400); }, async free() { press(false); await wait(500); },
+  async out() { still(); await turn('front'); await breathe('out', false, 2300); s.out = true; s.aired = 'out'; },
+  async into() { still(); await turn('front'); await breathe('into', false, 2300); s.out = false; s.aired = 'into'; caution('into', 'mouthpiece'); },
+  in: () => inhale(true), weak: () => inhale(false),
+  async tip() { still(); await turn('load'); const from = s.tip; await play(700 * (1 - from) + 1, redraw(k => { s.tip = from + (1 - from) * k; })); await drop(); await play(600, redraw(k => { s.tip = 1 - k; })); },
+  async knock() { still(); s.out = false; await turn('front'); await play(900, redraw(k => { s.knock = k < 1 ? 5 * Math.sin(Math.PI * (k * 3 % 1)) : 0; })); s.knock = 0; s.stuck = false; bench.calmDown(); bench.pick(null); bench.note(say('knock'), 'base'); },
+  async bin() { bench.pick(null); s.old = null; }
+};
+async function inhale(strong) {       // what went wrong before has been put right by now, so its notes go
+  still(); bench.calmDown(); await turn('front'); const c = s.cap, full = inside(), stuck = s.kept, had = c.left, gives = full && c.holes && had > 0 && !stuck, near = B.inside && !calm && stage.want.zoom < 1.05; s.look = true; if (near) stage.look({ x: s.dev.u, y: spot(0, 30, 0)[1], zoom: 2.1 }); if (!calm) await wait(450);
+  const whole = full && !c.holes, spins = full && strong && !stuck && !whole, end = !gives ? had : strong ? 0 : had * .7, ms = LONG * 1000 * (spins || whole && strong && !stuck ? 1 : .6);       // with no holes the capsule rests where it is, without a sound: only the air is drawn
+  const pour = play(ms, k => { if (gives) c.left = had + (end - had) * (calm ? .5 : smooth(k, .16, .8)); }); await Promise.all([breathe(spins ? 'spin' : full && !stuck && !whole ? 'weak' : 'air', gives, ms), pour]); c.left = end;
+  const run = B.alone.on, spent = run && s.took && !gives, into = run && s.aired === 'into'; s.tried = true; if (gives) s.unseen = true; if (gives && strong) { s.took = true; s.doses++; }       // spent: the medicine has been taken, and this breath has nothing to take. into: that breath out has its own caution
+  if (!spent && !into && !blown()) caution('noOut', 'mouthpiece'); s.aired = ''; if (spent); else if (stuck) caution('held', 'buttons'); else if (!full) caution('none', 'mouthpiece'); else if (!c.holes) caution('whole', 'mouthpiece'); else if (!strong) caution('weak', 'mouthpiece'); else if (gives) bench.note(say('whirr'), 'mouthpiece');
+  const from = document.activeElement; bench.pick(null); if (!from?.isConnected || from === document.body) bench.hot.get('mouthpiece')?.focus({ preventScroll: true });       // the mouthpiece is next, and the card would lie over it
+  s.out = false; if (full && c.holes && !stuck) { s.check = true; s.stuck = !strong; } if (near) stage.all(); s.look = stuck; if (s.check && !run) await turn('load');
+}
+async function swing(to) { const from = s.open; s.out = false; await play(650 * Math.abs(to - from) + 1, redraw(k => { s.open = from + (to - from) * k; })); if (to) s.check = s.unseen = false; else { B.sound('lever'); s.face = !inside() && !s.done ? 'load' : 'front'; bench.note(say('click'), s.done ? 'cover' : 'mouthpiece'); } }
+function uncover() { give(cover, rig, TABLED.cover); const p = cover.position; Object.assign(s.cover, { on: false, k: 0, u: p.x, v: p.y }); s.ended = false; B.settle(s.cover, SPOT.cover); s.face = 'load'; }
+async function drop() {       // the capsule falls out on to the table. An empty one is finished with, and a new blister takes its place
+  if (!inside()) return; const c = s.cap, gone = c.holes && c.left === 0; c.flying = true; await play(260, redraw(k => { pill.position.y = SEAT + 26 * k; })); give(pill, rig); const to = { u: 0, v: 0, flying: true }; if (gone) { s.old = to; B.settle(s.old, SPOT.old); } else { c.at = 'table'; B.settle(c, SPOT.old); to.u = c.u; to.v = c.v; }
+  const p = pill.position.clone(), r = pill.quaternion.clone(), e = new THREE.Quaternion().setFromAxisAngle(V(1), Math.PI / 2), end = V(to.u, to.v, TABLED.cap.z); await play(420, redraw(k => { pill.position.lerpVectors(p, end, k); pill.quaternion.slerpQuaternions(r, e, k); })); give(pill, rig, TABLED.cap); c.flying = false; s.check = false;
+  if (gone) { old.userData.now = { ...pill.userData.now }; to.flying = false; s.done = true; renew(); }
+}
+function tornOff() { const [x, y] = slot(s.pack.n), [a, b] = s.pack.pull; Object.assign(s.pack, { u: s.card.u + x + a, v: s.card.v + y + b, off: true, pull: [0, 0] }); s.done = false; give(pack, rig, TABLED.pack); B.redraw(); }       // the blister is by itself on the table now, and the card keeps its gap
+function renew() { bench.calmDown();       // that capsule is finished with, and so are the notes about it
+  s.stuck = false; const none = !left().length; Object.assign(s.pack, { n: (s.pack.n + 1) % ALL, off: false, pull: [0, 0], peeled: 0, share: null }); { const at = [s.card.u, s.card.v], to = table.clear(at, wide()); if (none || Math.hypot(...minus(at, to)) > .1) layCard(); }       // the next blister on the card; after the last one, a new card
+  Object.assign(s.cap, { at: 'pack', holes: false, left: 1, flying: false, share: null }); pack.add(pill); }
+const cannot = {
+  peel: () => s.pack.off ? '' : W.why.card, on: () => s.open > 0 ? W.why.open : inside() ? B.alone.on && !used() ? 'not now' : W.why.inside : '', open: () => s.cover.on ? W.why.cover : s.kept ? W.why.held : '', press: () => s.cover.on ? W.why.cover : s.open > 0 ? W.why.open : '', load: () => s.cover.on ? W.why.cover : s.cap.at === 'pack' && s.pack.peeled < 1 ? W.why.foil : s.open < 1 ? W.why.shut : '', mouth: () => s.cover.on ? W.why.cover : s.pack.peeled < 1 && s.cap.at === 'pack' ? W.why.foil : '', tip: () => s.open < 1 ? W.why.shut : '' };
+for (const k of ['out', 'into', 'in', 'weak', 'knock']) cannot[k] = () => s.cover.on ? W.why.cover : s.open > 0 ? W.why.open : '';
+const A = key => ({ key, label: W.do[key], why: cannot[key]?.() || '', ...key === 'press' ? { hold: on => press(on) } : { run: act[key] } });
+const status = () => B.alone.on ? s.kept ? W.info.held : !inside() ? s.done || s.cover.on ? '' : W.info.none : s.open < 1 || !s.cap.holes ? '' : s.cap.left > 0 ? W.run.left : W.info.empty : s.kept ? W.info.held : !inside() ? s.done || s.cover.on ? '' : W.info.none : !s.cap.holes ? W.info.whole : s.open === 1 ? s.cap.left > 0 ? W.info.left : W.info.empty : s.check ? W.info.check : s.cap.left === 0 ? W.info.empty : s.stuck ? W.info.stuck : s.out ? W.info.out : W.info.ready;
+const reach = () => [...s.cover.on ? ['cover'] : ['mouthpiece'], 'base', 'buttons', ...s.cover.on ? [] : ['cover'], ...left().length ? ['card'] : [], ...s.pack.off ? ['blister'] : [], ...seen() ? ['capsule'] : [], ...B.inside ? ['pins', 'mesh'] : [], ...s.old ? ['old'] : []], seen = () => s.cap.at === 'pack' ? s.pack.peeled === 1 : s.cap.at === 'table' || s.open === 1 || B.inside;
+function describe(key) {
+  if (B.apart) { const id = key.slice(5); if (!APART[id]) return null; const [name, job] = W.parts[SAME[id] || id]; return { name, job, actions: [] }; } if (!reach().includes(key)) return null;
+  const [name, job] = W.parts[key], d = { name, job, actions: [] }, run = B.alone.on, add = (...l) => d.actions.push(...l.map(A)), door = s.open === 1 ? 'close' : 'open'; if (run && W.run.job[key]) d.job = W.run.job[key];
+  if (key === 'cover') add(s.cover.on ? 'off' : 'on'); if (key === 'base') { d.info = status(); s.cover.on ? add('off') : add(...!inside() ? [] : s.open === 1 ? ['tip'] : ['knock'], door); }
+  if (key === 'mouthpiece') { d.info = status(); if (d.info) d.job = ''; s.open === 1 ? add('close') : run ? add('open', 'out', 'into', 'in', 'weak') : s.check || !inside() ? add('open', ...s.out ? [] : ['out'], 'in') : s.out ? add('in', 'weak') : add('out', 'into', 'in'); }
+  if (key === 'buttons') { d.info = status(); s.kept ? add('free') : add('press', 'keep'); } if (key === 'card' && !s.pack.off) add('tear', 'peel'); if (key === 'blister' && s.cap.at === 'pack') add(s.pack.peeled < 1 ? 'peel' : 'load'); if (key === 'old') add('bin');
+  if (key === 'capsule') { if (inside()) { d.info = status(); d.lens = { at: pill.getWorldPosition(V()), mm: 20 }; if (s.open === 1) add('tip'); } else add('load', 'mouth'); } return d;
+}
+
+// ---- fingers ----
+const over = (p, x, y, z, far, open = null) => Math.hypot(...minus(p, spot(x, y, z, s.face, open))) < far;
+function take(at, foot, o, done) { const now = s; B.inHand = o; return B.carry(at, foot, [o], () => { B.inHand = null; if (s === now) done(); }); }       // now: Tidy up can be pressed while a finger still holds something, and then it is over
+const tearAt = () => { const k = stage.scale(); return .8 * clamp(17 * k, 32, 46) / k; };       // how far a blister is pulled before it is off, in mm: most of the way along its touch mark, at any zoom
+const part = reach => Math.min(.45, tearAt() * stage.scale() / clamp(reach * stage.scale(), 40, 200));       // the same length for a slide of so many mm, as a share of it. A mark followed to its very end always does its step
+function rest(it) { const { u, v } = it; B.settle(it, [u, v]); it.share = table.share([it.u, it.v]); B.changed(); }       // where it was put, or the nearest free place
+// The card is large, so on a phone it would hardly ever find a place wholly free. It stays where it was put, clear of the inhaler's body, and the small things under it move aside.
+function layCard() { const keep = it => { B.settle(it, [it.u, it.v]); it.share = table.share([it.u, it.v]); }, small = [...s.cover.on ? [] : [s.cover], ...s.pack.off ? [s.pack] : [], ...s.cap.at === 'table' ? [s.cap] : [], ...s.old ? [s.old] : []]; const { u, v } = s.dev; [s.card.u, s.card.v] = table.free(table.clear([s.card.u, s.card.v], wide()), ground(), [[u - 26, u + 28, v - 27, v + 34]], above()); s.card.share = table.share([s.card.u, s.card.v]); small.forEach(keep); }
+// In a run, a blister that still holds its capsule and is put on the inhaler is laid aside with a refusal, not in silence.
+function laid() { const on = B.alone.on && s.cap.at === 'pack' && over([s.pack.u, s.pack.v], 0, s.open < 1 ? 26 : 12, 0, 28); rest(s.pack); if (on) B.attempt('not now'); }
+function grab(hit) {
+  if (q > 0) return {}; let rung = false; const id = hit.id, lift = { free: () => { still(); return B.carry(s.dev, FOOT.dev, [holder], () => B.changed()); } };
+  if (id === 'cover' && s.cover.on) return { ...lift, slide: { dir: [0, 1, 0], reach: 26, set: k => { B.hold([holder]); s.cover.k = .55 * k; B.redraw(); }, end: k => { B.letGo(); if (k > part(26)) B.attempt(null, act.off); else { s.cover.k = 0; B.changed(); } } } };
+  if (id === 'cover') return { free: () => take(s.cover, FOOT.cover, cover, () => over([s.cover.u, s.cover.v], 0, 34, 0, 34) ? B.attempt(cannot.on(), act.on, () => B.settle(s.cover, SPOT.cover)) : rest(s.cover)) };
+  if (id === 'mouthpiece' && s.kept && B.alone.on) return { free: (du, dv) => { const l = lift.free(); return { ...l, drop: () => { l.drop(); if (Math.abs(du) > Math.abs(dv) * .4) B.attempt(cannot.open()); } }; } };       // it cannot open now, and a run says so
+  if (id === 'mouthpiece' && !s.cover.on && !s.kept) return { free: (du, dv) => { const from = Math.round(s.open); if (from ? du > -Math.abs(dv) * .4 : du < Math.abs(dv) * .4) return lift.free(); still(); s.face = 'load'; B.hold([holder]); const now = s, [ax, ay] = minus(spot(0, 47, 0, 'load', 1 - from), spot(0, 47, 0, 'load', from)), long = Math.hypot(ax, ay), all = spot(0, 50, 0, 'load', 1)[0] - spot(0, 50, 0, 'load', 0)[0]; let far = 0, across = true;       // far: how far along the arrow the finger has gone, if it goes roughly the arrow's way. across: a finger that went mostly up or down has not shut it, however far across it came as well
+    return { move: (x, y) => { if (s !== now) return; s.open = clamp(from + x / all); const along = (x * ax + y * ay) / long; far = from && along > .766 * Math.hypot(x, y) ? along : 0; across = !from || Math.abs(x) > .75 * Math.abs(y); B.redraw(); }, drop: () => { B.letGo(); if (s !== now) return; const to = across && Math.abs(s.open - from) > .4 || far >= tearAt() ? 1 - from : from; B.attempt(null, () => to === from ? back(from) : swing(to)); } }; } };
+  if (id === 'buttons' || id === 'pins') return { ...lift, hold: on => { press(on); }, undo }; if (id === 'base' && s.open === 1 && inside()) return { ...lift, turn: { axis: [0, 1, 0], set: k => { B.hold([holder]); s.tip = k * .8; B.redraw(); }, end: k => { B.letGo(); k > .25 ? B.attempt(null, act.tip) : B.attempt(null, untip); }, wrong: () => { if (B.alone.on) bench.note('not now', 'base', true); } } };
+  // The next blister, drawn away from the card the way its mark points, tears off and stays under the finger; let go too soon, it goes back. Any other drag moves the whole card. Either way the drag is over then, and the mark must not make a tear of it: B.attempt sees to that.
+  if (id === 'card') return { free: (du, dv) => { let on = hit.mesh; while (on && on !== pack) on = on.parent; if (!on || s.pack.off || dv < Math.abs(du) * .65) { const now = s; B.inHand = card; return B.carry(s.card, wide(), s.pack.off ? [card] : [card, pack], () => { B.inHand = null; if (s === now) B.attempt(null, layCard); }); }
+    still(); const now = s, [x, y] = slot(s.pack.n), u = s.card.u + x, v = s.card.v + y; B.hold([pack]); return { move: (a, b) => { if (s !== now) return; const p = table.clear([u + a, v + b], FOOT.pack); s.pack.pull = [p[0] - u, p[1] - v]; B.redraw(); }, drop: () => { B.letGo(); if (s !== now) return; const [a, b] = s.pack.pull; if (Math.min(Math.hypot(a, b), 2 * b) >= tearAt()) return B.attempt(null, () => { tornOff(); rest(s.pack); }); B.attempt(null, () => play(250, redraw(k => { s.pack.pull = [a * (1 - k), b * (1 - k)]; }))); } }; } };
+  if (id === 'blister' && s.pack.peeled < 1) return { free: () => take(s.pack, FOOT.pack, pack, laid), slide: { dir: [-way(s.pack.n), 0, 0], reach: 26, set: k => { if (!s.pack.off) return; B.hold([foil]); if (!rung && .95 * k >= .1) { rung = true; B.sound('foil', { seconds: .9 }); } s.pack.peeled = .95 * k; B.redraw(); }, end: k => { B.letGo(); if (!s.pack.off) return; k > part(26) ? B.attempt(null, act.peel) : B.attempt(null, async () => { const f = s.pack.peeled; await play(250, redraw(j => { s.pack.peeled = f * (1 - j); })); }); } } };
+  if (id === 'blister') return { free: () => take(s.pack, FOOT.pack, pack, laid) }; if (id === 'old') return { free: () => take(s.old, FOOT.cap, old, () => rest(s.old)) };
+  if (id === 'capsule' && (!inside() || s.open === 1)) return { free: () => { still(); const [u, v] = under(pill); give(pill, rig, TABLED.cap); if (inside()) s.check = false; Object.assign(s.cap, { at: 'table', u, v }); return take(s.cap, FOOT.cap, pill, () => { const at = [s.cap.u, s.cap.v], aside = () => B.settle(s.cap, SPOT.old); if (s.cap.holes && s.cap.left === 0) return finish();       // an empty one is finished with, wherever it is put down
+    if (!s.cover.on && s.open === 1 && over(at, 0, 12, 0, 17)) return B.attempt(null, act.load); if (!s.cover.on && over(at, 0, 54, 0, 15, s.open)) return B.attempt(null, act.mouth); if (s.open < 1 && over(at, 0, 28, 0, 28)) return B.attempt(s.cover.on ? W.why.cover : W.why.shut, null, aside); rest(s.cap); }); } };
+  return lift;
+}
+const back = async to => { const f = s.open; await play(250, redraw(k => { s.open = f + (to - f) * k; })); }, untip = async () => { const f = s.tip; await play(250, redraw(k => { s.tip = f * (1 - k); })); };
+function finish() { s.old = { u: s.cap.u, v: s.cap.v }; old.userData.now = { ...pill.userData.now }; s.done = true; renew(); rest(s.old); }       // the empty capsule was lifted out by hand
+
+// ---- touch marks: only what comes next, on the part as it stands ----
+// An open note can lie over a part: of the places given, the first that no note covers, going the way the finger will.
+function free(places, go) { const o = bench.over.getBoundingClientRect(), notes = [...bench.over.querySelectorAll('.note')].map(e => e.getBoundingClientRect()), hit = p => { const [x, y] = stage.spot(B.world(...p)); return notes.some(n => x > n.left - o.left - 26 && x < n.right - o.left + 26 && y > n.top - o.top - 26 && y < n.bottom - o.top + 26); }; return places.find(p => !hit(p) && !(go && hit(go(p)))) || places[0]; }
+function marks() {
+  if (B.alone.on || q > 0 || s.breath) return []; const k = next(), id = ON[k], key = DOES[k] || k, m = (sign, at, to) => [{ id, sign, key, at, ...to && { to: minus(to, at) } }], tube = open => spot(0, 47, 0, s.face, open);
+  return { off: () => m('swipe', spot(0, 46, 14), spot(0, 66, 14)), on: () => { const to = spot(0, 40, 0), { u, v } = s.cover; return m('swipe', free([[u, v], [u, v + 14], [u - 12, v + 6], [u + 12, v + 6], [u, v - 14]], p => { const d = minus(to, p), n = Math.hypot(...d) || 1; return [p[0] + d[0] / n * 14, p[1] + d[1] / n * 14]; }), to); }, open: () => m('open', tube(0), minus(tube(1), [0, 0])), look: () => m('open', tube(0), s.face === 'load' ? tube(1) : [tube(0)[0] + 34, tube(0)[1]]), close: () => m('swipe', tube(1), tube(0)), again: () => m('swipe', tube(1), tube(0)), shut: () => m('swipe', tube(1), tube(0)),
+    tear: () => { const [x, y] = slot(s.pack.n), p = [s.card.u + x, s.card.v + y]; return m('swipe', p, [p[0], p[1] + 17]); }, peel: () => { const a = 12 * way(s.pack.n); return m('swipe', [s.pack.u + a, s.pack.v], [s.pack.u - a, s.pack.v]); }, load: () => { const p = s.cap.at === 'pack' ? [s.pack.u, s.pack.v] : [s.cap.u, s.cap.v]; return m('swipe', p, spot(0, 13, 0)); }, press: () => m('hold', free([spot(19.5, 7.5, 9), spot(-19.5, 7.5, 9)])), knock: () => m('tap', free([spot(-8, 7, 13), spot(8, 7, 13)])), free: () => m('tap', free([spot(19.5, 7.5, 9), spot(-19.5, 7.5, 9)])), out: () => m('tap', free([47, 38, 31].map(h => spot(0, h, 7)))), in: () => m('tap', free([47, 38, 31].map(h => spot(0, h, 7)))), tip: () => { const p = spot(-7, 7.5, 13); p[0] += 46 / stage.scale(stage.now?.zoom); return m('turn', p, [p[0] + 1, p[1]]); } }[k]();
+}
+// The ground the specks cover, for the words beside them: above the mouthpiece, or away to the side of it.
+function breath() {
+  if (!s.breath || q > 0) return null; const out = s.kind === 'out', [x0, x1, y0, y1, z] = out ? [15, 65, 39, 67, 14] : [-9, 9, 57, 81, 0], a = spot(x0, y0, z), b = spot(x1, y1, z); return { way: out || s.kind === 'into' ? 'out' : 'in', area: [a[0], b[0], a[1], b[1]], to: out ? [1, .13] : [0, s.kind === 'into' ? -1 : 1] }; }
+const takes = id => id === 'capsule' && s.open === 1 ? [spot(0, 13, 0)] : id === 'cover' && !s.cover.on ? ['base'] : [];
+const nodesOf = { cover: [named.cover, named.cover_cut], mouthpiece: [named.lid, named.lid_cut, named.tube, named.tube_cut], base: [named.base, named.base_cut], buttons: ['L', 'R'].flatMap(n => [named['button_' + n], named[`button_${n}_cut`]]), pins: ['L', 'R'].flatMap(n => [named['pin_' + n], named['spring_' + n]]), mesh: [named.mesh, named.mesh_cut], card: [card, pack], blister: [tray, foil], capsule: [pill], old: [old] };
+
+// ---- "Try it without help" ----
+// The bench just before a step, for "Show me this step": the cap off and a peeled blister on the table, or its capsule in the chamber.
+function ready(open, capsule) {
+  cover.position.set(0, CAPMID + UP, 0); give(cover, rig, TABLED.cover); [s.cover.u, s.cover.v] = SPOT.cover; s.cover.on = false; tornOff(); [s.pack.u, s.pack.v] = SPOT.pack; s.pack.peeled = 1; s.open = open; s.face = open ? 'load' : 'front'; if (!capsule) return; body.add(pill); Object.assign(s.cap, { at: 'chamber', ...capsule }); }
+const counts = (id, tour, missed, before) => ({ id, tour, do: W.steps[id][1], why: W.run.why[id] || W.steps[id][2], missed, before });
+// For the tests: a button on a part's card, a hold on the buttons' card, and a real finger (B.finger in learning.js) from one place on the table to another.
+const own = (id, key) => { const a = describe(id)?.actions.find(k => k.key === key); if (!a) throw new Error(`the card of the ${id} has no ${key}`); return a; }, tap = (id, key) => () => bench.run(own(id, key), false, id), all = (...l) => async () => { for (const f of l) { await f(); await B.alone.at.settled(() => true, true); } };
+const drag = (id, at, to, more) => () => { let a; return B.finger(id, () => a = B.px(at()), () => [B.px(to()).map((k, i) => k - a[i])], more); }, by = (at, du, dv) => () => { const [u, v] = at(); return [u + du, v + dv]; }, tube = open => () => spot(0, 47, 0, 'load', open), here = it => () => [it().u, it().v], grip = () => spot(19.5, 7.5, 9), low = () => spot(-7, 7.5, 13), next_ = () => { const [x, y] = slot(s.pack.n); return [s.card.u + x, s.card.v + y]; }, foilEnd = k => () => [s.pack.u + 12 * k * way(s.pack.n), s.pack.v], held_ = () => inside() ? spot(0, 14.5, 0) : under(pill).slice(0, 2);
+const shutTube = () => spot(0, 47, 0), openTo = k => () => [shutTube()[0] + (tube(1)()[0] - tube(0)()[0]) * k, shutTube()[1]];
+
+B.start({
+  spots, lay, pieces, describe, grab, marks, takes, breath, leads: true, reset: () => { s = fresh(); body.add(cover); cover.visible = true; pack.add(pill); [s.dev.u, s.dev.v] = SPOT.dev; [s.card.u, s.card.v] = SPOT.card; [s.pack.u, s.pack.v] = SPOT.pack; q = 0; },
+  nodes: id => { if (id === 'card' && !B.apart) return s.pack.off ? [card] : nodesOf.card; const p = APART[id.replace('part:', '')]; return !B.apart ? nodesOf[id] : p?.g ? [p.g] : nodesOf.blister; }, parts: () => B.apart ? Object.keys(APART).map(k => [`part:${k}`, W.parts[SAME[k] || k][0]]) : reach().map(k => [k, W.parts[k][0]]),
+  tapped: hit => B.apart ? hit.id.startsWith('part:') ? hit.id : `part:${hit.id}` : reach().includes(hit.id) ? hit.id : hit.id === 'capsule' ? s.pack.off ? 'blister' : 'card' : hit.id === 'pins' ? 'buttons' : 'mouthpiece',
+  loose: () => [{ it: s.dev, foot: FOOT.dev, home: s.dev.share ? undefined : SPOT.dev, near: SPOT.dev }, ...s.cover.on ? [] : [{ it: s.cover, foot: FOOT.cover, near: SPOT.cover, words: [-10, 10, -24 - table.px(20), -24] }], ...left().length ? [{ it: s.card, foot: s.pack.off ? ground() : wide(), home: s.card.share ? undefined : SPOT.card, near: SPOT.card, words: ((g, w = table.px(42), m = (g[0] + g[1]) / 2) => [m - w, m + w, g[2] - table.px(20), g[2]])(ground()) }] : [], ...s.pack.off ? [{ it: s.pack, foot: FOOT.pack, near: SPOT.pack, words: [-12, 12, -12 - table.px(20), -12] }] : [], ...s.cap.at === 'table' ? [{ it: s.cap, foot: FOOT.cap, near: SPOT.old }] : [], ...s.old ? [{ it: s.old, foot: FOOT.cap, near: SPOT.old, words: [-16, 16, -4 - table.px(20), -4] }] : []],
+  labels: () => {
+    if (B.apart) return q < 1 ? [] : Object.keys(APART).map(id => ({ id, text: W.parts[SAME[id] || id][0], at: [sheet[id].u, sheet[id].foot - 1], side: [0, 1] })); if (q > 0) return []; const l = []; if (!s.cover.on && cover.parent === rig) l.push({ id: 'cover', text: W.parts.cover[0], at: [s.cover.u, s.cover.v - 25], side: [0, 1] }); if (left().length) { const g = ground(); l.push({ id: 'card', text: W.parts.card[0], at: [s.card.u + (g[0] + g[1]) / 2, s.card.v + g[2] - 1], side: [0, 1] }); } if (s.pack.off) l.push({ id: 'pack', text: W.parts.blister[0], at: [s.pack.u, s.pack.v - 12.5], side: [0, 1] }); if (s.old) l.push({ id: 'old', text: W.parts.old[0], at: [s.old.u, s.old.v - 4], side: [0, 1] });
+    if (inside() && s.open === 1 && s.cap.holes) l.push({ id: 'left', text: W.label[s.cap.left > 0 ? 'left' : 'empty'], at: spot(-24, 24, 0), side: [-.2, -1] }); return l; },
+  hint: () => [0, SPOT.dev[1] - 42], keep: id => [ON[next()], 'capsule'].filter(k => k !== id && reach().includes(k)), stop: () => { still(); if (s.down) press(false); }, inside: { cut: () => [] },       // the front half fades away and the halves cut open in build.py show in its place, with solid walls
+  begin: () => { s.ended = false; }, next: () => { if (s.ended || B.alone.on && s.took && (s.cover.on || inside() && !used())) return null; const k = next(), [phase, do_, why] = W.steps[k], key = DOES[k] || k; return { id: k, part: ON[k], key, phase, do: do_, why: (B.alone.on ? { ...W.run.why, again: W.run.why.look, knock: W.run.said.knock, free: W.caution.held[1], peel: '' }[k] : undefined) ?? why, run: key === 'press' ? async () => { press(true); await wait(900); press(false); await wait(400); } : act[key] }; },
+  alone: {
+    task: W.run.task, given: () => s.took, shows: t => Object.values(W.run.said).includes(t),
+    steps: [
+      counts('load', 'load', () => !inside() && !s.tried, () => ready(1)),
+      counts('press', ['press', 'free'], () => !s.holed && !(s.pushed && !inside()), () => ready(0, {})),       // pressed on an empty chamber, the buttons were pressed all the same
+      counts('out', 'out', () => !s.tried && !s.aired, () => ready(0, { holes: true })),       // a breath in without a breath out has its own caution, and so has one into the inhaler
+      counts('in', ['in', 'knock'], () => { if (s.doses > 1) bench.caution('doses', W.run.doses.what.replace('{n}', s.doses), W.run.doses.why, 'mouthpiece'); return !s.tried; }, () => { ready(0, { holes: true }); s.out = true; }),
+      counts('look', ['look', 'again'], () => s.unseen, () => { ready(0, { holes: true, left: 0 }); s.check = true; }),
+      counts('tip', 'tip', () => inside() && used(), () => ready(1, { holes: true, left: 0 }))
+    ],
+    slips: { mouth: 'load', none: 'load', whole: 'press', twice: 'press', held: 'press', noOut: 'out', into: 'out', weak: 'in', doses: 'in' }, tries: { [W.why.inside]: { step: 'tip', what: W.run.cap } },
+    act: {
+      ...Object.fromEntries([['off', 'cover'], ['on', 'cover'], ['open', 'mouthpiece'], ['close', 'mouthpiece'], ['tear', 'card'], ['peel', 'blister'], ['load', 'capsule'], ['mouth', 'capsule'], ['keep', 'buttons'], ['free', 'buttons'], ['out', 'mouthpiece'], ['into', 'mouthpiece'], ['in', 'mouthpiece'], ['weak', 'mouthpiece'], ['knock', 'base'], ['tip', 'base']].map(([k, id]) => [k, tap(id, k)])),
+      loaded: all(tap('cover', 'off'), tap('mouthpiece', 'open'), tap('card', 'tear'), tap('blister', 'peel'), tap('capsule', 'load'), tap('mouthpiece', 'close')), press: async () => { bench.pick('buttons'); bench.begin(own('buttons', 'press'), null, 0); await wait(900); bench.pick(null); await wait(400); },
+      dragOff: drag('cover', () => spot(0, 46, 14), () => spot(0, 70, 14)), partOff: drag('cover', () => spot(0, 46, 14), () => spot(0, 52, 14)), dragOpen: drag('mouthpiece', shutTube, openTo(1)), partOpen: drag('mouthpiece', shutTube, openTo(.25)), dragClose: drag('mouthpiece', tube(1), tube(0)), partClose: drag('mouthpiece', tube(1), () => { const [a, b] = [tube(1)(), tube(0)()]; return a.map((k, i) => k + (b[i] - k) * .12); }),
+      dragTear: drag('card', next_, by(next_, 0, 22)), dragPeel: drag('blister', foilEnd(1), foilEnd(-1)), partPeel: drag('blister', foilEnd(1), foilEnd(.6)), dragLoad: drag('capsule', held_, () => spot(0, 12, 0)), dragMouth: drag('capsule', held_, () => spot(0, 54, 0, s.face, s.open)), liftOut: drag('capsule', held_, by(held_, 4, -32)), dragOn: drag('cover', here(() => s.cover), () => spot(0, 38, 0)),
+      holdButton: async () => { await drag('buttons', grip, grip, { rest: 900 })(); await wait(400); }, restAndMove: drag('buttons', grip, by(grip, 8, -14), { rest: 260 }), turnBase: drag('base', low, by(low, 40, 0)),
+      bodyMove: drag('base', low, by(low, 5, -14)), capMove: drag('cover', here(() => s.cover), by(here(() => s.cover), 6, 6)), cardMove: drag('card', next_, by(next_, -3, -14)), blisterMove: drag('blister', here(() => s.pack), by(here(() => s.pack), 1, -12)),
+      inAndFinish: () => Promise.all([tap('mouthpiece', 'in')(), B.alone.finish()]), again: () => B.alone.begin(), stuck: () => B.alone.stuck()
+    }
+  },
+  colours: [{ name: W.colours.body, value: COLOURS.body, paint: [paint.whole.body, paint.cut.body, paint.coverWhole.body, paint.coverCut.body, softer(paint.cut.cut, .45), softer(paint.coverCut.cut, .45)] }, { name: W.colours.button, value: COLOURS.button, paint: [paint.whole.button, paint.cut.button, softer(paint.cut.cut_button, .3)] }]
+});
+if (location.hash === '#test') window.__capsule = { get s() { return s; }, get next() { return next(); }, eye, stage, bench, table, act, spot, screen: id => bench.screen(id) };
+</script>
+</html>

@@ -1,0 +1,150 @@
+{
+  "heading": "3. Elastomeric pump",
+  "right": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+  "early": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go"],
+  "fixed": { "step": "warm", "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "wingOff", "connect", "warm", "tapeOn", "pouch"] },
+  "leaveOut": {
+    "fill": {
+      "run": ["portOff", "attach", "detach"],
+      "list": [["fill", "Turn the syringe clockwise onto the fill port. Push the syringe slowly onto its plunger."], ["drops", "Take the winged cap off. Wait for three drops."], ["warm", "Let the pump reach room temperature."], ["connect", "Lock the connector onto the patient’s line."], ["tape", "Tape the connector to the skin."], ["pouch", "Put the pump in its pouch, level with the connector."]]
+    },
+    "drops": {
+      "run": ["portOff", "attach", "push", "detach", "portOn"],
+      "list": [["drops", "Take the winged cap off. Wait for three drops."], ["warm", "Let the pump reach room temperature."], ["connect", "Lock the connector onto the patient’s line."], ["tape", "Tape the connector to the skin."], ["pouch", "Put the pump in its pouch, level with the connector."]]
+    },
+    "warm": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go"],
+      "list": [["warm", "Let the pump reach room temperature."], ["connect", "Lock the connector onto the patient’s line."], ["tape", "Tape the connector to the skin."], ["pouch", "Put the pump in its pouch, level with the connector."]]
+    },
+    "connect": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff"],
+      "list": [["connect", "Lock the connector onto the patient’s line."], ["tape", "Tape the connector to the skin."], ["pouch", "Put the pump in its pouch, level with the connector."]]
+    },
+    "tape": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "pouch"],
+      "list": [["tape", "Tape the connector to the skin."]]
+    },
+    "pouch": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn"],
+      "list": [["pouch", "Put the pump in its pouch, level with the connector."]]
+    }
+  },
+  "extra": {
+    "nothing done": {
+      "run": [],
+      "list": [["fill", "Turn the syringe clockwise onto the fill port. Push the syringe slowly onto its plunger."], ["drops", "Take the winged cap off. Wait for three drops."], ["warm", "Let the pump reach room temperature."], ["connect", "Lock the connector onto the patient’s line."], ["tape", "Tape the connector to the skin."], ["pouch", "Put the pump in its pouch, level with the connector."]]
+    },
+    "the patient's half by hand, with ordinary moves on the way": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "pumpAbout", "tapeAbout", "warm", "wingOff", "connectByHand", "tapeByHand", "pouchByHand", "waits"],
+      "list": []
+    },
+    "filled by hand with several syringes, taken off half way": {
+      "run": ["portOff", "attachByHand", "half", "detach", "attachByHand", "rest", "says", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": []
+    },
+    "filled to more than 81%, but not to the full": {
+      "run": ["portOff", "attach", "most", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": []
+    },
+    "half filled, and taken to the patient": {
+      "run": ["portOff", "attach", "half", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": [["fill", "The pump has less than 81% of the right amount in it."]]
+    },
+    "half filled, and left at that": {
+      "run": ["portOff", "attach", "half", "detach"],
+      "list": [["fill", "The pump has less than 81% of the right amount in it."], ["drops", "Take the winged cap off. Wait for three drops."], ["warm", "Let the pump reach room temperature."], ["connect", "Lock the connector onto the patient’s line."], ["tape", "Tape the connector to the skin."], ["pouch", "Put the pump in its pouch, level with the connector."]]
+    },
+    "a needle on the syringe on the port, then taken off": {
+      "run": ["portOff", "needleOn", "attach", "detach", "needleOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": [["fill", "There is a needle on the syringe."]]
+    },
+    "a needle put on and taken off again beside the pump": {
+      "run": ["needleOn", "needleOff", "portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": []
+    },
+    "an empty pump taken to the patient, then all done well": {
+      "run": ["go", "refused", "portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": [["fill", "You tried to take the pump to the patient before filling it."]]
+    },
+    "the winged cap off an empty pump, then filled so": {
+      "run": ["wingOff", "silent", "portOff", "attach", "push", "detach", "portOn", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": []
+    },
+    "taken to the patient with air in the line, then all done well": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "go", "refused", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": [["drops", "You tried to take the pump to the patient with air in the line."]]
+    },
+    "taken to the patient with air in the line, and left at that": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "go"],
+      "list": [["drops", "Take the winged cap off. Wait for three drops."], ["warm", "Let the pump reach room temperature."], ["connect", "Lock the connector onto the patient’s line."], ["tape", "Tape the connector to the skin."], ["pouch", "Put the pump in its pouch, level with the connector."]]
+    },
+    "finished before the three drops": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOffAndFinish"],
+      "list": [["drops", "Take the winged cap off. Wait for three drops."], ["warm", "Let the pump reach room temperature."], ["connect", "Lock the connector onto the patient’s line."], ["tape", "Tape the connector to the skin."], ["pouch", "Put the pump in its pouch, level with the connector."]]
+    },
+    "the caps left off, and refused": {
+      "run": ["portOff", "attach", "push", "detach", "go", "refused", "portOn", "wingOff", "go", "refused", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": []
+    },
+    "the syringe put on a full pump": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "portOff", "attachByHand", "says", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": []
+    },
+    "connected cold, then warmed": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "wingOff", "connect", "warm", "tapeOn", "pouch"],
+      "list": [["warm", "You connected the pump while it was cold."]]
+    },
+    "the tape and the pouch tried before it is connected": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "tapeOn", "refused", "pouch", "refused", "connect", "refused", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": []
+    },
+    "in the pouch before the tape is on": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "pouch", "tapeOn", "waits"],
+      "list": []
+    },
+    "the tape taken off again, and put back": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch", "tapeOff", "tapeOn"],
+      "list": [["tape", "The connector is off the skin."]]
+    },
+    "the tape taken off again, and left off": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch", "tapeOff"],
+      "list": [["tape", "The connector is off the skin."]]
+    },
+    "the pump lowered, and put level again": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch", "low", "level"],
+      "list": [["pouch", "The pump is lower than the connector."]]
+    },
+    "the pump lifted, and left there": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch", "high"],
+      "list": [["pouch", "The pump is higher than the connector."]]
+    },
+    "the pump moved less than 10 cm, and there and back": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch", "aLittle", "thereAndBack", "waits"],
+      "list": []
+    },
+    "the pump brought to the syringe": {
+      "run": ["portOff", "pumpToSyringe", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": []
+    },
+    "the pouch brought to the pump": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouchToPump"],
+      "list": []
+    },
+    "the pouch brought to the pump before it is connected": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "pouchToPump", "refused", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": []
+    },
+    "help with the push, then all done well": {
+      "run": ["portOff", "attach", "stuck", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": [["fill", "Push the syringe slowly onto its plunger."]]
+    },
+    "help with the cap that comes off to connect": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "stuck", "wingOff", "connect", "tapeOn", "pouch"],
+      "list": [["connect", "Take the winged cap off to connect the line."]]
+    },
+    "help after the pouch says there is nothing left": {
+      "run": ["portOff", "attach", "push", "detach", "portOn", "wingOff", "wingOn", "go", "warm", "wingOff", "connect", "tapeOn", "pouch", "stuck"],
+      "list": []
+    }
+  }
+}

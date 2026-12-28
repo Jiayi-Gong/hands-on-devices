@@ -1,0 +1,122 @@
+{
+  "heading": "8. Weekly blister pack",
+  "right": ["markWrong", "turn", "tear", "peel", "tip"],
+  "early": ["markWrong", "turn", "tear", "peel"],
+  "fixed": { "step": "take", "run": ["markWrong", "turn", "tear", "push"] },
+  "leaveOut": {
+    "find": {
+      "run": ["turn", "tear", "peel", "tip"],
+      "list": [["find", "Compare one time of day across the week. Touch the pocket that differs and mark it wrong."]]
+    },
+    "take": {
+      "run": ["markWrong"],
+      "list": [["take", "Tip the tablets out."]]
+    }
+  },
+  "extra": {
+    "nothing done at all": {
+      "run": [],
+      "list": [["find", "Compare one time of day across the week. Touch the pocket that differs and mark it wrong."], ["take", "Tip the tablets out."]]
+    },
+    "all done well by hand: turned over, torn, peeled and tipped with a finger": {
+      "run": ["markWrong", "yes", "turnByHand", "tearByHand", "silent", "peelByHand", "tipByHand"],
+      "list": []
+    },
+    "all done well, the tablets first": {
+      "run": ["turn", "tear", "peel", "tip", "turn", "markWrong"],
+      "list": []
+    },
+    "a right pocket marked wrong, then all done well": {
+      "run": ["markRight", "tryAnother", "markWrong", "yes", "turn", "tear", "peel", "tip"],
+      "list": [["find", "You marked a pocket that was filled correctly."]]
+    },
+    "two right pockets marked wrong, and left at that": {
+      "run": ["markRight", "markMonday", "turn", "tear", "peel", "tip"],
+      "list": [["find", "You marked a pocket that was filled correctly."]]
+    },
+    "the wrong pocket found, then its tablets taken out as well": {
+      "run": ["markWrong", "turn", "tearWrong", "peelWrong", "tipWrong", "tear", "peel", "tip"],
+      "list": [["find", "You took out the tablets that were filled wrongly."]]
+    },
+    "a right pocket marked wrong and the wrong one emptied: the emptied one is told": {
+      "run": ["markRight", "turn", "tearWrong", "peelWrong", "tipWrong", "tear", "peel", "tip"],
+      "list": [["find", "You took out the tablets that were filled wrongly."]]
+    },
+    "only the wrong pocket emptied": {
+      "run": ["turn", "tearWrong", "peelWrong", "tipWrong"],
+      "list": [["find", "You took out the tablets that were filled wrongly."], ["take", "Tip the tablets out."]]
+    },
+    "the wrong pocket found, torn out and peeled, but not emptied": {
+      "run": ["markWrong", "turn", "tearWrong", "peelWrong", "tear", "peel", "tip"],
+      "list": []
+    },
+    "the tablets of the wrong pocket pushed through": {
+      "run": ["markWrong", "turn", "tearWrong", "pushWrong", "tear", "peel", "tip"],
+      "list": [["take", "You pushed the tablets through the backing."], ["find", "You took out the tablets that were filled wrongly."]]
+    },
+    "another pocket emptied": {
+      "run": ["markWrong", "turn", "tearOther", "peelOther", "tipOther"],
+      "list": [["take", "You opened Friday dinner."]]
+    },
+    "another pocket emptied, then Monday breakfast": {
+      "run": ["markWrong", "turn", "tearOther", "peelOther", "tipOther", "tear", "peel", "tip"],
+      "list": [["take", "You opened Friday dinner."]]
+    },
+    "another pocket torn out and peeled, but not emptied, then Monday breakfast": {
+      "run": ["markWrong", "turn", "tearOther", "peelOther", "tear", "peel", "tip"],
+      "list": []
+    },
+    "the tablets of another pocket pushed through: one mistake, one line": {
+      "run": ["markWrong", "turn", "tearOther", "pushOther", "tear", "peel", "tip"],
+      "list": [["take", "You pushed the tablets through the backing."]]
+    },
+    "all done well, with every loose thing moved about the table": {
+      "run": ["markWrong", "turn", "tear", "moveSealed", "peel", "moveOpened", "tip", "moveOpened", "moveTablet", "moveBacking"],
+      "list": []
+    },
+    "a turn, a tear, a peel and a tip each let go part way, then all done well": {
+      "run": ["turnPart", "silent", "markWrong", "turn", "tearPart", "tear", "peelPart", "peel", "tipPart", "tip"],
+      "list": []
+    },
+    "a finger that goes up or down the pack, front and back: it is refused, and not listed": {
+      "run": ["upDown", "refused", "markWrong", "turn", "upDown", "refused", "tear", "peel", "tip"],
+      "list": []
+    },
+    "the cards and the pack give no step away": {
+      "run": ["markWrong", "turn", "lookMonday", "noLine", "tearPart", "lookMonday", "noLine", "shut", "tear", "noCard", "sealedCard", "peel", "openedCard", "tip", "emptyCard", "shut", "turn"],
+      "list": []
+    },
+    "Tidy up after mistakes, then all done well": {
+      "run": ["markRight", "turn", "tearOther", "peelOther", "tipOther", "tidy", "markWrong", "turn", "tear", "peel", "tip"],
+      "list": []
+    },
+    "help asked for at each step, and after the last": {
+      "run": ["help", "saysFind", "markWrong", "help", "turn", "help", "tear", "help", "peel", "help", "tip", "help", "saysDone"],
+      "list": [["find", "Compare one time of day across the week. Touch the pocket that differs and mark it wrong."], ["take", "Turn the pack so the backing is up."]]
+    },
+    "help asked for with the back up and nothing found, and with only the tear left": {
+      "run": ["turn", "help", "turn", "markWrong", "turn", "help", "tear", "peel", "tip"],
+      "list": [["find", "Turn the pack so the clear side is up."], ["take", "Tear along the perforated lines around the pocket."]]
+    },
+    "the wrong pocket torn out, then marked, then all done well": {
+      "run": ["turn", "tearWrong", "markTornWrong", "yes", "tear", "peel", "tip"],
+      "list": []
+    },
+    "the wrong pocket torn out and peeled, then marked, then all done well": {
+      "run": ["turn", "tearWrong", "peelWrong", "markTornWrong", "yes", "notOffered", "tear", "peel", "tip"],
+      "list": []
+    },
+    "a right pocket torn out and marked wrong, then all done well": {
+      "run": ["turn", "tearOther", "markTornOther", "tryAnother", "turn", "markWrong", "turn", "tear", "peel", "tip"],
+      "list": [["find", "You marked a pocket that was filled correctly."]]
+    },
+    "help asked for with the wrong pocket torn out, and again once it is marked": {
+      "run": ["turn", "tearWrong", "help", "markTornWrong", "help", "tear", "peel", "tip"],
+      "list": [["find", "Turn the pack so the clear side is up."], ["take", "Tear along the perforated lines around the pocket."]]
+    },
+    "help asked for with the wrong pocket emptied: it leads on to Monday breakfast": {
+      "run": ["turn", "tearWrong", "peelWrong", "tipWrong", "notOffered", "help", "tear", "peel", "tip"],
+      "list": [["take", "Tear along the perforated lines around the pocket."], ["find", "You took out the tablets that were filled wrongly."]]
+    }
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "heading": "3. Twist-base inhaler",
+  "right": ["off", "load", "out", "in", "on"],
+  "early": ["off", "load", "out"],
+  "fixed": {
+    "step": "load",
+    "run": ["off", "down", "load", "up", "load", "out", "in", "on"]
+  },
+  "leaveOut": {
+    "load": {
+      "run": ["off"],
+      "list": [["load", "Turn the base as far as it goes one way. Turn it as far as it goes the other way."], ["out", "Breathe out gently, away from the inhaler."], ["in", "Lips around the mouthpiece. Breathe in as deeply and as hard as you can."]]
+    },
+    "out": {
+      "run": ["off", "load"],
+      "list": [["out", "Breathe out gently, away from the inhaler."], ["in", "Lips around the mouthpiece. Breathe in as deeply and as hard as you can."]]
+    },
+    "in": {
+      "run": ["off", "load", "out"],
+      "list": [["in", "Lips around the mouthpiece. Breathe in as deeply and as hard as you can."]]
+    }
+  },
+  "extra": {
+    "all done well, and the cover left off": {
+      "run": ["off", "load", "out", "in"],
+      "list": []
+    },
+    "all done well, the base turned by the finger, one way and then the other": {
+      "run": ["off", "dragRight", "dragLeft", "out", "in", "on"],
+      "list": []
+    },
+    "all done well, the base turned the other way first": {
+      "run": ["off", "dragLeft", "dragRight", "out", "in", "on"],
+      "list": []
+    },
+    "all done well, the base turned there and back in one movement": {
+      "run": ["off", "dragBoth", "out", "in", "on"],
+      "list": []
+    },
+    "breathed out before loading, then all done well": {
+      "run": ["off", "out", "load", "in", "on"],
+      "list": []
+    },
+    "never breathed out": {
+      "run": ["off", "load", "in", "on"],
+      "list": [["out", "You did not breathe out first."]]
+    },
+    "breathed in with nothing loaded, and left at that": {
+      "run": ["off", "out", "in"],
+      "list": [["load", "You breathed in with no dose loaded."]]
+    },
+    "breathed in with nothing loaded and no breath out, and left at that": {
+      "run": ["off", "in"],
+      "list": [["out", "You did not breathe out first."], ["load", "You breathed in with no dose loaded."]]
+    },
+    "breathed in with nothing loaded, then all done well": {
+      "run": ["off", "out", "in", "load", "out", "in", "on"],
+      "list": [["load", "You breathed in with no dose loaded."]]
+    },
+    "breathed in and out again after the dose": {
+      "run": ["off", "load", "out", "in", "in", "out", "in", "on"],
+      "list": []
+    },
+    "breathed in with the base part way, then all done well": {
+      "run": ["off", "dragPart", "in", "dragRight", "dragLeft", "out", "in", "on"],
+      "list": [["load", "You tried to breathe in before the base had turned both ways."]]
+    },
+    "breathed in after one turn only, then all done well": {
+      "run": ["off", "one", "in", "two", "out", "in", "on"],
+      "list": [["load", "You tried to breathe in before the base had turned both ways."]]
+    },
+    "breathed in after one turn only, and left at that": {
+      "run": ["off", "one", "in"],
+      "list": [["load", "Turn the base as far as it goes one way. Turn it as far as it goes the other way."], ["out", "Breathe out gently, away from the inhaler."], ["in", "Lips around the mouthpiece. Breathe in as deeply and as hard as you can."]]
+    },
+    "breathed out after one turn only, which is no mistake, then all done well": {
+      "run": ["off", "one", "out", "two", "out", "in", "on"],
+      "list": []
+    },
+    "one dose, then a turn one way and a try to breathe in": {
+      "run": ["off", "load", "out", "in", "one", "in"],
+      "list": []
+    },
+    "a dose loaded, then the base nudged and a try to breathe in": {
+      "run": ["off", "load", "out", "dragPart", "in", "two", "in"],
+      "list": []
+    },
+    "twisted lying down, and left at that": {
+      "run": ["off", "down", "load"],
+      "list": [["load", "You twisted it lying down."], ["out", "Breathe out gently, away from the inhaler."], ["in", "Lips around the mouthpiece. Breathe in as deeply and as hard as you can."]]
+    },
+    "twisted lying down, and breathed in": {
+      "run": ["off", "down", "load", "out", "in"],
+      "list": [["load", "You twisted it lying down."]]
+    },
+    "twisted lying down, breathed in, then all done well": {
+      "run": ["off", "down", "load", "out", "in", "up", "load", "out", "in", "on"],
+      "list": [["load", "You twisted it lying down."]]
+    },
+    "loaded, then laid down and breathed in": {
+      "run": ["off", "load", "down", "out", "in", "on"],
+      "list": []
+    },
+    "loaded twice, then breathed in": {
+      "run": ["off", "load", "load", "out", "in", "on"],
+      "list": [["load", "You loaded it 2 times."]]
+    },
+    "loaded three times, then breathed in": {
+      "run": ["off", "load", "load", "load", "out", "in", "on"],
+      "list": [["load", "You loaded it 3 times."]]
+    },
+    "loaded three times, and left at that": {
+      "run": ["off", "load", "load", "load"],
+      "list": [["load", "You loaded it 3 times."], ["out", "Breathe out gently, away from the inhaler."], ["in", "Lips around the mouthpiece. Breathe in as deeply and as hard as you can."]]
+    },
+    "breathed in with nothing loaded, then loaded twice and breathed in": {
+      "run": ["off", "out", "in", "load", "load", "out", "in", "on"],
+      "list": [["load", "You loaded it 2 times."], ["load", "You breathed in with no dose loaded."]]
+    },
+    "breathed in with nothing loaded, then loaded twice, and left at that": {
+      "run": ["off", "out", "in", "load", "load"],
+      "list": [["load", "You breathed in with no dose loaded."], ["load", "You loaded it 2 times."]]
+    },
+    "breathed in with nothing loaded, then twisted lying down": {
+      "run": ["off", "out", "in", "down", "load", "up", "load", "out", "in", "on"],
+      "list": [["load", "You twisted it lying down."]]
+    },
+    "a second dose": {
+      "run": ["off", "load", "out", "in", "on", "off", "load", "out", "in", "on"],
+      "list": [["in", "You took 2 doses."]]
+    },
+    "a second dose, without breathing out": {
+      "run": ["off", "load", "out", "in", "on", "off", "load", "in", "on"],
+      "list": [["out", "You did not breathe out first."], ["in", "You took 2 doses."]]
+    },
+    "one dose, and a second one loaded and left": {
+      "run": ["off", "load", "out", "in", "load", "on"],
+      "list": []
+    },
+    "the base turned with the cover on, then all done well": {
+      "run": ["coverOnTwist", "off", "load", "out", "in", "on"],
+      "list": []
+    },
+    "the inhaler moved about the table before each step": {
+      "run": ["bodyDown", "off", "bodyDown", "load", "bodyDown", "out", "bodyDown", "in", "bodyDown", "on"],
+      "list": []
+    },
+    "the cover pulled off by the finger, then all done well": {
+      "run": ["dragOff", "load", "out", "in", "on"],
+      "list": []
+    },
+    "Stuck? Show me before each step, and once more when all is done": {
+      "run": ["off", "stuck", "one", "stuck", "two", "stuck", "out", "stuck", "in", "on", "stuck"],
+      "list": [["load", "Turn the base as far as it goes one way."], ["out", "Breathe out gently, away from the inhaler."], ["in", "Lips around the mouthpiece. Breathe in as deeply and as hard as you can."]]
+    },
+    "Stuck? Show me with the inhaler lying down": {
+      "run": ["off", "down", "stuck", "up", "load", "out", "in", "on"],
+      "list": [["load", "Hold the inhaler upright, with the base at the bottom."]]
+    },
+    "Stuck? Show me after the dose, with a second one loaded": {
+      "run": ["off", "load", "out", "in", "load", "stuck", "on"],
+      "list": [[null, "Screw the cover back on tightly."]]
+    },
+    "I've finished pressed during the breath in": {
+      "run": ["off", "load", "out", "inAndFinish"],
+      "list": []
+    },
+    "I've finished pressed during a breath in with two loaded and no breath out": {
+      "run": ["off", "load", "load", "inAndFinish"],
+      "list": [["load", "You loaded it 2 times."], ["out", "You did not breathe out first."]]
+    },
+    "a second dose, then Try again and nothing done": {
+      "run": ["off", "load", "out", "in", "on", "off", "load", "out", "in", "on", "again"],
+      "list": [["load", "Turn the base as far as it goes one way. Turn it as far as it goes the other way."], ["out", "Breathe out gently, away from the inhaler."], ["in", "Lips around the mouthpiece. Breathe in as deeply and as hard as you can."]]
+    }
+  }
+}

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekly blister pack, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="A weekly blister pack seen from the front at an angle, with coloured tablets in clear pockets.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+// The weekly blister pack on the shared bench. The table, buttons, cards, caution notes, tour and hints are learning.js, beside this folder; this page has the pack, its movements and its words.
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, clamp, lies, play, heard } from '../learning.js';
+
+// ---- the words ----
+const W = {
+  heading: "How a weekly blister pack works",
+  alt: "A weekly blister pack lying on a table, with seven days of clear pockets, four for each day, and coloured tablets inside.",
+  phases: ["find the wrong pocket", "open a pocket", "take out the tablets"],
+  hints: ["One pocket is filled wrongly. In this pack, every day should be the same.", "Drag the pack sideways to turn it over.", "With the back up, drag along a perforated line to tear it.", "Drag the marked corner across to peel the backing.", "Never push medicines out through the backing. They can be lost, dropped or crushed."],
+  about: ["The tablets are made up. They are not real medicines."],
+  links: [{ name: 'Healthify: tips for remembering medicines', url: 'https://healthify.nz/medicines-a-z/m/medicines-tips-to-remember-to-take-them' }, { name: 'Healthify: pharmacy services', url: 'https://healthify.nz/medicines-a-z/p/pharmacy-services' }],
+  finished: "That was the last step. Now open another pocket.",
+  colours: ["Front card colour", "Backing colour"],
+  pack: {"name": "Blister pack", "job": "Holds a week of tablets, packed by the pharmacy."},
+  pocketJob: "Holds the tablets for one time of day.",
+  closed: "Still sealed. Peel the backing from the marked corner.",
+  opened: "The backing is off.",
+  empty: "This pocket is empty.",
+  emptyPocket: "You have taken this pocket out.",
+  tabletJob: "Not a real medicine.",
+  parts: {"pockets": {"name": "Pockets", "job": "Each holds the tablets for one time of day."}, "tablets": {"name": "Tablets", "job": "The pharmacy packs these to the person's prescription."}, "backing": {"name": "Backing", "job": "Seals the pocket openings. Peel it from the marked corner."}},
+  kinds: {"caplet": "Long, rust brown", "oval": "Oval, mustard yellow", "triangle": "Rounded triangle, teal", "square": "Rounded square, lilac", "disc": "Small, round, slate blue"},
+  actions: {"turn": "Turn over", "wrong": "This one is wrong", "tear": "Tear it out", "peel": "Peel the backing", "tip": "Tip them out", "push": "Push them through", "flip": "Turn the tablet"},
+  right_short: "Yes. {pocket} is missing a tablet.",
+  right_extra: "Yes. {pocket} has one tablet too many.",
+  right_swap: "Yes. One tablet in {pocket} is not the usual one.",
+  right_time: "Yes. {pocket} holds the {time} tablets.",
+  notWrong: "This pocket matches {time} on the other days. Try another pocket.",
+  pushed: ["You pushed the tablets through the backing.", "They can be lost, dropped or crushed."],
+  steps: {"find": {"do": "Compare one time of day across the week. Touch the pocket that differs and mark it wrong.", "why": "Each pocket is filled by hand. With a real pack, do not take those tablets, and ring the pharmacy."}, "turnFront": {"do": "Turn the pack so the clear side is up.", "why": "The tablets show on this side."}, "turnBack": {"do": "Turn the pack so the backing is up.", "why": "The pocket opens from this side."}, "tear": {"do": "Tear along the perforated lines around the pocket.", "why": ""}, "peel": {"do": "Peel off the backing, starting from the marked corner.", "why": "The backing seals the pocket."}, "tip": {"do": "Tip the tablets out.", "why": "Pushing them through the backing can lose, drop or crush them."}, "look": {"do": "Touch a tablet to look closely.", "why": ""}},
+  run: {"task": "Find the pocket that is filled wrongly. Then take out the Monday breakfast tablets.", "notYet": "That can't be done yet.", "closed": "Still sealed.", "emptied": ["You took out the tablets that were filled wrongly.", "With a real pack, do not take those tablets, and ring the pharmacy."], "called": ["You marked a pocket that was filled correctly.", "Compare one time of day across the week."], "opened": ["You opened {pocket}.", "The task was Monday breakfast."]}       // "Try it without help": approved wording
+};
+const B = openBench({ heading: W.heading, alt: W.alt, phases: W.phases, hints: W.hints, about: W.about, links: W.links, finished: W.finished, least: { long: 376, wide: 190 }, turns: false, comfort: .68, floor: 0 }), { table, bench, stage, put } = B;       // the pack never turns, so its days can be read. On an upright screen the table is at least 376 tall and 190 wide
+
+// ---- the model. Places in the pack are x across (Breakfast at -x), y up to the header, z out of the clear front, as in build.py; the file has them as x, z, -y ----
+const model = await loadModel('blister-pack'), whole = model.getObjectByName('pack'), D = JSON.parse(whole.userData.data);
+const [CW, CH] = D.cell, [PR, PL] = D.peel, [PW, PH] = D.size, OUT = PL + Math.PI * PR, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), smooth = t => t * t * (3 - 2 * t);
+const wrap = () => { const g = new THREE.Group(), i = new THREE.Group(); i.rotation.x = Math.PI / 2; g.add(i); g.inside = i; B.rig.add(g); return g; }, P = n => whole.getObjectByName(n), named = (o, id) => { o.userData.id = id; return o; };
+const clear = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .12, transparent: true, depthWrite: false, side: THREE.DoubleSide }), paint = {};
+clear.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = 1. - abs(dot(normalize(normal), normalize(vViewPosition))); diffuseColor.a = clamp(mix(.03, .5, rim * rim * rim) + .25 * max(0., dot(outgoingLight, vec3(.33)) - .9), 0., .85);\n#include <opaque_fragment>'); };       // a thin clear sheet: nearly nothing face on, bright at its edges
+whole.traverse(o => { if (!o.isMesh) return; const n = o.material.name, c = n === 'clear'; if (c) { o.material = clear; o.renderOrder = 2; } else paint[n] = o.material; o.castShadow = !c && !['ink', 'mark'].includes(n); o.receiveShadow = !c; });
+const unseen = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), layer = { pockets: wrap(), tablets: wrap(), backing: wrap() }, layers = Object.values(layer), cells = {}, kinds = {};
+for (const d of D.days) for (const t of D.times) {
+  const id = `${d}_${t}`, c = cells[id] = { id, day: d, time: t, row: D.days.indexOf(d), col: D.times.indexOf(t), mark: D.corner[id], home: P(id).position.clone(), pocket: P('pocket_' + id), paper: P('backing_' + id), cup: named(wrap(), 'cup:' + id), sheet: named(wrap(), 'sheet:' + id), own: [], skins: [], at: {}, laid: {} };
+  c.x = c.home.x; c.y = -c.home.z; D.fill[t].forEach((k, i) => c.own.push(P(`tablet_${id}_${i}`))); for (const m of c.own) { m.userData.home = { p: m.position.clone(), turn: m.rotation.y }; kinds[m.userData.kind] ??= m; }
+  c.paper.traverse(m => { if (m.isMesh) c.skins.push({ g: m.geometry, base: m.geometry.attributes.position.array.slice(), norm: m.geometry.attributes.normal.array.slice(), index: m.geometry.index, ink: ['ink', 'mark'].includes(m.material.name) }); });
+  c.hole = named(new THREE.Mesh(new THREE.PlaneGeometry(CW - 2, CH - 2), unseen), 'gap:' + id); B.rig.add(c.hole);       // the gap a pocket was taken from can be touched too
+}
+layer.pockets.inside.add(P('sheet_rim'), P('label')); layer.backing.inside.add(P('backing_rim')); for (const n of ['sheet_rim', 'label', 'backing_rim']) named((n === 'backing_rim' ? layer.backing : layer.pockets).inside.getObjectByName(n), 'pack');
+{ const m = named(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), unseen), 'pack'); m.name = 'backing_catch'; m.rotation.x = -Math.PI / 2; layer.backing.inside.add(m); }       // a finger right on a perforation would pass through the cut and find nothing; this sheet stops it
+const all = Object.values(cells), name = c => `${c.day} ${c.time.toLowerCase()}`, fill = (t, c, u) => t.replace('{pocket}', name(c)).replace('{time}', (u || c.time).toLowerCase());
+
+// ---- the perforated lines: shared by the two pockets they part, and torn a step at a time ----
+const SIDES = [[-1, -1, 1, 0, CW], [1, -1, 0, 1, CH], [1, 1, -1, 0, CW], [-1, 1, 0, -1, CH]];       // round a pocket: start corner, direction, length
+const along = (s, x, y) => { const [cx, cy, ux, uy, n] = SIDES[s], px = x - cx * CW / 2, py = y - cy * CH / 2; return [px * ux + py * uy, Math.abs(px * uy - py * ux), n]; };
+const cuts = {}, STEPS = [Math.round(CW / 1.65), Math.round(CH / 1.65)], steps = s => STEPS[s % 2], line = (c, s) => cuts[[`h${c.row}_${c.col}`, `v${c.row}_${c.col + 1}`, `h${c.row + 1}_${c.col}`, `v${c.row}_${c.col}`][s]], outer = (c, s) => s === 0 && !c.row || s === 3 && !c.col;       // the bottom and Breakfast's outer side are the pack's own edge
+const torn = (c, s, i) => line(c, s)[s < 2 ? i : steps(s) - 1 - i], rip = (c, s, i) => { line(c, s)[s < 2 ? i : steps(s) - 1 - i] = 1; }, side = c => [0, 1, 2, 3].findIndex(s => !line(c, s).every(Boolean));
+const uncut = () => { for (let r = 0; r < 8; r++) for (let k = 0; k < 5; k++) { if (k < 4) cuts[`h${r}_${k}`] = Array(STEPS[0]).fill(+!r); if (r < 7) cuts[`v${r}_${k}`] = Array(STEPS[1]).fill(+!k); } };
+const lifted = (c, s, t) => { if (outer(c, s)) return 0; const n = steps(s), i = Math.floor(t / SIDES[s][4] * n - .5); let sum = 0; for (let k = -2; k <= 3; k++) sum += torn(c, s, clamp(i + k, 0, n - 1)); return sum / 6; };       // eased over a few steps
+// The paper: the same sum as curl() in build.py, plus a small lift along an edge that has been torn
+function bend(c) {
+  const [sx, sy] = c.mark, ex = -sx * CW / PL, ey = -sy * CH / PL, far = c.peel * OUT, raise = c.loose ? .25 : c === mine || c.id === bench.picked ? 1 : .3, open = [0, 1, 2, 3].some(s => !outer(c, s) && line(c, s).some(Boolean));
+  for (const { g, base, norm, ink } of c.skins) {
+    const p = g.attributes.position.array;
+    if (!far && !open) { p.set(base); g.attributes.normal.array.set(norm); } else {
+      for (let i = 0; i < p.length; i += 3) {
+        let x = base[i], z = base[i + 1], y = -base[i + 2], lift = 0; for (let s = 0; s < 4; s++) { const [t, off] = along(s, x, y); if (off < 6) lift = Math.max(lift, (1 - off / 6) ** 2 * lifted(c, s, t)); }
+        z -= 2.4 * raise * lift + (ink && .12);       // printing rides a little proud of the paper while it bends
+        const u = (x - sx * CW / 2) * ex + (y - sy * CH / 2) * ey, q = far - u, n = z + D.gap;
+        if (q > 0) { const a = Math.min(q / PR, Math.PI), k = far - Math.sin(a) * (PR + n) + q - a * PR - u; x += ex * k; y += ey * k; z = -D.gap - PR + (PR + n) * Math.cos(a); }
+        p[i] = x; p[i + 1] = z; p[i + 2] = -y;
+      }
+      g.computeVertexNormals(); }
+    g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox();
+  }
+}
+const burst = c => { for (const { g, base, index } of c.skins) { const a = index.array, keep = []; for (let i = 0; i < a.length; i += 3) { let x = 0, y = 0; for (let k = 0; k < 3; k++) { x += base[a[i + k] * 3] / 3; y += base[a[i + k] * 3 + 2] / 3; } if (Math.hypot(x / 12, y / 11) > 1 + .12 * Math.sin(5 * Math.atan2(y, x))) keep.push(a[i], a[i + 1], a[i + 2]); } g.setIndex(keep); } };       // a ragged hole
+const guide = new THREE.Group(), blue = new THREE.MeshBasicMaterial({ color: '#1c5c9c', toneMapped: false, side: 2 }), dashes = SIDES.map((e, s) => Array.from({ length: steps(s) }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, .05, .8), blue); m.userData.ghost = true; guide.add(m); return m; }));       // the line still to tear
+
+// ---- where things belong ----
+let Z = 1;       // the size things are drawn at: 1, or less on a wide screen too short for the pack
+const foot = () => [-20.5 * Z, 20.5 * Z, -18.5 * Z, 18 * Z], set = (o, u, v, z = 0, rx = 0, more = {}) => put(o, u, v, z * Z, rx, { s: Z, ...more }), PACK = [0, 0], WORK = [0, 0], SLOTS = [], SPREAD = { s: .5, pockets: [0, 0], tablets: [0, 0], backing: [0, 0] };
+function spots() {
+  const { lo, long, side: high, upright } = table; Z = Math.min(1, (table.wide - 3) / PH); const w = PW / 2 * Z, h = PH / 2 * Z;
+  if (upright) { PACK[0] = long > 260 ? lo + w + 10 : 0; PACK[1] = high - h - 1; WORK[0] = lo + 21; WORK[1] = PACK[1] - h - 23; if (long > 260) { WORK[0] = PACK[0] + w + 26; WORK[1] = PACK[1] + h - 24; } }
+  else { PACK[0] = lo + w + 10 + table.more.long * .14; PACK[1] = 0; WORK[0] = PACK[0] + w + 40 * Z; WORK[1] = high * .45; }
+  SLOTS.length = 0; const wide = 101 * Z, tall = 41 * Z, right = PACK[0] + w + 27 * Z, foot0 = PACK[1] - h - 23;       // room for an opened pocket, its tablets and its backing in a row, as often as it fits: beside the pack, then below it
+  for (let v = high - 20 * Z - table.px(16); v - 18 * Z > -high; v -= tall) for (let u = right + (upright ? 0 : 14); u + 79 * Z < table.hi; u += wide) SLOTS.push([u, v]); if (upright) for (let v = foot0; v - 18 * Z > -high - 4; v -= tall) for (let u = lo + 21; u + 79 * Z < Math.min(table.hi, right + 60 * Z); u += wide) SLOTS.push([u, v]);
+  const word = table.px(24), S = SPREAD.s = upright ? Math.min((long - 8) / 2 / PW, (table.wide - 2 * word - 6) / 2 / PH) : Math.min((long - table.px(110)) / 3 / PW, (table.wide - word - 6) / PH), a = S * PW, b = S * PH;
+  if (upright) { const u = Math.min(long / 4, a * .62), v = high - b / 2 - 1; Object.assign(SPREAD, { pockets: [-u, v], tablets: [u, v], backing: [0, v - b - word - 3] }); } else { const u = a + 8, m = -table.px(50); Object.assign(SPREAD, { pockets: [m - u, word / 2], tablets: [m, word / 2], backing: [m + u, word / 2] }); }
+}
+
+// ---- what is on the table ----
+let s = null, mine = null;
+const back = () => Math.round(s.ang / Math.PI) % 2 !== 0, from = (o, now) => { o.userData.now = { rx: 0, ry: 0, s: 1, sx: 1, ...now }; }, spare = c => c.peel < 1 ? 'closed' : c.out ? 'empty' : 'opened';
+function reset() {       // everything back in the pack, with another pocket filled wrongly
+  let pick; do pick = D.wrong[Math.floor(Math.random() * D.wrong.length)]; while (s && pick.cell === s.wrong.cell); s = { ang: 0, wrong: pick, found: false, called: false, outs: [], turns: 0, count: 0, tour: {} }; mine = null; uncut();
+  for (const o of layers) from(o, { u: PACK[0], v: PACK[1], z: .2 * Z, s: Z });
+  for (const c of all) {
+    for (const t of [...c.own.map(m => ({ m })), ...c.tabs || []]) { t.m.removeFromParent(); t.o?.removeFromParent(); } Object.assign(c, { peel: 0, tip: 0, loose: false, out: false, pushed: false, flat: false, at: {}, laid: {} }); for (const k of c.skins) k.g.setIndex(k.index);
+    layer.pockets.inside.add(named(c.pocket, c.id)); layer.backing.inside.add(named(c.paper, c.id)); c.pocket.position.copy(c.home); c.paper.position.copy(c.home); bend(c);
+    const put_in = c.id === pick.cell ? pick.layout.map(([k, x, y, a]) => { const m = kinds[k].clone(); m.userData = { kind: k, home: { p: V(x, D.thick[k] / 2 + .05, -y), turn: a } }; return m; }) : c.own;
+    c.tabs = put_in.map((m, i) => { named(m, c.id); layer.tablets.inside.add(m); m.position.copy(m.userData.home.p).add(c.home); m.rotation.set(0, m.userData.home.turn, 0); return { m, i, id: `tab:${c.id}:${i}`, kind: m.userData.kind, rx: 0 }; });
+  }
+}
+const drop = t => smooth(clamp(t * 2 - .5)), height = (m, k) => { const h = m.userData.home.p.y; return h + (D.depth - 2 * h) * k; };       // a tablet lies on the backing, or on the top of its pocket when that is down
+function lay() {
+  const t = (1 - Math.cos(s.ang)) / 2, k = drop(t), z = .2 + (D.roof - .2) * t + Math.abs(Math.sin(s.ang)) * (PW / 2 + 3), m = back() ? -1 : 1; for (const o of layers) set(o, PACK[0], PACK[1], z, 0, { ry: s.ang });
+  for (const c of all) {
+    set(c.hole, PACK[0] + m * c.x * Z, PACK[1] + c.y * Z, .1, 0, { hide: !c.loose }); if (!c.loose) { for (const q of c.tabs) q.m.position.y = height(q.m, k); continue; }
+    const a = c.tip * Math.PI; set(c.cup, c.at.u, c.at.v, Math.max(.3, D.roof * Math.max(0, Math.cos(a))) + Math.sin(a) * 34, -a, { ry: c.ry }); relay(c, false); if (c.peel === 1) set(c.sheet, c.laid.u, c.laid.v, .3, 0, { ry: c.ry });
+    if (c.out) for (const q of c.tabs) set(q.o, q.u, q.v, D.thick[q.kind] / 2 + .1 + 9 * Math.abs(Math.sin(q.rx)), q.rx, { ry: c.ry });
+  }
+  const c = cells[bench.picked] || mine; if (!c || c.loose || !back() || B.alone.on) guide.removeFromParent(); else { layer.backing.inside.add(guide); guide.position.copy(c.home); SIDES.forEach(([cx, cy, ux, uy, n], e) => dashes[e].forEach((d, i) => { const w = n / steps(e), at = (i + .5) * w; d.visible = !torn(c, e, i); d.position.set(cx * CW / 2 + ux * at, -.9, -(cy * CH / 2 + uy * at)); d.scale.set(ux ? w + .5 : .8, 1, uy ? (w + .5) / .8 : 1); })); }
+}
+function relay(c, flat) {       // a peeled backing lies flat and right way round while the pack is taken apart
+  if (c.peel !== 1 || !!c.flat === flat) return; c.flat = flat; const [sx, sy] = c.mark; if (flat) { c.peel = 0; bend(c); c.peel = 1; c.paper.position.set(0, 0, 0); } else { bend(c); c.paper.position.set(sx * CW / PL * OUT, 2 * PR, -sy * CH / PL * OUT); }
+}
+function pieces() {       // the three layers side by side. What has been opened goes back to its place in its own layer for the moment, and lies on the table again afterwards
+  const S = SPREAD.s, turn = 2 * Math.PI * Math.round(s.ang / 2 / Math.PI), at = (k, x, y, more) => [SPREAD[k][0] + S * x, SPREAD[k][1] + S * y, .4, 0, { ry: turn, s: S, ...more }]; guide.removeFromParent();
+  put(layer.pockets, ...at('pockets', 0, 0)); put(layer.tablets, ...at('tablets', 0, 0)); put(layer.backing, ...at('backing', 0, 0, { ry: turn + Math.PI }));
+  for (const c of all) { put(c.hole, 0, 0, 0, 0, { hide: true }); if (!c.loose) { for (const q of c.tabs) q.m.position.y = height(q.m, 0); continue; } put(c.cup, ...at('pockets', c.x, c.y)); relay(c, true); if (c.peel === 1) put(c.sheet, ...at('backing', -c.x, c.y, { ry: turn + Math.PI })); if (c.out) for (const q of c.tabs) { const h = q.m.userData.home.p; put(q.o, ...at('tablets', c.x + h.x, c.y - h.z)); } }
+}
+
+// ---- what lies loose ----
+const reach = q => { const [l, w] = D.span[q.kind], a = q.o ? 0 : q.m.userData.home.turn, x = Math.abs(Math.cos(a)) * l / 2 + Math.abs(Math.sin(a)) * w / 2 + .3, y = Math.abs(Math.sin(a)) * l / 2 + Math.abs(Math.cos(a)) * w / 2 + .3; return [-x * Z, x * Z, -y * Z, y * Z]; };
+const loose = () => all.filter(c => c.loose).flatMap(c => [{ it: c.at, foot: foot(), near: WORK }, ...(c.peel === 1 ? [{ it: c.laid, foot: foot(), near: WORK }] : []), ...(c.out ? c.tabs.map(q => ({ it: q, foot: reach(q), near: WORK })) : [])]);
+const settle = (it, near) => { B.settle(it, near); it.share = table.share([it.u, it.v]); };       // it keeps this place from now on
+
+// ---- what can be done ----
+const swing = async (list, ms, f) => { B.hold(list); await play(ms, k => { f(k); B.redraw(); }); B.letGo(); };
+const act = {
+  async turn() { const a = s.ang, to = a + Math.PI; s.turns++; await swing(layers, 850, k => { s.ang = a + (to - a) * k; }); for (const c of all) if (!c.loose) bend(c); },
+  wrong(c) { if (c.id === s.wrong.cell) { s.found = true; bench.note(fill(W['right_' + s.wrong.what], c, s.wrong.time), 'pack'); } else { s.called = true; bench.note(fill(W.notWrong, c), 'pack'); } },
+  async tear(c) { mine = c; for (let e = side(c); e >= 0; e = side(c)) { const n = steps(e); await play(420, k => { for (let i = 0; i < n * k; i++) rip(c, e, i); lift(c, e); }); } freed(c); bench.pick(B.alone.on ? null : 'cup:' + c.id); },       // in a run no card opens by itself, or its button would name the next step
+  async peel(c) { const k0 = c.peel; await play(950 * (1 - k0) + 100, k => { c.peel = Math.min(.9999, k0 + (1 - k0) * k); bend(c); B.redraw(); }); const [sx, sy] = c.mark, m = Math.cos(c.ry); c.peel = 1; bend(c);
+    c.sheet.inside.add(named(c.paper, 'sheet:' + c.id)); c.paper.position.set(sx * CW / PL * OUT, 2 * PR, -sy * CH / PL * OUT); from(c.sheet, { u: c.at.u - m * sx * CW / PL * OUT * Z, v: c.at.v - sy * CH / PL * OUT * Z, z: (D.roof + 2 * PR) * Z, ry: c.ry, s: Z }); c.laid = {}; settle(c.laid, [c.at.u + 60 * Z, c.at.v]); },
+  async tip(c) { const a = c.tip; await swing([c.cup], 700 * (.66 - a), k => { c.tip = a + (.66 - a) * k; }); spill(c); await swing([c.cup], 420, k => { c.tip = .66 + .34 * k; straight(c, k); }); s.tour.tipped = c; },
+  async push(c) { await swing([c.cup], 900, k => { c.tip = k; }); const on = B.sound('tabletPop'); burst(c); c.pushed = true; spill(c); straight(c, 1); s.tour.tipped = c; bench.caution('pushed', ...W.pushed, 'cup:' + c.id); await heard(on, 1600); },
+  async flip(q) { const a = q.rx; await swing([q.o], 600, k => { q.rx = a - Math.PI * k; }); }
+};
+const lift = (c, e) => { bend(c); const n = all.find(q => !q.loose && q.row === c.row + [-1, 0, 1, 0][e] && q.col === c.col + [0, 1, 0, -1][e]); if (n) bend(n); B.redraw(); };       // both sides of a line rise
+function out(c) {       // every side is through: the pocket is a loose thing now, sealed, with its backing up
+  const m = back() ? -1 : 1; mine = null; Object.assign(c, { loose: true, ry: s.ang, nth: ++s.count }); const id = 'cup:' + c.id; for (const [o, p] of [[c.pocket, V()], [c.paper, V()], ...c.tabs.map(q => [q.m, q.m.position.clone().sub(c.home)])]) { c.cup.inside.add(named(o, id)); o.position.copy(p); }
+  bend(c); from(c.cup, { u: PACK[0] + m * c.x * Z, v: PACK[1] + c.y * Z, z: D.roof * Z, ry: s.ang, s: Z }); c.slot = SLOTS.find(q => !all.some(o => o !== c && o.loose && Math.hypot(o.at.u - q[0], o.at.v - q[1]) < 60 * Z)); settle(c.at, c.slot || WORK); B.redraw();
+}
+const straight = (c, k) => { for (const q of c.tabs) { const a = q.m.userData.home.turn; q.m.rotation.y = (a - Math.PI * Math.round(a / Math.PI)) * (1 - k); } };       // on the table the tablets lie level, one under the other
+const freed = last => { const l = all.filter(c => !c.loose && side(c) < 0).sort((a, b) => (a === last) - (b === last)); l.forEach(out); return l.length > 0; };       // one tear can be the last line of two pockets; the one that was being torn comes last
+function spill(c) {
+  c.out = true; s.outs.push(c); for (const q of c.tabs) { const p = q.m.getWorldPosition(V()); q.o = named(wrap(), q.id); q.o.inside.add(named(q.m, q.id)); q.m.position.set(0, 0, 0); q.rx = -c.tip * Math.PI; from(q.o, { u: p.x, v: p.y, z: p.z, rx: q.rx, ry: c.ry, s: Z }); q.rx = -Math.PI; q.u = p.x; q.v = p.y; } for (const q of c.tabs) settle(q, [c.at.u + 30 * Z, c.at.v - (q.i - (c.tabs.length - 1) / 2) * 12.5 * Z - 2 * Z]); }
+
+// ---- by hand ----
+const inPack = p => [(p.x - PACK[0]) * (back() ? -1 : 1) / Z, (p.y - PACK[1]) / Z];
+const edgeAt = ([x, y], tol, own) => { let best = null; for (const c of own ? [own] : all) if (!c.loose) for (let e = 0; e < 4; e++) { if (outer(c, e)) continue; const [t, off, n] = along(e, x - c.x, y - c.y); const far = off + Math.max(0, -t, t - n); if (far < tol && (!best || far < best.far)) best = { c, e, far }; } return best; };       // the perforated line nearest a point of the pack
+function tearing(edge, own, start) {       // along the line under the finger, and round the corner on to the next
+  let at = start, done = false, fresh = true; const ends = B.alone.on ? 5 : 2; mine = own || edge.c; B.hold([]);
+  return { move(x, y) {
+    if (done) return; const p = [start[0] - x / Z, start[1] + y / Z], n = Math.max(1, Math.ceil(Math.hypot(p[0] - at[0], p[1] - at[1]))), changed = new Map();
+    for (let j = 1; j <= n; j++) {
+      const u = [0, 1].map(i => at[i] + (p[i] - at[i]) * j / n), far = q => { const [t, off, len] = along(q.e, u[0] - q.c.x, u[1] - q.c.y); return off + 2 * Math.max(0, -t, t - len); }, near = edgeAt(u, 7, own), over = !edge || far(edge) > 11 || near && far(edge) > near.far + 2.5;       // stays with its line until another is clearly nearer
+      if (over) edge = near; if (!edge) continue; const m = steps(edge.e), i = clamp(Math.floor(along(edge.e, u[0] - edge.c.x, u[1] - edge.c.y)[0] / SIDES[edge.e][4] * m), 0, m - 1), l = line(edge.c, edge.e);
+      const join = over || fresh; fresh = false; for (let k = join && i < 4 ? 0 : i; k <= (join && i > m - 5 ? m - 1 : i); k++) if (!torn(edge.c, edge.e, k)) { rip(edge.c, edge.e, k); changed.set(edge.c.id + edge.e, edge); } if (l.slice(ends, -ends).every(Boolean)) l.fill(1);       // at the start and round a corner nothing is missed, and the last thread or two gives way by itself. ends: in a run no mark finishes the swipe, so there up to 8 mm at either end does
+    }
+    at = p; for (const { c, e } of changed.values()) lift(c, e); done = freed(mine);
+  }, drop() { B.letGo(); B.changed(); } };
+}
+function flipping() { const a = s.ang; let k = 0, way = 1; B.hold(layers); return { move(x) { k = clamp(Math.abs(x) / (PW * Z * .8)); way = Math.sign(x) || 1; s.ang = a + way * Math.PI * k; B.redraw(); }, drop() { B.letGo(); s.turns++; const b = s.ang, to = k > .3 || k * PW * .8 * Z * stage.scale() > 22 ? a + way * Math.PI : a; B.attempt(null, async () => { await swing(layers, 500, q => { s.ang = b + (to - b) * q; }); for (const c of all) if (!c.loose) bend(c); }); } }; }
+const real = ({ id, point }) => { const [x, y] = inPack(point), c = id === 'pack' && all.find(c => c.loose && Math.abs(x - c.x) < CW / 2 && Math.abs(y - c.y) < CH / 2); return c ? 'gap:' + c.id : id; };       // the gap a pocket was taken from
+function grab(hit) {
+  const { point } = hit, id = real(hit);
+  const [kind, key, n] = id.split(':'), c = cells[key], carry = (it, foot, o) => ({ free: () => B.carry(it, foot, [o]) });
+  if (kind === 'cup') {
+    const free = carry(c.at, foot(), c.cup), x = (point.x - c.at.u) / Z, y = (point.y - c.at.v) / Z, [sx, sy] = c.mark, m = Math.cos(c.ry), k0 = c.peel; if (c.out) return free;
+    if (c.peel < 1) return Math.hypot(x - m * sx * CW / 2, y - sy * CH / 2) > 22 ? free : { ...free, slide: { dir: [-m * sx * CW / PL, -sy * CH / PL, 0], reach: 30 * Z, set: k => { c.peel = Math.min(.9, k0 + k * .6); bend(c); B.redraw(); }, end: k => k > .4 || c.peel > .5 ? B.attempt(null, () => act.peel(c)) : B.changed() } };       // the marked corner
+    return y < 4 ? free : { ...free, slide: { dir: [0, -1, 0], reach: 24 * Z, set: k => { c.tip = k * .5; B.redraw(); }, end: k => { const a = c.tip; k > .5 ? B.attempt(null, () => act.tip(c)) : play(200, q => { if (!bench.busy) c.tip = a * (1 - q); B.redraw(); }).then(B.changed); } } };       // its far edge, pulled over
+  }
+  if (kind === 'sheet') return carry(c.laid, foot(), c.sheet); if (kind === 'tab') { const q = c.tabs[n]; return carry(q, reach(q), q.o); } if (kind === 'gap') return { look: true };
+  if (back()) {
+    const p = inPack(point), tol = clamp(13 / stage.scale() / Z, 1.5, 6), any = edgeAt(p, tol) || aimed() && edgeAt(p, tol * 1.3, aimed());
+    if (any) return { free: (du, dv) => {       // where lines meet, the one the finger sets off along
+      const n = Math.hypot(du, dv) || 1, ahead = [p[0] - du / n * 4, p[1] + dv / n * 4], best = edgeAt(ahead, tol * 1.3) || any, own = [cells[bench.picked], aimed()].find(c => c && !c.loose && edgeAt(ahead, best.far + .1, c)); return tearing(own ? edgeAt(ahead, best.far + .1, own) : best, own || null, p); } };
+  }
+  return stage.want.zoom > 1.05 ? { look: true } : { free: (du, dv) => Math.abs(du) > Math.abs(dv) * .7 ? flipping() : B.alone.on ? bench.note(W.run.notYet, 'pack', true) : null };       // up or down the pack nothing moves, and a run says so
+}
+
+// ---- the cards, the names and the tour ----
+const doing = (key, run) => ({ key, label: W.actions[key.split('.')[0]], run }), turn = () => doing('turn', act.turn);
+const tearKey = c => side(c) < 0 ? 'tear' : lineMark(c).key, peelKey = c => `peel.${Math.round(c.peel * 20)}`;       // how far it has got is part of the key, for the button, the mark and the tour's step alike: a swipe that has done something is then a mark that is no longer there, and the bench does not do the rest by itself
+function describe(id) {
+  const [kind, key, n] = id.split(':'), c = cells[key || kind]; if (kind === 'part') return { ...W.parts[key], actions: [] }; if (kind === 'pack') return { ...W.pack, actions: [turn()] };
+  if (kind === 'gap') return c.loose && { name: name(c), info: W.emptyPocket, actions: [] };
+  if (kind === 'cup') { if (!c.loose) return null; const k = c.pushed ? 'empty' : spare(c), late = B.alone.on && !s.found && !c.out ? [doing('wrong', () => act.wrong(c))] : [];       // in a run a pocket that was torn out before it was marked can still be marked
+    return { name: name(c), job: k === 'closed' && B.alone.on ? W.run.closed : W[k], actions: k === 'closed' ? [doing(peelKey(c), () => act.peel(c)), doing('push', () => act.push(c)), ...late] : k === 'opened' ? [doing('tip', () => act.tip(c)), ...late] : [] }; }
+  if (kind === 'sheet') return c.peel === 1 && { name: W.parts.backing.name, job: W.parts.backing.job, info: name(c), actions: [] };
+  if (kind === 'tab') { const q = c.tabs[n]; return c.out && q && { name: W.kinds[q.kind], job: W.tabletJob, lens: { at: V(q.u, q.v, 3 * Z), mm: 11 * Z }, actions: [doing('flip', () => act.flip(q))] }; }
+  if (c.loose) return null; const m = back() ? -1 : 1, at = V(PACK[0] + m * c.x * Z, PACK[1] + c.y * Z, 5 * Z);
+  return { name: name(c), job: W.pocketJob, ...(!back() && { lens: { at, mm: 24 * Z } }), actions: back() ? [doing(tearKey(c), () => act.tear(c)), turn()] : [...(s.found ? [] : [doing('wrong', () => act.wrong(c))]), turn()] };
+}
+function nodes(id) { const [kind, key, n] = id.split(':'), c = cells[key || kind]; return kind === 'part' ? [layer[key]] : kind === 'pack' ? [layer.pockets, layer.backing] : kind === 'gap' ? [c.hole] : kind === 'cup' ? [c.cup] : kind === 'sheet' ? [c.sheet] : kind === 'tab' ? [c.tabs[n]?.o].filter(Boolean) : [c.pocket]; }
+const parts = () => B.apart ? Object.keys(layer).map(k => ['part:' + k, W.parts[k].name]) : [['pack', W.pack.name], ...all.map(c => [c.loose ? 'gap:' + c.id : c.id, name(c)]), ...all.filter(c => c.loose).flatMap(c => [['cup:' + c.id, `${name(c)}, ${W.parts.pockets.name.toLowerCase()}`], ...(c.peel === 1 ? [['sheet:' + c.id, `${name(c)}, ${W.parts.backing.name.toLowerCase()}`]] : []), ...(c.out ? c.tabs.map(q => [q.id, W.kinds[q.kind]]) : [])])];
+const inLayer = o => { for (; o; o = o.parent) { if (o.userData.kind) return 'tablets'; if (o.name.startsWith('backing')) return 'backing'; } return 'pockets'; };
+const labels = () => B.apart ? Object.keys(layer).map(k => ({ id: 'part:' + k, text: W.parts[k].name, at: [SPREAD[k][0], SPREAD[k][1] - SPREAD.s * PH / 2 - table.px(3)], side: [0, 1] })) : all.filter(c => c.loose && (c.peel === 1 || c.out)).map(c => ({ id: 'cup:' + c.id, text: `${c.day.slice(0, 3)} ${c.time.toLowerCase()}`, at: [c.at.u, c.at.v - 21 * Z], side: [0, 1] }));
+const step = (id, phase, part, key, run) => ({ id, phase, part, key, run, ...W.steps[id], ...B.alone.on && { why: W.steps[id === 'find' || id === 'turnFront' ? 'find' : 'tip'].why } });       // in a run the reason is only read on the end list, and there it is that of the step that counts
+function next() {
+  const w = cells[s.wrong.cell], half = all.filter(c => c.loose && !c.out).sort((a, b) => b.nth - a.nth)[0], T = s.tour;
+  if (B.alone.on) {       // "Stuck? Show me" leads to the two jobs of the task and to nothing else, and never to the tablets of the wrong pocket
+    if (DUE.loose && !DUE.out) return DUE.peel < 1 ? step('peel', 1, 'cup:' + DUE.id, peelKey(DUE), () => act.peel(DUE)) : step('tip', 2, 'cup:' + DUE.id, 'tip', () => act.tip(DUE));
+    if (!s.found && !w.out) return back() ? step('turnFront', 0, 'pack', 'turn', act.turn) : step('find', 0, 'pack', '', () => act.wrong(w));
+    return DUE.loose ? null : back() ? step('tear', 1, DUE.id, tearKey(DUE), () => act.tear(DUE)) : step('turnBack', 1, 'pack', 'turn', act.turn);
+  }
+  if (!s.found && !w.loose && !half) return back() ? step('turnFront', 0, 'pack', 'turn', act.turn) : step('find', 0, 'pack', '', () => act.wrong(w));
+  if (half) return half.peel < 1 ? step('peel', 1, 'cup:' + half.id, peelKey(half), () => act.peel(half)) : step('tip', 2, 'cup:' + half.id, 'tip', () => act.tip(half));
+  if (!T.tipped) { const c = all.find(c => c === mine && !c.loose) || all.find(c => !c.loose); if (!c) return null; return back() ? step('tear', 1, c.id, tearKey(c), () => act.tear(c)) : step('turnBack', 1, 'pack', 'turn', act.turn); }
+  const c = T.tipped; return T.looked || !c.tabs.length ? null : step('look', 2, c.tabs[0].id, 'flip', async () => { await act.flip(c.tabs[0]); T.looked = true; });
+}
+// ---- touch marks. A key is that of the button on the part's card that does the same, and after the full stop how far it has got, so that a second swipe is a new mark: the moves that take the first dose of the week, Monday breakfast, one after the other. With the tour open they are about the pocket it is at ----
+const DUE = cells.Monday_Breakfast, aimed = () => { const p = B.tour.on && bench.guide?.part || '', c = cells[p.replace('cup:', '')] || DUE; return p && !p.startsWith('cup:') && c.loose ? null : c; }, tileAt = (row, col) => all.find(c => c.row === row && c.col === col);
+for (const c of all) { const b = c.skins.find(k => k.ink && k.base.length === Math.max(...c.skins.filter(q => q.ink).map(q => q.base.length))).base, r = [9e9, -9e9, 9e9, -9e9]; for (let i = 0; i < b.length; i += 3) { r[0] = Math.min(r[0], b[i]); r[1] = Math.max(r[1], b[i]); r[2] = Math.min(r[2], -b[i + 2]); r[3] = Math.max(r[3], -b[i + 2]); } c.words = r; }       // the ground its printed day and time cover, from its middle
+function lineMark(c) {       // along the first line that still holds the pocket: downwards or to the right, from where the tear has got to, midway between the words at its two sides
+  const e = side(c), n = steps(e), across = e % 2 === 0, flow = across ? (SIDES[e][2] < 0) : (SIDES[e][3] < 0); let i = flow ? 0 : n - 1; while (torn(c, e, i)) i += flow ? 1 : -1; const [cx, cy, ux, uy, len] = SIDES[e], t = (i + (flow ? 0 : 1)) / n * len, far = tileAt(c.row + [-1, 0, 1, 0][e], c.col + [0, 1, 0, -1][e]), w = c.words, f = far?.words;
+  const x = cx * CW / 2 + ux * t, y = cy * CH / 2 + uy * t, gap = e === 0 ? [f ? f[3] - CH : -CH, w[2]] : e === 2 ? [w[3], f ? f[2] + CH : CH] : e === 1 ? [w[1], f ? f[0] + CW : CW] : [f ? f[1] - CW : -CW, w[0]], mid = (gap[0] + gap[1]) / 2, off = clamp(mid - (across ? y : x), -2.5, 2.5);
+  return { at: [PACK[0] - (c.x + x + (across ? 0 : off)) * Z, PACK[1] + (c.y + y + (across ? off : 0)) * Z], to: across ? [1, 0] : [0, -1], key: `tear.${e}-${line(c, e).filter(Boolean).length}` };
+}
+const seen = ([u, v], z) => { const c = stage.cam.position, k = c.z / (c.z - z * Z); return [c.x + (u - c.x) * k, c.y + (v - c.y) * k]; }, above = (z, l) => l.map(m => ({ ...m, at: seen(m.at, z) }));       // the bench draws a mark on the table; this is the place on the table that lies under something at height z, as the student sees it
+function marks() {
+  if (B.alone.on) return [];       // none in a run: they would not be drawn, yet a swipe along one would still do its step
+  const c = aimed(), touring = B.tour.on && bench.guide?.key, turnOver = () => above(back() ? D.roof : 0, [{ id: 'pack', sign: 'swipe', at: [PACK[0] - 12 * Z, PACK[1] + 118 * Z], to: [1, 0], key: touring ? 'turn' : `turn.${s.turns}` }]); if (touring === 'turn') return turnOver(); if (!c || c.out) return [];
+  if (!c.loose) { if (!back()) return turnOver(); if (side(c) < 0) return []; const { key, at, to } = lineMark(c); return above(D.roof, [{ id: c.id, sign: 'swipe', at, to, key }]); }
+  const id = 'cup:' + c.id, m = Math.cos(c.ry), sx = m * c.mark[0], sy = c.mark[1], room = table.px(11) / Z;
+  if (c.peel < 1) return above(D.roof, [{ id, sign: 'swipe', at: [c.at.u + sx * 17.5 * Z, c.at.v + sy * Math.max(15, Math.abs(c.words[sy > 0 ? 3 : 2]) + room + .3) * Z], to: [-sx, 0], key: peelKey(c) }]);       // along the edge, clear of the words on the backing
+  const edge = [c.at.u + 11.6 * Z, c.at.v], lean = (seen(edge, 2)[0] - seen(edge, D.roof)[0]) / Z;       // how far the rim leans over the tablets, seen from the middle of the screen
+  return above(D.roof, [{ id, sign: 'swipe', at: [c.at.u + Math.max(16, 12 + room + lean) * Z, c.at.v + 16.5 * Z], to: [0, -1], key: 'tip' }]);       // beside the tablets
+}
+function read() {       // the days, the times and the tablets
+  const l = [], top = PH / 2 - 65.5, add = (u, v, [u0, u1, v0, v1], z = 0) => { const p = seen([u + u0 * Z, v + v0 * Z], z), q = seen([u + u1 * Z, v + v1 * Z], z); l.push([p[0], q[0], p[1], q[1]]); }, words = (u, v, [a, b, y0, y1]) => add(u, v, [-b, -a, y0, y1], D.roof);
+  if (!back()) add(...PACK, [-PW / 2, PW / 2, -PH / 2, top + 15]); else { add(...PACK, [-PW / 2, PW / 2, top + 3, top + 11], D.roof); add(...PACK, [-PW / 2, -PW / 2 + 22, -PH / 2, top], D.roof); for (const c of all) if (!c.loose) words(PACK[0] - c.x * Z, PACK[1] + c.y * Z, c.words); }
+  for (const c of all) if (c.loose) { if (c.out) for (const q of c.tabs) l.push(lies([q.u, q.v], reach(q))); else if (c.peel < 1) words(c.at.u, c.at.v, c.words); else add(c.at.u, c.at.v, [-11.6, 11.6, -10.4, 10.4], 2); } return l;
+}
+let was = null; bench.onpick = id => {
+  const seenIt = was?.startsWith('tab:') && id !== was && !s.tour.looked, old = cells[was]; was = id; for (const c of [old, cells[id]]) if (c && !c.loose && back()) bend(c);
+  if (!seenIt) return B.redraw(); s.tour.looked = true; const typing = bench.bubble.contains(document.activeElement); B.changed(); if (id && bench.picked !== id) bench.pick(id, typing);       // a tablet has been looked at once its card is closed; the tour moves on, and the card that was asked for stays
+};
+
+// ---- "Try it without help": what counts, and why, is in the private device notes ----
+const said = ([what, why], c) => ({ what: c ? fill(what, c) : what, why }), counts = (id, tour, q, missed, before) => ({ id, tour, do: q.do, why: q.why, missed, before }), SAYS = [W.right_short, W.right_extra, W.right_swap, W.right_time, W.notWrong].map(k => k.split('{')[0]);       // the answers when a pocket is marked, by how they begin
+// For the tests: a button on a part's card, with the card open as a student has it; and a real drag (B.finger in learning.js) from a place on a part, each place across and up in mm from the middle of the pack, or of what lies loose
+const OTHER = cells.Friday_Dinner, bad = () => cells[s.wrong.cell], tap = (part, key) => async () => { const id = part.call ? part() : part; bench.pick(id); const a = describe(id)?.actions.find(q => q.key.split('.')[0] === key); if (!a) throw new Error(`the card of ${id} has no ${key}`); await bench.run(a, false, id); if (bench.picked && bench.picked !== id) throw new Error(`${key}: the card of ${bench.picked} opened by itself`); };
+const drag = (id, mid, high, from, ...way) => { bench.pick(null); const at = ([x, y]) => { const [u, v] = mid(); return stage.spot(V(u + x * Z, v + y * Z, high() * Z)); }; return B.finger(id, () => at(from), way.map(q => start => at(q).map((p, i) => p - start[i])), { steps: 24 }); };
+const onPack = (id, ...way) => drag(id, () => PACK, () => back() ? D.roof : 0, ...way), onCup = (...way) => () => drag('cup:' + DUE.id, () => [DUE.at.u, DUE.at.v], () => D.roof, ...way), corner = k => [Math.cos(DUE.ry) * DUE.mark[0] * CW / 2 * k, DUE.mark[1] * CH / 2 * k], peeling = k => () => onCup(corner(.8), corner(k))();
+const cutting = to => { const e = side(DUE), [cx, cy, ux, uy, n] = SIDES[e], at = f => [-(DUE.x + cx * (CW / 2 - 2) + ux * n * f), DUE.y + cy * (CH / 2 - 2) + uy * n * f]; return onPack(DUE.id, at(.1), at(to)); };       // along the first line that still holds it, 2 mm inside the pocket and 6 mm on from the corner, as a finger lands
+const works = c => ({ tear: tap(() => c().id, 'tear'), peel: tap(() => 'cup:' + c().id, 'peel'), tip: tap(() => 'cup:' + c().id, 'tip'), push: tap(() => 'cup:' + c().id, 'push') }), named_ = (all, more) => Object.fromEntries(Object.entries(all).map(([k, f]) => [k + more, f]));
+const must = (what, ok) => () => { if (!ok()) throw new Error(what); }, note = () => document.querySelector('.note')?.textContent || '', hint = () => document.querySelector('.strip .run .why').textContent, card = words => () => { bench.pick('cup:' + DUE.id); const got = document.querySelector('.bubble p').textContent; if (got !== words) throw new Error(`the card says: ${got}`); };
+
+B.start({
+  spots, reset, lay, pieces, nodes, parts, describe, labels, next, grab, loose, tapped: hit => B.apart ? 'part:' + inLayer(hit.mesh) : real(hit), ground: () => [lies(PACK, [-PW / 2 - 1, PW / 2 + 1, -PH / 2 - 4, PH / 2 + 1].map(v => v * Z))],
+  hint: () => [PACK[0], PACK[1] - PH / 2 * Z - table.px(18)], marks, read, begin: () => { s.tour = {}; }, stop: () => { mine = null; },
+  alone: {
+    task: W.run.task, given: () => DUE.out, shows: t => SAYS.some(k => t.startsWith(k)),
+    steps: [
+      counts('find', ['find', 'turnFront'], W.steps.find, () => bad().out ? said(W.run.emptied) : s.called ? said(W.run.called) : !s.found, () => {}),
+      counts('take', ['turnBack', 'tear', 'peel', 'tip'], W.steps.tip, () => { const c = s.outs.find(c => c !== DUE && c !== bad()); return c ? said(W.run.opened, c) : !DUE.out; }, () => { s.found = true; })
+    ],
+    slips: { pushed: 'take' }, tries: {},
+    act: {
+      ...works(() => DUE), ...named_(works(bad), 'Wrong'), ...named_(works(() => OTHER), 'Other'), turn: tap('pack', 'turn'), markWrong: tap(() => bad().id, 'wrong'), markRight: tap(OTHER.id, 'wrong'), markMonday: tap(DUE.id, 'wrong'), markTornWrong: tap(() => 'cup:' + bad().id, 'wrong'), markTornOther: tap('cup:' + OTHER.id, 'wrong'), notOffered: must('a pocket can still be marked', () => !describe('cup:' + bad().id).actions.some(q => q.key === 'wrong')),
+      turnByHand: () => onPack('Thursday_Lunch', [cells.Thursday_Lunch.x, cells.Thursday_Lunch.y], [cells.Thursday_Lunch.x + 90, cells.Thursday_Lunch.y + 8]), turnPart: () => onPack('Thursday_Lunch', [cells.Thursday_Lunch.x, cells.Thursday_Lunch.y], [cells.Thursday_Lunch.x + 60, cells.Thursday_Lunch.y], [cells.Thursday_Lunch.x + 4, cells.Thursday_Lunch.y]), upDown: () => onPack('Thursday_Lunch', [(back() ? -1 : 1) * cells.Thursday_Lunch.x, cells.Thursday_Lunch.y], [(back() ? -1 : 1) * cells.Thursday_Lunch.x, cells.Thursday_Lunch.y + 40]),
+      tearByHand: async () => { for (let k = 0; k < 6 && !DUE.loose; k++) await cutting(.97); if (!DUE.loose) throw new Error('it is not torn out'); }, tearPart: () => cutting(.5), peelByHand: peeling(-1.3), peelPart: peeling(.45), tipByHand: onCup([0, 13], [0, -32]), tipPart: onCup([0, 13], [0, 6]),
+      moveSealed: onCup([0, 0], [9, 4]), moveOpened: onCup([0, -4], [9, -2]), moveTablet: () => { const q = DUE.tabs[0]; return drag(q.id, () => [q.u, q.v], () => 2, [0, 0], [8, 5]); }, moveBacking: () => drag('sheet:' + DUE.id, () => [DUE.laid.u, DUE.laid.v], () => .3, [0, 0], [6, 6]),
+      tidy: () => document.querySelector('#tidy').click(), help: () => B.alone.stuck(), shut: () => bench.pick(null), lookMonday: () => bench.pick(DUE.id),
+      sealedCard: card(W.run.closed), openedCard: card(W.opened), emptyCard: card(W.empty), noCard: must('a card opened by itself', () => !bench.picked), noLine: async () => { B.redraw(); for (let k = 0; k < 3; k++) await new Promise(requestAnimationFrame); if (guide.parent) throw new Error('the blue line shows where to tear'); }, yes: must('it does not say yes', () => note().startsWith('Yes. ')), tryAnother: must('it does not say that it matches', () => note() === fill(W.notWrong, OTHER)), refused: must('nothing is refused', () => note() === W.run.notYet), silent: must('something is said', () => !note()), saysFind: must('it does not say what to find', () => hint() === W.steps.find.do), saysDone: must('it does not say that nothing is left', () => /^Press I've finished/.test(hint()))
+    }
+  },
+  colours: [{ name: W.colours[0], value: '#f4f2ed', paint: [paint.label] }, { name: W.colours[1], value: '#eceae4', paint: [paint.paper] }]
+});
+const px = (x, y, z) => stage.spot(V(x, y, z)), point = (c, x, y) => px(PACK[0] + (back() ? -1 : 1) * (c.x + x) * Z, PACK[1] + (c.y + y) * Z, back() ? D.roof * Z : 0);
+window.__pack = { cells, fill: D.fill, act, state: () => s, back, B, words: () => cells.Monday_Breakfast.words.map(v => +v.toFixed(1)), wrong: () => s.wrong, next, view: () => ({ ...stage.want }), spot: (id, x = 0, y = 0) => point(cells[id], x, y), line: (id, e) => { const [cx, cy, ux, uy, n] = SIDES[e]; return [0, 1].map(k => point(cells[id], cx * CW / 2 + ux * n * k, cy * CH / 2 + uy * n * k)); }, side: id => side(cells[id]), part: (id, e) => line(cells[id], e).filter(Boolean).length / steps(e),
+  cup: (id, x = 0, y = 0) => px(cells[id].at.u + x * Z, cells[id].at.v + y * Z, D.roof * Z), marked: id => { const c = cells[id], m = Math.cos(c.ry); return [m * c.mark[0] * CW / 2, c.mark[1] * CH / 2]; }, tablet: (id, i) => px(cells[id].tabs[i].u, cells[id].tabs[i].v, 2), pack: () => px(PACK[0], PACK[1], 0),
+  shown: () => { const n = {}; stage.scene.traverseVisible(o => { if (o.userData.kind) (n[o.userData.id] ??= []).push(o.userData.kind); }); return n; } };       // for pack_test.cjs
+</script>
+</html>

@@ -1,0 +1,174 @@
+{
+  "heading": "1. Insulin pen",
+  "right": ["load", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+  "early": ["load", "needle", "check"],
+  "fixed": { "step": "needleOff", "run": ["load", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "capOn", "capOff", "outerOn", "needleOff", "bin", "capOn"] },
+  "leaveOut": {
+    "pickNeedle": {
+      "run": ["load", "dial14", "press"],
+      "list": [["pickNeedle", "Choose a new needle. Pull off its paper tab."], ["flowCheck", "Turn the dose button until the window shows 2. Press to 0. Repeat with 2 units until insulin comes out."], ["insert", "Put the needle into the skin pad."], ["press14", "Press and hold until the window shows 0."], ["needleOff", "Unscrew the needle."], ["bin", "Put the needle in the sharps bin."]]
+    },
+    "flowCheck": {
+      "run": ["load", "needle", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["flowCheck", "No flow check. {n} of the units only closed the gap."]]
+    },
+    "dial14": {
+      "run": ["load", "needle", "check", "insert", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["dial14", "Pull the button out. Turn it until the window shows 14."], ["press14", "Press and hold until the window shows 0."]]
+    },
+    "insert": {
+      "run": ["load", "needle", "check", "dial14", "press", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["insert", "Put the needle into the skin pad."]]
+    },
+    "press14": {
+      "run": ["load", "needle", "check", "dial14", "insert", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["press14", "Press and hold until the window shows 0."]]
+    },
+    "count": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press"],
+      "list": [["count", "Keep the needle in. Count slowly to 6."], ["needleOff", "Unscrew the needle."], ["bin", "Put the needle in the sharps bin."]]
+    },
+    "needleOff": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn"],
+      "list": [["needleOff", "Unscrew the needle."], ["bin", "Put the needle in the sharps bin."]]
+    },
+    "bin": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "capOn"],
+      "list": [["bin", "Put the needle in the sharps bin."]]
+    },
+    "outerOn": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "needleOff", "bin", "capOn"],
+      "list": [["outerOn", "Put the outer cap back over the needle.", "advice"]]
+    }
+  },
+  "extra": {
+    "help asked for before each step": {
+      "run": ["load", "help", "needle", "help", "check", "help", "dial14", "help", "insert", "help", "press", "help", "count", "withdraw", "help", "outerOn", "help", "needleOff", "help", "bin", "capOn"],
+      "list": [["pickNeedle", "Choose a new needle. Pull off its paper tab."], ["flowCheck", "Pull out the dose button."], ["dial14", "Pull the button out. Turn it until the window shows 14."], ["insert", "Put the needle into the skin pad."], ["press14", "Press and hold until the window shows 0."], ["count", "Keep the needle in. Count slowly to 6."], ["outerOn", "Put the outer cap back over the needle."], ["needleOff", "Unscrew the needle."], ["bin", "Put the needle in the sharps bin."]]
+    },
+    "help asked for in the flow check, with the button out": {
+      "run": ["load", "needle", "pullOut", "help", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["flowCheck", "Turn the dose button until the window shows 2."]]
+    },
+    "help asked for in the flow check, with 2 in the window, and again before it is pressed": {
+      "run": ["load", "needle", "dial2", "help", "help", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["flowCheck", "Press to 0. Repeat with 2 units until insulin comes out."]]
+    },
+    "help asked for with under half a unit left, when the window already shows 0: it is the count that comes next": {
+      "run": ["load", "needle", "check", "dial14", "insert", "pressAlmost", "help", "count", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["count", "Keep the needle in. Count slowly to 6."]]
+    },
+    "10 units in place of 14": {
+      "run": ["load", "needle", "check", "dial10", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["dial14", "You chose 10 units."]]
+    },
+    "14 units given twice": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["pickNeedle", "You fitted a used needle again."], ["dial14", "You chose 28 units."]]
+    },
+    "part of the dose pressed, the rest turned back to 0, and counted": {
+      "run": ["load", "needle", "check", "dial14", "insert", "pressPart", "dial0", "count", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["dial14", "You chose {n} units."]]
+    },
+    "part of the dose pressed, the rest turned back to 0, and out at once": {
+      "run": ["load", "needle", "check", "dial14", "insert", "pressPart", "dial0", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["count", "The needle came out at a count of {n}."], ["dial14", "You chose {n} units."]]
+    },
+    "part of the dose pressed, the rest turned back to 0, then to 1 for as long as the count, and out as soon as it is at 0 again": {
+      "run": ["load", "needle", "check", "dial14", "insert", "pressPart", "dial0", "dial1", "count", "dial0", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["count", "The needle came out at a count of {n}."], ["dial14", "You chose {n} units."]]
+    },
+    "part of the dose pressed, the rest turned back to 0, counted, then turned to 1 and back to 0": {
+      "run": ["load", "needle", "check", "dial14", "insert", "pressPart", "dial0", "count", "dial1", "dial0", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["dial14", "You chose {n} units."]]
+    },
+    "let go as soon as the window shows 0, with less than half a unit still to press": {
+      "run": ["load", "needle", "check", "dial14", "insert", "pressAlmost", "count", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": []
+    },
+    "out too early in the count": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["count", "The needle came out at a count of {n}."]]
+    },
+    "out just over 5 seconds into the count: a reasonable attempt": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "out5", "outerOn", "needleOff", "bin"],
+      "list": []
+    },
+    "out just under 5 seconds into the count": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "outUnder5", "outerOn", "needleOff", "bin"],
+      "list": [["count", "The needle came out at a count of 4."]]
+    },
+    "part of the dose pressed, the rest turned back to 0, then just over 5 seconds into the count turned to 1 and back to 0": {
+      "run": ["load", "needle", "check", "dial14", "insert", "pressPart", "dial0", "count5", "dial1", "dial0", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["dial14", "You chose {n} units."]]
+    },
+    "I've finished pressed just over 5 seconds into the count": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "finish5"],
+      "list": [["needleOff", "Unscrew the needle."], ["bin", "Put the needle in the sharps bin."]]
+    },
+    "I've finished, then Tidy up while it waits, and I've finished once more, then all done again and finished just over 5 seconds into the count": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "finishTidy", "load", "needle", "check", "dial14", "insert", "press", "finish5"],
+      "list": [["needleOff", "Unscrew the needle."], ["bin", "Put the needle in the sharps bin."]]
+    },
+    "I've finished pressed just under 5 seconds into the count": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "finishUnder5"],
+      "list": [["count", "Keep the needle in. Count slowly to 6."], ["needleOff", "Unscrew the needle."], ["bin", "Put the needle in the sharps bin."]]
+    },
+    "I've finished pressed at a count of 3, with the picture still moving after 6": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "finishAt3"],
+      "list": [["count", "Keep the needle in. Count slowly to 6."], ["needleOff", "Unscrew the needle."], ["bin", "Put the needle in the sharps bin."]]
+    },
+    "out before the window shows 0, and left at that": {
+      "run": ["load", "needle", "check", "dial14", "insert", "pressPart", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["press14", "The needle came out while the window still showed {n}."]]
+    },
+    "out before the window shows 0, then in again for the rest": {
+      "run": ["load", "needle", "check", "dial14", "insert", "pressPart", "withdraw", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["press14", "The needle came out while the window still showed {n}."], ["pickNeedle", "You fitted a used needle again."]]
+    },
+    "no flow check, and the dose pressed in two goes": {
+      "run": ["load", "needle", "dial14", "insert", "pressPart", "press", "count", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["flowCheck", "No flow check. {n} of the units only closed the gap."]]
+    },
+    "the insulin runs out, and the window is turned to 1": {
+      "run": ["load", "needle", "check", "nearlyEmpty", "dial14", "insert", "press", "dial1", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["press14", "The cartridge ran out with 9 units still to give."]]
+    },
+    "the insulin runs out, and the window is turned to 0 and counted": {
+      "run": ["load", "needle", "check", "nearlyEmpty", "dial14", "insert", "press", "dial0", "count", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["press14", "The cartridge ran out with 9 units still to give."]]
+    },
+    "the insulin runs out, the window is turned to 0 and counted, and the needle is left in": {
+      "run": ["load", "needle", "check", "nearlyEmpty", "dial14", "insert", "press", "dial0", "count"],
+      "list": [["press14", "Press and hold until the window shows 0."], ["needleOff", "Unscrew the needle."], ["bin", "Put the needle in the sharps bin."]]
+    },
+    "pressed, and put in the skin, with no needle on": {
+      "run": ["load", "dial14", "press", "insert", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin"],
+      "list": [["pickNeedle", "You tried to press the dose button with no needle on the pen."], ["pickNeedle", "You tried to put the pen in the skin with no needle on it."]]
+    },
+    "the pen moved about, and over the skin and on, with no needle on it, then all done well": {
+      "run": ["penAbout", "penOverSkin", "load", "penOverSkin", "penAbout", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+      "list": []
+    },
+    "the pen put to the skin by hand, with no needle on it, and let go there": {
+      "run": ["load", "penInSkin", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["pickNeedle", "You tried to put the pen in the skin with no needle on it."]]
+    },
+    "the pen cap laid beside the needle, bare and with its outer cap on, then all done well": {
+      "run": ["load", "needle", "capBeside", "check", "dial14", "insert", "press", "count", "withdraw", "capBeside", "outerOn", "capBeside", "needleOff", "bin", "capOn"],
+      "list": []
+    },
+    "the pen cap put over the bare needle by hand": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "capOver", "capOff", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["needleOff", "You put the pen cap on over a needle."]]
+    },
+    "the pen cap pushed on over the outer needle cap": {
+      "run": ["load", "needle", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn", "capOn", "needleOff", "bin", "capOn"],
+      "list": [["needleOff", "You tried to put the pen cap on over a needle."]]
+    },
+    "the 12.7 mm needle, and the pen cap pushed on over it": {
+      "run": ["load", "longNeedle", "capOn", "check", "dial14", "insert", "press", "count", "withdraw", "outerOn", "needleOff", "bin", "capOn"],
+      "list": [["pickNeedle", "You fitted the 12.7 mm needle."], ["needleOff", "You tried to put the pen cap on over a needle."], ["pickNeedle", "The 12.7 mm needle went through the fat into the muscle."]]
+    }
+  }
+}

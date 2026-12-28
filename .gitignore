@@ -1,0 +1,11 @@
+# The recorded sounds may be used inside the app, but not handed out as files (README.md, "Sounds")
+gallery/sound-clips.js
+*.mp3
+*.wav
+*.mp4
+*.env
+*conflicted copy*
+__pycache__/
+.pytest_cache/
+node_modules/
+.claude/settings.local.json

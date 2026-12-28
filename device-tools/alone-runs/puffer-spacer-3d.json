@@ -1,0 +1,194 @@
+{
+  "heading": "2. Metered dose inhaler and spacer",
+  "right": ["lidOff", "shake", "fit", "press", "breathe", "takeOut", "lidOn"],
+  "early": ["lidOff", "shake", "fit", "press"],
+  "fixed": { "step": "fit", "run": ["lidOff", "shake", "press", "shake", "fit", "press", "breathe", "takeOut", "lidOn"] },
+  "leaveOut": {
+    "shake": {
+      "run": ["lidOff"],
+      "list": [["shake", "Keep the inhaler upright and shake it well."], ["fit", "Fit the inhaler into the spacer's soft base."], ["press", "Seal your lips around the spacer's mouthpiece. Press the canister once."], ["breathe", "Breathe in and out 6 times."]]
+    },
+    "fit": {
+      "run": ["lidOff", "shake", "lidOn"],
+      "list": [["fit", "Fit the inhaler into the spacer's soft base."], ["press", "Seal your lips around the spacer's mouthpiece. Press the canister once."], ["breathe", "Breathe in and out 6 times."]]
+    },
+    "press": {
+      "run": ["lidOff", "shake", "fitBySpacer"],
+      "list": [["press", "Seal your lips around the spacer's mouthpiece. Press the canister once."], ["breathe", "Breathe in and out 6 times."]]
+    },
+    "breathe": {
+      "run": ["lidOff", "shake", "fit", "push"],
+      "list": [["breathe", "Breathe in and out 6 times."]]
+    }
+  },
+  "extra": {
+    "pressed and fitted before shaking, and stopped there": {
+      "run": ["lidOff", "press", "push", "fit", "fitBySpacer"],
+      "list": [["shake", "Keep the inhaler upright and shake it well."], ["fit", "Fit the inhaler into the spacer's soft base."], ["press", "Seal your lips around the spacer's mouthpiece. Press the canister once."], ["breathe", "Breathe in and out 6 times."]]
+    },
+    "pressed before shaking, then all done well": {
+      "run": ["lidOff", "press", "press", "shake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": [["shake", "You tried to press it before shaking it."]]
+    },
+    "fitted before shaking, then all done well": {
+      "run": ["lidOff", "fit", "shake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": [["shake", "You tried to fit it to the spacer before shaking it."]]
+    },
+    "fitted before shaking, from the spacer's card, then all done well": {
+      "run": ["lidOff", "fitBySpacer", "shake", "fitBySpacer", "press", "breathe", "takeOut", "lidOn"],
+      "list": [["shake", "You tried to fit it to the spacer before shaking it."]]
+    },
+    "fitted, taken out again and left at that": {
+      "run": ["lidOff", "shake", "fit", "takeOut"],
+      "list": [["fit", "Fit the inhaler into the spacer's soft base."], ["press", "Seal your lips around the spacer's mouthpiece. Press the canister once."], ["breathe", "Breathe in and out 6 times."]]
+    },
+    "a press into the air, and left at that": {
+      "run": ["lidOff", "shake", "press"],
+      "list": [["fit", "That dose went into the air, so you did not breathe it in."], ["press", "Seal your lips around the spacer's mouthpiece. Press the canister once."], ["breathe", "Breathe in and out 6 times."]]
+    },
+    "a press into the air, then fitted without shaking again": {
+      "run": ["lidOff", "shake", "push", "fit", "shake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": [["fit", "That dose went into the air, so you did not breathe it in."], ["shake", "You tried to fit it to the spacer before shaking it."]]
+    },
+    "one puff, then a press into the air": {
+      "run": ["lidOff", "shake", "fit", "press", "breathe", "takeOut", "shake", "press", "lidOn"],
+      "list": [["fit", "That dose went into the air, so you did not breathe it in."]]
+    },
+    "a second whole puff": {
+      "run": ["lidOff", "shake", "fit", "press", "breathe", "takeOut", "shake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": [["press", "You gave 2 puffs."]]
+    },
+    "one puff, then a second dose left in the spacer": {
+      "run": ["lidOff", "shake", "fit", "press", "breathe", "takeOut", "shake", "fit", "press"],
+      "list": [["breathe", "Breathe in and out 6 times."]]
+    },
+    "taken out before the dose is breathed in, and left at that": {
+      "run": ["lidOff", "shake", "fit", "press", "takeOut", "lidOn"],
+      "list": [["breathe", "You took the inhaler out before breathing in the dose."]]
+    },
+    "taken out before the dose is breathed in, then a whole puff": {
+      "run": ["lidOff", "shake", "fit", "press", "takeOut", "shake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": [["breathe", "You took the inhaler out before breathing in the dose."]]
+    },
+    "one puff, then the next dose lost by taking the inhaler out": {
+      "run": ["lidOff", "shake", "fit", "press", "breathe", "takeOut", "shake", "fit", "press", "takeOut", "lidOn"],
+      "list": [["breathe", "You took the inhaler out before breathing in the dose."]]
+    },
+    "a second press in the spacer before breathing in": {
+      "run": ["lidOff", "shake", "fit", "press", "push", "breathe", "takeOut", "lidOn"],
+      "list": [["breathe", "You tried to press it again before breathing in the dose."]]
+    },
+    "a second press in the spacer, and never breathed in": {
+      "run": ["lidOff", "shake", "fit", "press", "push"],
+      "list": [["breathe", "Breathe in and out 6 times."]]
+    },
+    "a second press in the spacer without shaking again": {
+      "run": ["lidOff", "shake", "fit", "press", "breathe", "push", "takeOut", "lidOn"],
+      "list": [["shake", "You tried to press it before shaking it."]]
+    },
+    "one puff, then the inhaler dragged down out of the spacer by its body, and further down": {
+      "run": ["lidOff", "shake", "fit", "press", "breathe", "bodyOut", "bodyDown", "lidOn"],
+      "list": []
+    },
+    "moved straight down by its body, in the spacer, before the press, with the dose in it and after the breaths": {
+      "run": ["lidOff", "shake", "fit", "bodyDown", "press", "bodyDown", "breathe", "bodyDown", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken, moved down the table by its body, then fitted, pressed and breathed in": {
+      "run": ["lidOff", "shake", "bodyDown", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "moved down and up by hand, down first, then shaken and all done well": {
+      "run": ["lidOff", "bodyUpDown", "shake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken by hand, then all done well": {
+      "run": ["lidOff", "bodyShake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken by hand, 20 px to each side of where it began, then all done well": {
+      "run": ["lidOff", "bodySmall", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken so by the canister, letting go low, then all done well": {
+      "run": ["lidOff", "canisterSmall", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken by the canister, 20 px to each side and only three ways, ending low, then all done well": {
+      "run": ["lidOff", "canisterThree", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken by the canister, 10 px to each side, then all done well": {
+      "run": ["lidOff", "canisterTiny", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken by the body, 10 px to each side, then all done well": {
+      "run": ["lidOff", "bodyTiny", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken, then shaken so by the canister as well, then all done well": {
+      "run": ["lidOff", "shake", "canisterSmall", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken by hand with the lid on, then all done well": {
+      "run": ["bodyShake", "lidOff", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken by hand with the lid on, one puff, taken out, and the canister pushed without shaking again": {
+      "run": ["bodyShake", "lidOff", "fit", "press", "breathe", "takeOut", "push", "lidOn"],
+      "list": [["shake", "You tried to press it before shaking it."]]
+    },
+    "shaken by the canister, down first, then all done well": {
+      "run": ["lidOff", "canisterShake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "shaken by hand, let go on the way to the spacer, then all done well": {
+      "run": ["lidOff", "shakeTowards", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": []
+    },
+    "one ordinary drag, and one that turns back twice, in place of the shake, then the try to fit it, then shaken by hand": {
+      "run": ["lidOff", "bodyDown", "bodyUpDown", "fit", "bodyShake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": [["shake", "You tried to fit it to the spacer before shaking it."]]
+    },
+    "one puff, then shaken by hand for a second": {
+      "run": ["lidOff", "bodyShake", "fit", "press", "breathe", "takeOut", "bodyShake", "fit", "press", "breathe", "takeOut", "lidOn"],
+      "list": [["press", "You gave 2 puffs."]]
+    },
+    "shaken by hand in the spacer, with the dose in it and after the breaths, and pressed again": {
+      "run": ["lidOff", "shake", "fit", "press", "bodyShake", "canisterShake", "breathe", "bodyShake", "canisterShake", "push", "takeOut", "lidOn"],
+      "list": [["shake", "You tried to press it before shaking it."]]
+    },
+    "one puff, taken out, and the canister pushed without shaking again": {
+      "run": ["lidOff", "shake", "fit", "press", "breathe", "takeOut", "push", "lidOn"],
+      "list": [["shake", "You tried to press it before shaking it."]]
+    },
+    "Stuck? Show me before each step, and once more when all is done": {
+      "run": ["lidOff", "stuck", "shake", "stuck", "fit", "stuck", "press", "stuck", "breathe", "takeOut", "lidOn", "stuck"],
+      "list": [["shake", "Keep the inhaler upright and shake it well."], ["fit", "Fit the inhaler into the spacer's soft base."], ["press", "Seal your lips around the spacer's mouthpiece. Press the canister once."], ["breathe", "Breathe in and out 6 times."]]
+    },
+    "one puff, then the lid off, shaken, and Stuck? Show me with the lid on again": {
+      "run": ["lidOff", "shake", "fit", "press", "breathe", "takeOut", "shake", "lidOn", "stuck"],
+      "list": []
+    },
+    "I've finished pressed during the breaths": {
+      "run": ["lidOff", "shake", "fit", "press", "breatheAndFinish"],
+      "list": []
+    },
+    "I've finished pressed during the breaths, then Try again and nothing done": {
+      "run": ["lidOff", "shake", "fit", "press", "breatheAndFinish", "again"],
+      "list": [["shake", "Keep the inhaler upright and shake it well."], ["fit", "Fit the inhaler into the spacer's soft base."], ["press", "Seal your lips around the spacer's mouthpiece. Press the canister once."], ["breathe", "Breathe in and out 6 times."]]
+    },
+    "one puff, and the spacer washed": {
+      "run": ["lidOff", "shake", "fit", "press", "breathe", "takeOut", "lidOn", "wash"],
+      "list": []
+    },
+    "the last puff in the inhaler": {
+      "run": ["lastPuff", "lidOff", "shake", "fit", "press", "breathe", "takeOut"],
+      "list": []
+    },
+    "the last puff in the inhaler pressed into the air": {
+      "run": ["lastPuff", "lidOff", "shake", "press"],
+      "list": [["fit", "That dose went into the air, so you did not breathe it in."], ["press", "Seal your lips around the spacer's mouthpiece. Press the canister once."], ["breathe", "Breathe in and out 6 times."]]
+    }
+  }
+}

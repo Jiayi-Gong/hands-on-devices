@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Adrenaline auto-injector, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="An adrenaline auto-injector standing on its orange needle end, with a blue safety release on top and a small window in its plain label.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, lies, wait, calm, el } from '../learning.js';
+
+// ---- how the inside moves: the same sums as works() in build.py, in mm, up is plus. Change them there first.
+const GAP = .9, TRIGGER = 1.9, FULL = GAP + TRIGGER, ADVANCE = 19, RISE = 2.1, OUT = 25.5, DOSE = 300 / (Math.PI * 4.64 ** 2), LOCK = 63.6, SQUEEZE = 1.35, NEEDLE = 15;
+const WING = [[89.95, 9.3], [85, 9.35], [80, 9.62], [75, 10.2], [70, 10.8], [66, 11.1], [LOCK, 11.3]];
+const clamp = t => Math.min(1, Math.max(0, t)), ease = (t, a = 0, b = 1) => { t = clamp((t - a) / (b - a)); return t * t * (3 - 2 * t); };
+const edgeOf = z => { for (let i = 1; i < WING.length; i++) { const [a, r] = WING[i - 1], [b, q] = WING[i]; if (z >= b) return q + (r - q) * (z - b) / (a - b); } };
+const give = z => z > LOCK ? Math.max(0, 1 - (z - LOCK) / (89.9 - LOCK)) : Math.max(0, (z - 53.4) / (LOCK - 53.4));
+export function works(press = 0, fire = 0, dose = 0, lift = 0) {
+  const n = FULL * press, glass = fire <= 0 ? Math.max(0, n - GAP) : TRIGGER - (TRIGGER + ADVANCE) * fire, held = fire > 0 ? Math.max(0, glass + GAP) : n, past = -glass, hold = (a, b) => clamp((past - a) / (b - a));
+  const rise = fire > 0 ? Math.min(RISE, TRIGGER + 4 * fire) : Math.max(0, n - GAP) + (n > GAP - .03 ? .02 : 0), rod = glass - DOSE * dose, out = Math.min(OUT, lift);
+  const edge = Math.max(81 - out, LOCK), wings = out > 88.9 - LOCK ? 0 : Math.max(0, ...[0, 1, 2, 4].map(q => (edgeOf(edge + q) - 10.05) / (SQUEEZE * give(edge + q))));
+  return { glass, carrier: held, sleeve: rise, rod, cover: held - out, teeth: .44 * hold(6.6, 8.2) + .56 * hold(12.9, 15.2), squeeze: fire <= 0 ? clamp((rise - .45) / (TRIGGER - .5)) : 1 - ease(-rod, 4.6, 7.5), wings,
+    sheath: (held - glass) / ADVANCE, burst: ease(dose, 0, .12), given: Math.min(1, (glass - rod) / DOSE), spring: (rise - rod) / (RISE + ADVANCE + DOSE), cover_spring: out / OUT, height: lift > 0 ? lift : -held, depot: dose };
+}
+
+// ---- the steps, and every other word a student reads. The facts behind them are in the private device notes. The needle and the dose are slowed down.
+// The hold is real time, from the click: 3 seconds (NZ leaflet, step 5).
+const HOLD = 3, HANG = 50;                             // HANG: held 5 cm from the thigh (NZ leaflet, step 4)
+const W = {
+  heading: 'Adrenaline auto-injector, 3D',
+  alt: 'An adrenaline auto-injector in its carry tube, beside a block marked Outer thigh.',
+  start: 'Start by taking the injector out of its tube.',
+  phases: ['get it ready', 'give the dose', 'lift it away', 'straight after'],
+  finished: 'That was the last step. Now try any part yourself.',
+  hints: ['Drag the injector out of its tube. Drag the blue release off its end.', 'Push the orange end on to the outer mid-thigh to fire it. Drag it away when the count ends.'],
+  about: ['The needle and the dose are slowed down. The 3 second hold is real time.'],
+  links: [{ name: 'Healthify: EpiPen', url: 'https://healthify.nz/medicines-a-z/e/epipen' }, { name: 'KidsHealth: anaphylaxis', url: 'https://www.kidshealth.org.nz/allergy/anaphylaxis' }],
+  do: { take: 'Take it out of the tube', back: 'Put it back in the tube', release: 'Pull off the blue release', press: 'Press on the thigh', lift: 'Lift it away', renew: 'Use a new injector' },
+  said: { start: 'The injector is in its carry tube.', take: 'Out of the tube. Clear liquid shows in the window.', release: 'The blue release is off. Push the orange end on to the outer mid-thigh to fire it. Keep your thumb, fingers and hand off that end.', push: 'Now push it in firmly until it clicks.', press: 'Pushing the orange end against the thigh.', count: n => `Click. Keep holding: ${n}`, early: 'It came away too soon. The full dose may not be in.', held: 'The dose is in. Now lift it away.', lift: 'The orange cover has locked over the needle, and the window is blocked.' },
+  why: { used: 'A used injector will not fit back into its carry tube.', off: 'With the blue release off, it stays out of the tube here.' },
+  hold: 'Keep holding for 3 seconds.',
+  caution: {       // each has its source in the private device notes
+    release: ['You pressed it with the blue release still on.', 'It cannot fire, so no dose is given.'],
+    early: n => [`You lifted it away with ${n} second${n === 1 ? '' : 's'} still to go.`, 'The full dose may not be in. Call 111 for an ambulance straight away.'],
+    used: ['You pressed a used injector on the thigh.', 'Each one gives one dose only.'],
+    refit: ['You tried to put the blue release back.', 'Once it is off, leave it off.'] },
+  after: {       // what follows the injection: leaflet steps 7 to 9 and "Disposal"
+    call: ['Call 111 for an ambulance straight away.', 'The person may need more treatment.'], early: 'The full dose may not be in.',
+    lie: ['Lie down with feet raised.', 'Sit up if breathing is hard. Do not stand or walk.'],
+    time: ['Write down the time you gave it.', 'If symptoms go on or come back, a second injector may be needed after 5 to 15 minutes.'],
+    bin: ['Give the used injector to a doctor, pharmacist or hospital.', 'It goes in a sharps bin, not the rubbish.'] },
+  where: 'Outer thigh',
+  // "Try it without help": only the words the page does not have yet. The rest are the tour's and the caution notes' own. All of it is approved wording
+  run: { task: 'Give the injection.', after: 'After a real injection', why: { release: 'The injector cannot fire with it on, so no dose is given.', hold: 'This makes sure the full dose goes in.' } },
+  // What stays, in a run, of the words that would give a step away
+  cut: { release: 'The blue release is off.', click: 'Click.', about: 'The needle and the dose are slowed down.' }
+};
+// The steps that count, as the end list has them, and as "Stuck? Show me" says them
+const STEPS = { release: { do: W.do.release + '.', why: W.run.why.release }, press: { do: W.do.press + '.', why: W.said.release.slice(W.cut.release.length + 1) }, hold: { do: W.hold, why: W.run.why.hold } };
+
+// ---- the main parts, for "Take apart": the model's pieces in each, its name and its job; cut: what a run shows of the job. Sources are in the private device notes.
+const PARTS = {
+  release: { of: ['release'], name: 'Blue safety release', job: 'Stops the injector from firing. Pull it off only when you are ready to use it.', cut: 'Stops the injector from firing.' },
+  body: { of: ['body', 'label', 'pack', 'sleeve', 'carrier', 'wing_L', 'wing_R', 'tooth_L', 'tooth_R'], name: 'Outer body', job: 'Holds the parts together. Check the liquid through its window.' },
+  rod: { of: ['collet'], name: 'Plunger rod', job: 'Its catches hold the spring back. When they let go, it pushes the plunger.' },
+  spring: { of: ['spring'], name: 'Main spring', job: 'Drives the needle out, then pushes the dose in.' },
+  cartridge: { of: ['glass', 'liquid', 'plunger', 'diaphragm'], name: 'Cartridge of adrenaline', job: 'Holds 2 mL. One dose is 0.3 mL, and the rest stays behind.' },
+  cover: { of: ['cover', 'cover_spring'], name: 'Orange needle cover', job: 'This end goes on the thigh. When you lift away, it slides out and locks over the needle.', cut: '' },
+  needle: { of: ['needle', 'hub', 'sheath'], name: 'Needle', job: 'Stays hidden until the injector fires. About 15 mm comes out.' },
+  tube: { of: ['tube', 'tube_cap'], name: 'Carry tube', job: 'Protects the injector from light. It is not waterproof.' },
+  thigh: { of: ['skin', 'fat', 'muscle'], name: 'Outer thigh', job: 'Where the dose goes: through the skin and fat, into the muscle.' },
+};
+const NOTE = 'This view is for learning. Never open a real injector.';
+// Where the middle of each part goes when it is taken apart, [across, along], and where its middle is in the injector.
+const LAID = { release: [-20, 168, 138], body: [-20, 72, 79], rod: [14, 156, 112], spring: [14, 98, 114], cartridge: [14, 42, 66], cover: [46, 138, 44.5], needle: [46, 48, 24], tube: [-55, 82, 75] };
+// The ground each thing covers, measured on the model from its own origin: [along from, to, across from, to].
+const FOOT = { injector: [0, 150, -14, 14], used: [-OUT, 150, -14, 14], release: [126, 151, -15, 15], tube: [-4, 168, -17, 17], thigh: [-36, 0, -38, 38] }, SIDE = 26;       // SIDE: how far from the middle of the thigh the injector may be pressed
+
+const B = openBench({ ...W, least: { long: 262, wide: 132 }, floor: -14 }), { table, bench, tour, put, across, home, redraw, changed, carry, hold, letGo } = B, pace = [...document.querySelectorAll('.about p')].find(p => p.textContent === W.about[0]);       // pace: the line under the i button that names the 3 seconds
+
+// ---- the model. It stands up in its file; here it lies along the table with its window to the viewer. Each main part is a group that moves by itself.
+const g = await loadModel('auto-injector'), piece = {}, base = {}, H = {}, CUT = ['body', 'label', 'pack', 'sleeve', 'carrier', 'cover', 'sheath'], CLEAR = { liquid: [.45, 1], glass: [.2, 2], clear: [.32, 3], tube: [.22, 4] }, labels = []; let wet;
+g.traverse(o => {
+  if (!o.isMesh) return;
+  const m = o.material, see = CLEAR[m.name]; o.castShadow = !see; o.receiveShadow = !see; if (o.geometry.morphAttributes.position) o.geometry.boundingBox = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position);       // its size as it lies here, not stretched, so that the outline round it fits
+  if (see) { o.material = new THREE.MeshStandardMaterial({ name: m.name, color: m.color, roughness: .15, transparent: true, opacity: see[0], depthWrite: false }); o.renderOrder = see[1]; if (m.name === 'liquid') wet = o.material; }
+  if (!/label/.test(m.name)) Object.assign(o.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });       // a wall seen exactly edge-on has no sure depth, and showed as dark specks through the label over it; this sets it back by its slope
+  if (m.name === 'label') { o.material = m.clone(); labels.push(o.material); }
+});
+for (const [k, p] of Object.entries(PARTS)) {
+  const lying = new THREE.Group(); lying.rotation.z = -Math.PI / 2; H[k] = new THREE.Group(); H[k].add(lying); B.rig.add(H[k]); H[k].userData.id = ['release', 'tube', 'thigh'].includes(k) ? k : 'injector'; if (k === 'tube') lying.rotation.set(0, Math.PI, Math.PI / 2);       // the tube lies on its other side, so that its cap opens up from the table
+  for (const n of [...p.of.flatMap(n => [n, n + '_cut']), ...(k === 'thigh' ? ['depot'] : [])]) { const o = g.getObjectByName(n); if (!o) continue; piece[n] = o; base[n] = o.position.clone(); o.userData.main = k; lying.add(o); if (k === 'thigh' && n !== 'depot') o.scale.z = .45; }       // a thinner block, so that it lies on the table
+}
+const room = new THREE.Mesh(new THREE.PlaneGeometry(1, 76), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); room.userData.ghost = true; B.rig.add(room);       // never seen: the ground a message keeps clear of, from the thigh to the touch mark
+const spread = () => { const [u] = lies_at(), end = u + (s.inTube ? 125 : s.on ? 118 : s.used ? 108 : s.rel.on ? 150 : 98); room.scale.x = end - PADU + 36; room.position.x = (end + PADU - 36) / 2; return (table.hi - end) * table.k; };       // gives how many px are left beyond it
+const DEVICE = ['body', 'rod', 'spring', 'cartridge', 'cover', 'needle'], mainOf = o => { for (; o; o = o.parent) if (o.userData.main) return o.userData.main; };
+const set = (n, up, key, value) => { for (const q of [n, n + '_cut']) { const o = piece[q]; if (!o) continue; o.position.y = base[q].y + up; if (key) o.traverse(m => { const i = m.morphTargetDictionary?.[key]; if (i !== undefined) m.morphTargetInfluences[i] = value; }); } };
+function pose(w, open, apart) {                        // the inside of the injector, and the tube's cap
+  for (const n of CUT) { const half = B.inside || (n === 'sheath' && apart); piece[n].visible = !half; piece[n + '_cut'].visible = half; }       // laid out, the sheath is always cut open, or it would hide the needle
+  wet.color.set(B.inside ? '#a9d8ea' : '#f4f8f9'); wet.opacity = B.inside ? .85 : .5;       // the real liquid is colourless; cut open, it is tinted so that it shows
+  set('sleeve', w.sleeve); set('collet', w.rod, 'squeezed', w.squeeze); set('plunger', w.rod); set('carrier', w.carrier); set('cover', w.cover); set('sheath', w.carrier, 'squashed', w.sheath);
+  set('spring', w.rod, 'long', w.spring); set('cover_spring', w.cover, 'long', w.cover_spring); set('liquid', w.glass, 'given', w.given); set('diaphragm', w.glass, 'burst', w.burst); for (const n of ['glass', 'hub', 'needle']) set(n, w.glass);
+  for (const q of 'LR') { set('wing_' + q, w.carrier, 'squeezed', w.wings); set('tooth_' + q, w.carrier, 'turned', w.teeth); }
+  piece.tube_cap.rotation.x = -125 * Math.PI / 180 * open;
+}
+
+// ---- where things belong: the thigh at the needle end, the injector in front of it, the tube on one side and the blue release on the other ----
+const SPOT = {}; let PADU = 0, s, fine = null, told = false, loop = 0, turn = 0, moving = false;       // PADU: where the skin is. fine: which part of the injector was touched. turn: counts unfinished moves and new injectors, so that a mark which is still true shows again
+function spots() {
+  const b = Math.min(table.more.wide, 100) * .2; PADU = table.lo + 38 + Math.max(0, table.more.long - 20) * .5;
+  Object.assign(SPOT, { injector: [PADU + HANG, 0], used: [PADU + 60, 0], tube: [PADU + 9, 47 + b], release: [PADU + 40, -46 - b] });
+}
+const at = ([u, v]) => ({ u, v }), tip = () => s.used ? -OUT : 0;
+const fresh = () => ({ inTube: true, out: 0, tube: at(SPOT.tube), inj: at(SPOT.injector), rel: { on: true, ...at(SPOT.release) }, press: 0, fire: 0, dose: 0, lift: 0, on: false, v: 0, clicked: 0, held: false, leaving: false, used: false, early: false, short: false, left: 0, after: 0, msg: W.said.start });
+const swap = () => { for (const k of [...DEVICE, 'release']) H[k].userData.now = null; };       // another injector: it is there at once, and does not glide over from where the last one lay
+function renew() { const { tube } = s; stop(); s = { ...fresh(), tube }; fine = null; turn++; bench.calmDown(); swap(); }
+function lay() {
+  told = false; const say = B.alone.on ? W.cut.about : W.about[0]; if (pace.textContent !== say) pace.textContent = say;
+  spread(); const w = works(ease(s.press), s.fire, ease(s.dose), s.lift), k = ease(s.out, .28, 1), i = s.inj; let u = i.u, v = i.v;
+  if (s.inTube) { u = s.tube.u + 44 * k; v = s.tube.v; } else if (s.on || s.press) { u = PADU + w.height; if (s.on) v = s.v; } else if (Math.abs(v) < 52) u = i.u = Math.max(u, PADU - tip());
+  pose(w, s.inTube ? ease(s.out, 0, .3) : 1, false); for (const n of DEVICE) put(H[n], u, v); s.rel.on ? put(H.release, u, v) : put(H.release, s.rel.u, s.rel.v, -3);
+  s.inTube ? put(H.tube, s.tube.u - 110 * k, s.tube.v, 26 * Math.min(1, 4 * k)) : put(H.tube, s.tube.u, s.tube.v); thigh(ease(s.dose));       // tube and injector part by moving away from each other
+}
+function thigh(dose) { const k = Math.cbrt(dose); put(H.thigh, PADU, 0); piece.depot.visible = k > .05; piece.depot.scale.setScalar(Math.max(k, .01)); piece.depot.position.x = -s.v; }
+function pieces() {       // it is always an unused injector that comes apart
+  if (!told) { told = true; bench.note(NOTE); } const wide = 1 + Math.min(table.more.wide, 100) * .006; pose(works(), 0, true); thigh(ease(s.dose));
+  for (const [n, [x, z, from]] of Object.entries(LAID)) put(H[n], PADU + 10 + z - from, -(x + 7) * wide);
+}
+
+// ---- what can be done ----
+const T = 260, steady = (ms, step) => new Promise(done => { if (calm || !(ms > 0)) { step(1); redraw(); return done(); } let t0 = 0; const go = t => { t0 ||= t; const k = Math.min(1, (t - t0) / ms); step(k); redraw(); k < 1 ? requestAnimationFrame(go) : done(); }; requestAnimationFrame(go); });
+// In a run a message that names the next move, or the count, is cut to its first words. news: false when that leaves the words that already stand there, so that a message which only goes shows no sign that it was due
+const seen = text => !B.alone.on ? text : [W.said.release, W.said.push].includes(text) ? W.cut.release : text === W.said.held || /^Click/.test(text) ? W.cut.click : text === W.said.early ? '' : text, news = text => { const was = s.msg; s.msg = text; return !B.alone.on || seen(text) !== seen(was); };
+const show = text => { if (!news(text)) return; if (bench.info && ['injector', 'thigh'].includes(bench.picked)) bench.info.textContent = seen(text); else if (!tour.on || s.on) bench.note(seen(text), 'room'); };
+const card = () => { if (bench.picked) bench.pick(B.alone.on ? null : 'injector'); };       // what was done from a card is told on the injector's own card. In a run no card opens by itself, or its button would name the next step
+const said = text => { if (!news(text)) return; fine = null; card(); if (!bench.picked && !tour.on && (spread() > 72 || !table.upright)) bench.note(seen(text), 'room'); };       // in the tour, the strip says it
+const apartNow = () => { const over = () => !s.inTube && Math.abs(s.tube.v - lies_at()[1]) < 21 && Math.abs(s.tube.u - lies_at()[0]) < 160; if (over()) home(s.tube, SPOT.tube); if (over() && !s.on) home(s.inj, s.used ? SPOT.used : SPOT.injector); };       // the empty tube never lies over the injector, or the next mark would be under it: the tube goes back to its place
+const act = {
+  async take() { const a = s.out; await steady(1800 * (1 - a), k => { s.out = a + (1 - a) * k; }); s.inTube = false; home(s.inj, SPOT.injector); s.tube.share || home(s.tube, SPOT.tube); apartNow(); redraw(); await wait(T * 2); said(W.said.take); },
+  async back() { s.inTube = true; s.out = 1; redraw(); await wait(T * 2); await steady(1800, k => { s.out = 1 - k; }); said(W.said.start); },
+  async release() { s.rel.on = false; home(s.rel, SPOT.release); redraw(); await wait(T * 3); said(W.said.release); },
+  async press() {
+    const i = s.inj, skin = PADU - tip(); home(i, [skin + HANG, 0]); redraw(); await wait(T * 2); await steady(700, k => { i.u = skin + HANG * (1 - ease(k)); });
+    if (s.rel.on || s.used) { mistake(); await wait(T * 2); home(i, s.used ? SPOT.used : SPOT.injector); apartNow(); redraw(); } else fire();
+  },
+  async lift() { leave(); const a = s.lift; await steady(1800 * (1 - a / 60), k => { s.lift = a + (60 - a) * ease(k); }); stop(); Object.assign(s, { on: false, used: true }); s.inj.v = s.v; home(s.inj, SPOT.used); apartNow(); if (!s.early) return said(W.said.lift); s.msg = W.said.early; card(); },       // the caution has said it already
+  async renew() { renew(); redraw(); await wait(T); said(W.said.start); }
+};
+const mistake = () => wrong(s.used ? 'used' : 'release', 'thigh'), wrong = (k, part) => { bench.caution(k, ...W.caution[k], part); if (B.alone.on) bench.note(W.caution[k][0], part, true); };       // a run keeps the caution for the end, and then nothing else says that it does not go
+// Pushed on to the thigh, it goes on by itself: it is squeezed until it clicks, the needle comes out, the dose goes in, and the count runs in real time.
+function fire() {
+  Object.assign(s, { on: true, v: s.inj.v }); s.msg = W.said.press; card(); let last = 0; const mine = s, { run } = B.alone, secs = { press: .35, fire: .8, dose: 1.3 };
+  const go = t => {
+    if (s !== mine) return; if (B.alone.run !== run) { stop(); redraw(); return changed(); }       // the run it began in is over: what was moving is finished at once, and nothing more is said of the count
+    if (B.alone.ending && !s.leaving && s.clicked && !enough(pressedAt())) s.short = true;       // "I've finished" was pressed too soon. The list waits until the picture is still, and by then it may not be
+    const dt = last ? Math.min(.25, (t - last) / 1000) : 1 / 60; last = t;
+    const n = Object.keys(secs).find(q => s[q] < 1); if (n && !(s.leaving && n === 'dose')) { s[n] = calm ? 1 : Math.min(1, s[n] + dt / secs[n]); if (n === 'press' && s.press >= 1) { s.clicked = performance.now(); B.sound('click', { rate: .55 }); s.left = HOLD; bench.refresh(); changed(); } redraw(); } else if (s.leaving) return;
+    if (s.clicked && !s.leaving) { const left = s.left = to_go(); if (left > 0) { const q = W.said.count(left); if (q !== s.msg) show(q); } else if (s.dose >= 1) { s.held = true; show(W.said.held); bench.refresh(); changed(); return; } }
+    loop = requestAnimationFrame(go); }; loop = requestAnimationFrame(go);
+}
+function stop() { cancelAnimationFrame(loop); if (!s?.on) return; if (!s.clicked) { Object.assign(s, { on: false, press: 0 }); home(s.inj, SPOT.injector); return; } s.fire = 1; if (!s.leaving) { s.dose = 1; s.held = true; s.msg = W.said.held; } }       // the page is changing: what was moving is finished at once
+const to_go = (now = performance.now()) => Math.max(0, Math.ceil(HOLD - (now - s.clicked) / 1000));
+const enough = now => to_go(now) <= (B.alone.on ? 1 : 0);       // in a run no count shows, so a hold up to 1 second short counts as right
+let over = null; addEventListener('click', e => { const { ending, done } = B.alone; if (ending && done.contains(e.target) && over?.of !== ending) over = { of: ending, at: e.timeStamp }; });       // when "I've finished" was pressed, and for which finish: Tidy up calls one off, and the next has a time of its own
+const pressedAt = () => B.alone.ending && over?.of === B.alone.ending ? over.at : undefined;
+function leave() { if (s.leaving) return; s.leaving = true; s.early = !s.held && !enough(); if (s.early) bench.caution('early', ...W.caution.early(s.left), 'thigh'); else s.dose = 1; }
+const K = key => turn ? `${key} ${turn}` : key, A = (key, why = null) => ({ key: K(key), label: W.do[key], why, run: act[key] });
+const WINDOW = [48, 62], lies_at = () => s.inTube ? [s.tube.u, s.tube.v] : s.on ? [PADU, s.v] : [s.inj.u, s.inj.v], middle = ([a, b]) => { const [u, v] = lies_at(); return [u + (a + b) / 2, v]; };       // the window, along the injector
+function describe(id) {
+  if (B.apart) { const k = id.slice(5), p = PARTS[k]; return p && { name: p.name, job: p.job, info: NOTE, actions: [] }; }
+  const p = PARTS[id === 'injector' ? fine || 'body' : id], a = []; if (!p) return null; const press = () => a.push(A('press', s.inTube ? W.said.start : null));
+  if (s.on) { if (s.clicked && id !== 'tube' && id !== 'release') a.push(A('lift')); }
+  else if (id === 'thigh') press(); else if (s.inTube) a.push(A('take'));
+  else if (id === 'release') { if (s.rel.on) a.push(A('release')); }
+  else if (id === 'tube') a.push(A('back', s.used ? W.why.used : s.rel.on ? null : W.why.off));
+  else if (s.used) { if (!B.alone.on) a.push(A('renew')); } else { if (s.rel.on) a.push(A('release')); press(); if (s.rel.on) a.push(A('back')); }
+  return { name: p.name, job: p === PARTS.body && (s.on || s.used) ? '' : B.alone.on ? p.cut ?? p.job : p.job, info: id === 'injector' || id === 'thigh' && s.on ? seen(s.msg) : '', lens: id === 'injector' && (!fine || fine === 'body' || fine === 'cartridge') ? { at: B.world(...middle(WINDOW)), mm: B.inside ? 20 : 10, up: new THREE.Vector3(0, 1, 0).applyQuaternion(B.rig.quaternion) } : undefined, extra: id === 'injector' && s.used && !B.alone.on ? [W.after.call, W.after.bin].map(q => el('p', q[0])) : [], actions: a };
+}
+
+// ---- fingers ----
+const along = (x, y) => { const [du, dv] = across(x, y); return Math.abs(du) > Math.abs(dv) * 1.2 ? Math.sign(du) : 0; }, whole = () => [...DEVICE, ...(s.rel.on ? ['release'] : [])].map(k => H[k]), rest = () => { bench.refresh(); changed(); };
+function pullOut() {       // tube and injector are pulled apart, whichever way the finger goes. Let go too soon and it goes back
+  hold([...whole(), H.tube]); return { move: (x, y) => { s.out = Math.min(.6, Math.abs(across(x, y)[0]) / 60); redraw(); }, drop: () => { letGo(); if (s.out > .14) return bench.run({ run: act.take }); turn++; const a = s.out; steady(T, k => { s.out = a * (1 - k); }).then(rest); } };
+}
+// The injector under a finger. Only its orange end, pushed against the skin from in front, can fire it: push is how far it has been pushed since it came to stand squarely on the skin.
+function moveInjector() {
+  const i = s.inj; if (s.on && !s.clicked) { stop(); i.u = PADU; i.v = s.v; } const { u: u0, v: v0 } = i, was = s.on, skin = PADU - tip(), WIDE = 52; let done = false, gone = false, warned = false, beyond = false, from = null, front = u0 >= skin - 1; hold(whole()); moving = true;
+  // In a run a push that is wrong goes on the end list, so a move that only shifts the injector must not count as one. With the release on it has to go as far as fires a ready one, and straight at the thigh if it stood at the skin already. A used one is moved out of the way, and the thigh lies in that way: only one that stands at the skin already counts
+  const stood = Math.abs(v0) < FOOT.thigh[3] && u0 - skin < 6, wrongly = (push, du, dv) => push > 6 && (!B.alone.on || (s.used ? stood : push >= 8) && (!stood || Math.abs(dv) * 3 < -du));
+  return { move: (x, y) => {
+      const [du, dv] = across(x, y); if (done) { if (B.alone.on && !gone && u0 + du - skin > 8) { gone = true; bench.run({ run: pulled }); } return; } if (was) { if (du > 8) leave(); if (s.leaving) s.lift = Math.min(60, Math.max(0, du)); redraw(); return; }
+      let [u, v] = table.clear([u0 + du, v0 + dv], s.used ? FOOT.used : FOOT.injector); const deep = skin - u; s.press = 0; beyond = deep > 8 && Math.abs(v) < FOOT.thigh[3];
+      if (deep <= 0) { front = true; from = null; } else if (!front) { if (Math.abs(v) < WIDE) v = i.v < 0 ? -WIDE : WIDE; }       // beside the thigh: its side stops against it
+      else {
+        u = skin; if (Math.abs(v) >= WIDE) { front = false; u = skin - deep; from = null; } else if (Math.abs(v) >= SIDE) from = null;
+        else { from ??= Math.abs(i.v) < SIDE ? 0 : deep; const push = deep - from; if (!s.rel.on && !s.used) { s.press = Math.min(.95, Math.max(0, push) / 8); if (push >= 8) { i.u = u; i.v = v; done = true; moving = false; letGo(); fire(); return; } } else if (!warned && wrongly(push, du, dv)) { warned = true; mistake(); } }
+      } i.u = u; i.v = v; redraw(); },
+    drop: () => {
+      moving = false; if (done) return; letGo(); turn++; if (was) { if (s.leaving) return bench.run({ run: act.lift }); return rest(); }
+      if ((s.used || s.rel.on) && beyond && !warned && B.alone.on) bench.note(W.caution[s.used ? 'used' : 'release'][0], 'thigh', true); if (s.press) { s.press = 0; i.u = PADU + 4; } else if (!s.rel.on && !s.used && Math.abs(i.v) < SIDE && i.u >= PADU && i.u - PADU < 60 && u0 - i.u > 8 && u0 - i.u > Math.abs(i.v - v0)) i.u = PADU + 4;       // brought towards the thigh: it stands just off the skin, ready to be pushed on
+      i.share = table.share([i.u, i.v]); if (close()) said(W.said.push); else if (s.msg === W.said.push) s.msg = W.said.release; const t = s.tube, r = s.rel, over = () => !r.on && Math.abs(i.u - r.u) < 24 && Math.abs(i.v - r.v) < 20; if (over()) home(r, SPOT.release); if (over()) home(i, s.used ? SPOT.used : SPOT.injector);
+      if (Math.abs(i.v - t.v) < 18 && Math.abs(i.u - t.u) < 90) { const why = s.used ? W.why.used : s.rel.on ? null : W.why.off; if (!why) return bench.run({ run: act.back }); home(i, s.used ? SPOT.used : SPOT.injector); bench.note(why, 'room', true); } apartNow(); rest(); } };
+}
+// In a run, pushed on and pulled away without letting go lifts it too: at once, or as soon as it has clicked. The wait is part of the step, or a run that ends just then would not hear of it
+async function pulled() { await until(() => s.clicked || !s.on); bench.clear(); if (s.on) await act.lift(); }
+const close = () => !s.on && !s.used && !s.inTube && !s.rel.on && Math.abs(s.inj.v) < SIDE && s.inj.u - PADU < 6;       // it stands at the skin and has not fired
+function dropRelease(first) { const r = s.rel, [u, v] = lies_at(); if (Math.abs(r.u - u) < 24 && Math.abs(r.v - v) < 20) { home(r, SPOT.release); if (!first) wrong('refit', 'room'); } rest(); }       // it never goes back on
+const touched = ({ id, point }) => id === 'injector' && !B.apart && s.rel.on && !s.inTube && B.rig.worldToLocal(point.clone()).x - s.inj.u > FOOT.release[0] ? 'release' : id;       // the clear end of the body stands round the blue release, so a finger there means the release
+let grip = null, down = [0, 0]; addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true); addEventListener('pointermove', e => {       // held down, then drawn away without letting go: that lifts it too, early or not
+  if (!grip || !s.on || s.leaving) return; const [x, y] = grip, k = B.stage.scale(); if (across((e.clientX - x) / k, (y - e.clientY) / k)[0] > 8) { grip = null; bench.run({ run: act.lift }); } });
+function grab(hit) {
+  const id = touched(hit); if (id === 'thigh') return { look: true }; if (s.on && id === 'injector' && s.clicked && !s.held) return { free: moveInjector, hold: on => { grip = on ? down : null; if (on) show(s.msg); } }; if (s.inTube) return { free: (x, y) => along(x, y) ? pullOut() : carry(s.tube, FOOT.tube, [...whole(), H.tube], rest) };
+  if (id === 'tube') return { free: () => carry(s.tube, FOOT.tube, [H.tube], () => { apartNow(); rest(); }) }; const r = s.rel;
+  if (id === 'release' && !(r.on && s.on)) return { free: (x, y) => { if (!r.on) return carry(r, FOOT.release, [H.release], () => dropRelease()); if (along(x, y) < 0) return moveInjector(); const { u, v } = s.inj; Object.assign(r, { on: false, u, v }); return carry(r, FOOT.release, [H.release], () => { said(W.said.release); dropRelease(true); }); } };
+  return { free: moveInjector };
+}
+const tapped = hit => { const k = mainOf(hit.mesh); if (B.apart) return `part:${k}`; const id = touched(hit); fine = id === 'injector' ? k : null; return id; };
+
+// ---- the guided tour: which step comes next, read from the table ----
+const next = () => {
+  const q = (id, part, phase, say, why, run = act[id]) => ({ id, part, key: K(id), phase, do: say, why, run, ...B.alone.on && STEPS[id] }), A = W.after; if (s.used && B.alone.on) return null;       // in a run nothing is left once it has been used: the four things to do after it are on the end list
+  if (s.used) return [q('call', 'injector', 3, A.call[0], s.early ? A.early : A.call[1], read), q('lie', 'injector', 3, ...A.lie, read), q('time', 'injector', 3, ...A.time, read), q('bin', 'injector', 3, ...A.bin, read)][s.after] || null;
+  return s.inTube ? q('take', 'tube', 0, W.do.take + '.', W.said.start) : s.rel.on ? q('release', 'release', 0, W.do.release + '.', W.said.take) : !s.on ? close() ? q('press', 'injector', 1, W.said.push, '') : q('press', 'injector', 1, W.do.press + '.', W.said.release)
+    : !s.held && !s.leaving ? q('hold', 'injector', 1, W.hold, '', async () => { while (s.on && !s.held) await new Promise(r => setTimeout(r, 60)); }) : q('lift', 'injector', 2, W.do.lift + '.', W.said.held);
+};
+const read = () => { s.after++; };       // a step to read, not to do on the table
+
+// ---- touch marks, in the leaflet's order, and always one at a time: each stands high on the injector, away from the needle end and the window ----
+const aim = (u, v) => Math.abs(v) < SIDE ? -1 : u < PADU + 4 ? 1 : [Math.min(-1, PADU + 4 - u), -v];       // to the middle of the thigh; from beside it, first back out in front
+function marks() {
+  const [u, v] = lies_at(), m = (id, sign, along, way, key) => [{ id, sign, at: [u + along, v], to: way && (Array.isArray(way) ? way : [way, 0]), key: K(key) }];
+  return s.used ? m('injector', 'tap', 98, 0, 'renew') : s.inTube ? m('tube', 'swipe', 92, 1, 'take') : s.rel.on ? m('release', 'swipe', 131, 1, 'release') : !s.on ? m('injector', 'swipe', 92, aim(u, v), 'press') : !s.clicked ? [] : s.held ? m('injector', 'swipe', 92, 1, 'lift') : m('injector', 'hold', 100, 0, 'hold');
+}
+
+// ---- "Try it without help": what counts, and why, is in the private device notes ----
+// The bench just before a step, for "Show me this step"
+const before = id => () => { Object.assign(s, { inTube: false, out: 1, msg: W.said.take }); if (id === 'release') return; s.rel.on = false; s.msg = W.said.release; if (id === 'hold') fire(); };
+const step = (id, missed) => ({ id, tour: id, ...STEPS[id], missed, before: before(id) });
+// For the tests: a button on a part's card, with the card open as a student has it; a wait for the page's own clock; and a real drag (B.finger in learning.js) from the injector's body or the blue release, from place to place,
+// each [along, across] in mm from there. A place may also be something to wait for with the finger still down
+const frame = () => new Promise(requestAnimationFrame), until = async done => { while (!done()) await frame(); }, clicked = () => until(() => s.clicked || !s.on);
+const tap = (id, key) => async () => { bench.pick(id); const a = describe(id).actions.find(q => q.key.split(' ')[0] === key); if (!a) throw new Error(`the card of ${id} has no ${key}`); await bench.run(a, false, id); if (bench.picked && bench.picked !== id) throw new Error(`${key}: the card of ${bench.picked} opened by itself`); };
+const drag = (id, ...way) => () => {
+  let o; const at = ([a, b]) => B.px([o[0] + a, o[1] + b]); return B.finger(id, () => { const [u, v] = lies_at(); o = id === 'release' ? [s.rel.u + 138, s.rel.v] : [u + 70, v]; return at([0, 0]); }, way.map(go => async from => { const to = await go(); return to && at(to).map((p, i) => p - from[i]); }), { steps: 20, soon: true });       // soon: the count draws all the time
+};
+// The hold, ended just so many seconds after the click, however slow the machine: the page's clock stands still from the press until the lift is judged. "I've finished" is timed by the click on it, so there the hold's start is moved instead
+const held = (sec, lift) => async () => {
+  let now = performance.now(); performance.now = () => now; try {
+    await tap('thigh', 'press')(); await clicked(); now = s.clicked + sec * 1000; await frame(); await frame(); if (lift) { const up = tap('injector', 'lift')(); await until(() => s.leaving); delete performance.now; return await up; }
+  } finally { delete performance.now; } s.clicked = performance.now() - sec * 1000; B.alone.done.click();
+};
+
+const takes = id => id !== 'injector' || !moving || s.used || s.on ? [] : [s.rel.on ? 'tube' : 'thigh'], read_only = () => { const [u, v] = lies_at(); return [[u + WINDOW[0], u + WINDOW[1], v - 7, v + 7]]; };
+if (location.hash === '#test') window.__pen = { get s() { return s; }, ...B, spot: SPOT, H, piece, works };
+B.start({
+  spots, reset: () => { s = fresh(); fine = null; swap(); }, stop, lay, pieces, describe, grab, tapped, next, begin: () => { if (s.used && s.after > 3) renew(); }, marks, takes, read: read_only, inside: { cut: () => [] },       // the model has its own cut halves, which pose() shows
+ 
+  nodes: id => B.apart ? H[id.slice(5)].children.slice(0, 1) : id === 'injector' ? [piece.body, piece.body_cut, piece.label, piece.label_cut, piece.pack, piece.pack_cut, piece.cover, piece.cover_cut] : id === 'room' ? [room] : H[id] ? [H[id]] : [],
+  parts: () => B.apart ? [...Object.keys(LAID), 'thigh'].map(k => [`part:${k}`, PARTS[k].name]) : [['tube', PARTS.tube.name], ['injector', PARTS.body.name], ['release', PARTS.release.name], ['thigh', PARTS.thigh.name]],
+  loose: () => [{ it: s.tube, foot: FOOT.tube, home: SPOT.tube }, ...(s.inTube || s.on ? [] : [{ it: s.inj, foot: s.used ? FOOT.used : FOOT.injector, home: s.used ? SPOT.used : SPOT.injector }]), ...(s.rel.on ? [] : [{ it: s.rel, foot: FOOT.release, home: SPOT.release }])],
+  ground: () => [lies([PADU, 0], FOOT.thigh)], keep: () => ['thigh'], hint: () => table.upright ? [PADU + 192, 0] : [PADU, -table.side],
+  labels: () => [{ id: 'thigh', text: W.where, at: table.upright ? [PADU - 36, 0] : [PADU - 18, -38], side: [0, -1] }],
+  alone: {
+    task: W.run.task, given: () => s.clicked > 0, shows: text => [W.said.start, W.said.take, W.cut.release, W.said.press, W.cut.click, W.said.lift].includes(text),
+    steps: [
+      step('release', () => s.rel.on),
+      step('press', () => !s.clicked),
+      step('hold', () => !s.clicked || s.short || (s.leaving ? s.early : !s.held && !enough(pressedAt())))       // the last: finished while it still counts, with nothing left to wait for
+    ],
+    slips: { release: 'release', refit: 'release', used: 'press', early: 'hold' }, tries: {},
+    afterHeading: W.run.after, after: ['call', 'lie', 'time', 'bin'].map(k => ({ do: W.after[k][0], why: W.after[k][1] })),
+    act: {
+      take: tap('tube', 'take'), release: tap('release', 'release'), press: async () => { await tap('thigh', 'press')(); await clicked(); }, lift: tap('injector', 'lift'), hold: () => new Promise(r => setTimeout(r, 1000 * HOLD + 400)), finishTidy: async () => { for (const e of [B.alone.done, document.querySelector('#tidy'), B.alone.done]) e.click(); while (B.alone.ending) await new Promise(requestAnimationFrame); }, lift2: held(2.05, true), liftUnder2: held(1.95, true), finish2: held(2.05), finishUnder2: held(1.95), slow: async () => { const end = performance.now() + 4000, go = () => { redraw(); if (performance.now() < end) requestAnimationFrame(go); }; go(); await new Promise(r => setTimeout(r, 200)); }, help: () => B.alone.stuck(),
+      near: drag('injector', () => [PADU + 10 - s.inj.u, 0]), push: async () => { await drag('injector', () => [PADU - tip() - 12 - s.inj.u, 0])(); await clicked(); }, pull: drag('injector', () => [60, 0]), aside: drag('injector', () => [-87, -48]), partway: drag('injector', () => [PADU - tip() - 7 - s.inj.u, 0]), refit: drag('release', () => [s.inj.u - s.rel.u, s.inj.v - s.rel.v]),
+      shift: drag('injector', () => [-18, 0]), across: drag('injector', () => [0, -26]), slant: drag('injector', () => [-74, 26]),       // 18 mm is about 40 px on a phone
+      jab: drag('injector', () => [-87, 0], clicked, () => [0, 0]), dab: drag('injector', () => [-87, 0], () => [0, 0]), drift: drag('injector', () => [-87, 0], clicked, () => [6 - HANG, 0]),       // pushed on and pulled away in one movement, after the click and before it; and a finger that only drifts back, to 6 mm off the skin
+      askew: drag('injector', () => [-30, -12]), along: drag('injector', () => [-5, -20]),       // from the skin: pushed on, but 22 degrees off straight; and moved along it
+      edge: drag('injector', () => [PADU + 3 - s.inj.u, -30 - s.inj.v]), lineUp: drag('injector', () => [-13, 30]),       // stood at the skin near the thigh's edge, and from there lined up with the middle
+      refused: () => { if (!document.querySelector('.note.plain')) throw new Error('nothing is said'); }, silent: () => { const n = document.querySelector('.note'); if (n) throw new Error(`it says: ${n.innerText}`); }
+    }
+  },
+  colours: [{ name: 'Label colour', value: '#b1bac0', paint: labels }]       // the label only: the blue release and the orange end never change
+});
+</script>
+</html>

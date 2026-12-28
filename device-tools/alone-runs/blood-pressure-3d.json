@@ -1,0 +1,171 @@
+{
+  "heading": "9. Blood pressure monitor",
+  "right": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "start"],
+  "early": ["plugIn", "putOn", "gap", "turn", "wrapSnug"],
+  "after": ["Get ready first."],
+  "fixed": {"step": "plugIn", "run": ["putOn", "gap", "turn", "wrapSnug", "start", "off", "plugIn", "start"]},
+  "leaveOut": {
+    "plugIn": {
+      "run": ["putOn", "gap", "turn", "wrapSnug"],
+      "list": [["plugIn", "Plug the tube into the monitor."], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "putOn": {
+      "run": ["plugIn"],
+      "list": [["putOn", "Put the cuff on the bare upper arm."], ["place", "Slide the cuff to two fingers above the bend of the elbow. Turn the cuff until its mark meets the red artery line."], ["wrap", "Wrap the cuff snugly."], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "place": {
+      "run": ["plugIn", "putOn", "wrapSnug"],
+      "list": [["place", "Slide the cuff to two fingers above the bend of the elbow. Turn the cuff until its mark meets the red artery line."], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "wrap": {
+      "run": ["plugIn", "putOn", "gap", "turn"],
+      "list": [["wrap", "Wrap the cuff snugly."], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "rest": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "hang"],
+      "list": [["rest", "Rest the arm on the table."], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "start": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug"],
+      "list": [["start", "Press START/STOP. Stay still and do not talk."]]
+    }
+  },
+  "extra": {
+    "nothing done at all": {
+      "run": [],
+      "list": [["plugIn", "Plug the tube into the monitor."], ["putOn", "Put the cuff on the bare upper arm."], ["place", "Slide the cuff to two fingers above the bend of the elbow. Turn the cuff until its mark meets the red artery line."], ["wrap", "Wrap the cuff snugly."], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "all done well by hand: every part dragged, and a tap on START/STOP": {
+      "run": ["plugByHand", "cuffByHand", "gapByHand", "silent", "turnByHand", "silent", "wrapByHand", "startByHand", "reading"],
+      "list": []
+    },
+    "one finger above the elbow counts as right": {
+      "run": ["plugIn", "putOn", "gap", "gapOne", "turn", "wrapSnug", "start"],
+      "list": []
+    },
+    "wrapped first, and put in its place afterwards": {
+      "run": ["plugIn", "putOn", "wrapSnug", "gap", "turn", "start"],
+      "list": []
+    },
+    "started with the plug out, and left at that": {
+      "run": ["putOn", "gap", "turn", "wrapSnug", "start", "refused"],
+      "list": [["plugIn", "E1: the plug is out"], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "started with nothing on the arm, then all done well": {
+      "run": ["plugIn", "startByHand", "refused", "off", "putOn", "gap", "turn", "wrapSnug", "start"],
+      "list": [["putOn", "E1: no cuff on the arm"]]
+    },
+    "started with the cuff still open, then all done well": {
+      "run": ["plugIn", "putOn", "gap", "turn", "start", "refused", "off", "wrapSnug", "start"],
+      "list": [["wrap", "E1: the cuff is not wrapped"]]
+    },
+    "started with the plug out and nothing on the arm: the plug is told, the rest is missed": {
+      "run": ["start"],
+      "list": [["plugIn", "E1: the plug is out"], ["putOn", "Put the cuff on the bare upper arm."], ["place", "Slide the cuff to two fingers above the bend of the elbow. Turn the cuff until its mark meets the red artery line."], ["wrap", "Wrap the cuff snugly."], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "started with the cuff open and the card shut: it does not open by itself on the error": {
+      "run": ["plugIn", "putOn", "gap", "turn", "startOnly", "shut", "untilDone", "refused", "noCard", "off", "wrapSnug", "start"],
+      "list": [["wrap", "E1: the cuff is not wrapped"]]
+    },
+    "a reading with a loose cuff": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapLoose", "start", "reading"],
+      "list": [["wrap", "The cuff is loose"]]
+    },
+    "a reading with a loose cuff, then pulled tight and measured again": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapLoose", "start", "off", "tighten", "start"],
+      "list": [["wrap", "The cuff is loose"]]
+    },
+    "a loose cuff, and no reading": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapLoose"],
+      "list": [["wrap", "Wrap the cuff snugly."], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "a reading with the cuff where it was put on, too far up and turned": {
+      "run": ["plugIn", "putOn", "wrapSnug", "start", "reading"],
+      "list": [["place", "Cuff too far up the arm"], ["place", "Cuff mark off the artery line"]]
+    },
+    "a reading with the cuff too far up": {
+      "run": ["plugIn", "putOn", "turn", "wrapSnug", "start"],
+      "list": [["place", "Cuff too far up the arm"]]
+    },
+    "a reading with the mark off the line": {
+      "run": ["plugIn", "putOn", "gap", "wrapSnug", "start"],
+      "list": [["place", "Cuff mark off the artery line"]]
+    },
+    "a reading with the arm hanging": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "hang", "start", "reading"],
+      "list": [["rest", "Arm too low: reads too high"]]
+    },
+    "the arm let down and brought back up before the reading": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "hangByHand", "restByHand", "start"],
+      "list": []
+    },
+    "a reading with everything wrong at once: each stands by itself": {
+      "run": ["plugIn", "putOn", "wrapLoose", "hang", "start"],
+      "list": [["rest", "Arm too low: reads too high"], ["wrap", "The cuff is loose"], ["place", "Cuff too far up the arm"], ["place", "Cuff mark off the artery line"]]
+    },
+    "talking during the measurement, and left at that": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "startOnly", "talk"],
+      "list": [["start", "E4: talking during the measurement"]]
+    },
+    "a good reading, then talking during a second one": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "start", "off", "startOnly", "talk"],
+      "list": [["start", "E4: talking during the measurement"]]
+    },
+    "stopped before the reading came up": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "startOnly", "stop"],
+      "list": [["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "finished while it still measured, though the reading would have come up during the wait": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "startOnly", "sixSeconds"],
+      "list": [["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "a good reading, then all taken off again and the arm let down": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "start", "off", "hang", "takeOff", "unplug"],
+      "list": []
+    },
+    "a good reading, and finished during a second one": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "start", "off", "startOnly"],
+      "list": []
+    },
+    "everything moved about the table first, then all done well": {
+      "run": ["moveMonitor", "movePlug", "moveCuff", "silent", "plugIn", "putOn", "gap", "turn", "wrapSnug", "start"],
+      "list": []
+    },
+    "let go beside its place: the finger is on the arm, and that counts": {
+      "run": ["plugIn", "cuffByEdge", "gap", "turn", "wrapSnug", "start"],
+      "list": []
+    },
+    "what will not go says so, and is not listed": {
+      "run": ["pullTube", "plugIn", "pullTube", "refused", "putOn", "armDown", "refused", "gap", "turn", "wrapSnug", "armAcross", "refused", "startOnly", "moveMonitor", "refused", "untilDone"],
+      "list": []
+    },
+    "the cards and the notes give no step away": {
+      "run": ["cards", "plugIn", "says plugged", "cards", "putOn", "says onArm", "gap", "turn", "wrapSnug", "says snug", "startOnly", "says running", "cards", "untilLetting", "says letting", "untilDone", "reading", "cards"],
+      "list": []
+    },
+    "Tidy up while it measures, after a mistake, then all done well": {
+      "run": ["plugIn", "putOn", "wrapLoose", "startOnly", "tidy", "plugIn", "putOn", "gap", "turn", "wrapSnug", "start"],
+      "list": []
+    },
+    "I've finished, called off by Tidy up while it measures, then all done well": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "startOnly", "finishTidy", "plugIn", "putOn", "gap", "turn", "wrapSnug", "start"],
+      "list": []
+    },
+    "help asked for at each step, and after the reading": {
+      "run": ["help", "plugIn", "help", "putOn", "help", "gap", "help", "turn", "help", "wrapSnug", "help", "start", "help", "saysDone"],
+      "list": [["plugIn", "Plug the tube into the monitor."], ["putOn", "Put the cuff on the bare upper arm."], ["place", "Slide the cuff to two fingers above the bend of the elbow."], ["wrap", "Wrap the cuff snugly."], ["start", "Press START/STOP. Stay still and do not talk."]]
+    },
+    "help asked for with the arm hanging": {
+      "run": ["plugIn", "putOn", "gap", "turn", "wrapSnug", "hang", "help", "rest", "start"],
+      "list": [["rest", "Rest the arm on the table."]]
+    },
+    "help asked for on an error": {
+      "run": ["putOn", "gap", "turn", "wrapSnug", "start", "help", "off", "plugIn", "start"],
+      "list": [["plugIn", "E1: the plug is out"], [null, "Press START/STOP to turn the monitor off."]]
+    },
+    "help asked for with only the mark left to turn": {
+      "run": ["plugIn", "putOn", "gap", "help", "turn", "wrapSnug", "start"],
+      "list": [["place", "Turn the cuff until its mark meets the red artery line."]]
+    }
+  }
+}

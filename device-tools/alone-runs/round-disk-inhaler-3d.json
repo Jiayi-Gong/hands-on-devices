@@ -1,0 +1,149 @@
+{
+  "heading": "2. Round disk inhaler",
+  "right": ["open", "slide", "out", "in", "shut"],
+  "early": ["open", "slide", "out"],
+  "fixed": {
+    "step": "in",
+    "run": ["open", "slide", "out", "shut", "open", "slide", "out", "in", "shut"]
+  },
+  "leaveOut": {
+    "slide": {
+      "run": ["open"],
+      "list": [["slide", "Slide the lever all the way, once."], ["out", "Breathe out, away from the inhaler."], ["in", "Put your lips round the mouthpiece. Take a deep, strong breath in."]]
+    },
+    "out": {
+      "run": ["open", "slide"],
+      "list": [["out", "Breathe out, away from the inhaler."], ["in", "Put your lips round the mouthpiece. Take a deep, strong breath in."]]
+    },
+    "in": {
+      "run": ["open", "slide", "out"],
+      "list": [["in", "Put your lips round the mouthpiece. Take a deep, strong breath in."]]
+    }
+  },
+  "extra": {
+    "all done well, and the inhaler left open": {
+      "run": ["open", "slide", "out", "in"],
+      "list": []
+    },
+    "all done well, the grip and the lever moved by the finger": {
+      "run": ["dragOpen", "dragSlide", "out", "in", "dragShut"],
+      "list": []
+    },
+    "never breathed out": {
+      "run": ["open", "slide", "in", "shut"],
+      "list": [["out", "You breathed in without breathing out first."]]
+    },
+    "breathed in before sliding the lever, then all done well": {
+      "run": ["open", "in", "slide", "out", "in", "shut"],
+      "list": [["slide", "You tried to breathe in before sliding the lever."]]
+    },
+    "breathed in before sliding the lever, and left at that": {
+      "run": ["open", "in"],
+      "list": [["slide", "Slide the lever all the way, once."], ["out", "Breathe out, away from the inhaler."], ["in", "Put your lips round the mouthpiece. Take a deep, strong breath in."]]
+    },
+    "breathed in after a part slide that went back, then all done well": {
+      "run": ["open", "dragSlidePart", "in", "dragSlide", "out", "in"],
+      "list": [["slide", "You tried to breathe in before sliding the lever."]]
+    },
+    "breathed out too soon, which is no mistake, then all done well": {
+      "run": ["open", "out", "slide", "out", "in", "shut"],
+      "list": []
+    },
+    "breathed in and out again after the dose": {
+      "run": ["open", "slide", "out", "in", "in", "out", "in"],
+      "list": []
+    },
+    "the lever slid twice before breathing in": {
+      "run": ["open", "slide", "back", "slide", "out", "in", "shut"],
+      "list": [["slide", "You slid the lever again before breathing in the loaded dose."]]
+    },
+    "the lever slid twice by the finger before breathing in": {
+      "run": ["open", "dragSlide", "dragBack", "dragSlide", "out", "in"],
+      "list": [["slide", "You slid the lever again before breathing in the loaded dose."]]
+    },
+    "breathed out, the lever slid again, then breathed in": {
+      "run": ["open", "slide", "out", "back", "slide", "in", "shut"],
+      "list": [["slide", "You slid the lever again before breathing in the loaded dose."]]
+    },
+    "the lever brought back, and a try to breathe in": {
+      "run": ["open", "slide", "out", "back", "in", "slide", "in"],
+      "list": [["slide", "You slid the lever again before breathing in the loaded dose."]]
+    },
+    "one dose, then the lever slid again without shutting it": {
+      "run": ["open", "slide", "out", "in", "back", "slide"],
+      "list": [["slide", "You slid the lever again without shutting the inhaler first."]]
+    },
+    "shut with the dose ready, and left at that": {
+      "run": ["open", "slide", "shut"],
+      "list": [["in", "You shut the inhaler with a dose ready."], ["out", "Breathe out, away from the inhaler."]]
+    },
+    "shut with the dose ready, opened, and breathed in with no new slide": {
+      "run": ["open", "slide", "out", "dragShut", "open", "in"],
+      "list": [["in", "You shut the inhaler with a dose ready."]]
+    },
+    "breathed out, shut and loaded again, then breathed in": {
+      "run": ["open", "slide", "out", "shut", "open", "slide", "in", "shut"],
+      "list": [["in", "You shut the inhaler with a dose ready."]]
+    },
+    "a second dose at once": {
+      "run": ["open", "slide", "out", "in", "shut", "open", "slide", "out", "in", "shut"],
+      "list": [["in", "You took another dose without waiting 30 seconds."]]
+    },
+    "a second dose at once, without breathing out": {
+      "run": ["open", "slide", "out", "in", "shut", "open", "slide", "in"],
+      "list": [["out", "You breathed in without breathing out first."], ["in", "You took another dose without waiting 30 seconds."]]
+    },
+    "a second dose, half a minute later": {
+      "run": ["open", "slide", "out", "in", "halfMinute", "shut", "open", "slide", "out", "in", "shut"],
+      "list": [["in", "You took 2 doses."]]
+    },
+    "a second dose, half a minute later, without breathing out": {
+      "run": ["open", "slide", "out", "in", "halfMinute", "shut", "open", "slide", "in"],
+      "list": [["out", "You breathed in without breathing out first."], ["in", "You took 2 doses."]]
+    },
+    "shut with the dose ready, then two doses half a minute apart": {
+      "run": ["open", "slide", "shut", "open", "slide", "out", "in", "halfMinute", "shut", "open", "slide", "out", "in"],
+      "list": [["in", "You shut the inhaler with a dose ready."], ["in", "You took 2 doses."]]
+    },
+    "shut with the dose ready, then a second dose at once": {
+      "run": ["open", "slide", "shut", "open", "slide", "out", "in", "shut", "open", "slide", "out", "in"],
+      "list": [["in", "You shut the inhaler with a dose ready."], ["in", "You took another dose without waiting 30 seconds."]]
+    },
+    "breathed out, the lever slid again, and Stuck? Show me": {
+      "run": ["open", "slide", "out", "back", "slide", "stuck", "in", "shut"],
+      "list": [["slide", "You slid the lever again before breathing in the loaded dose."], ["in", "Put your lips round the mouthpiece. Take a deep, strong breath in."]]
+    },
+    "one dose, and a second one left ready": {
+      "run": ["open", "slide", "out", "in", "shut", "open", "slide", "stuck"],
+      "list": []
+    },
+    "the grip and the lever moved part of the way only, and back": {
+      "run": ["dragOpenPart", "open", "dragSlidePart", "slide", "dragShutPart", "out", "in", "shut"],
+      "list": []
+    },
+    "the inhaler moved about the table before each step": {
+      "run": ["bodyDown", "open", "bodyDown", "slide", "bodyDown", "out", "bodyDown", "in", "bodyDown", "shut"],
+      "list": []
+    },
+    "Stuck? Show me before each step, and once more when all is done": {
+      "run": ["open", "stuck", "slide", "stuck", "out", "stuck", "in", "shut", "stuck"],
+      "list": [["slide", "Slide the lever all the way, once."], ["out", "Breathe out, away from the inhaler."], ["in", "Put your lips round the mouthpiece. Take a deep, strong breath in."]]
+    },
+    "Stuck? Show me after the dose, with the inhaler still open": {
+      "run": ["open", "slide", "out", "in", "stuck", "shut"],
+      "list": [[null, "Push the thumb grip back to shut the inhaler."]]
+    },
+    "I've finished pressed during the breath in": {
+      "run": ["open", "slide", "out", "inAndFinish"],
+      "list": []
+    },
+    "I've finished pressed during a breath in without breathing out": {
+      "run": ["open", "slide", "inAndFinish"],
+      "list": [["out", "You breathed in without breathing out first."]]
+    },
+    "a second dose, then Try again and nothing done": {
+      "run": ["open", "slide", "out", "in", "shut", "open", "slide", "out", "in", "shut", "again"],
+      "list": [["slide", "Slide the lever all the way, once."], ["out", "Breathe out, away from the inhaler."], ["in", "Put your lips round the mouthpiece. Take a deep, strong breath in."]]
+    }
+  }
+}

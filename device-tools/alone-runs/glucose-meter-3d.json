@@ -1,0 +1,190 @@
+{
+  "heading": "5. Blood glucose meter",
+  "right": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+  "early": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift"],
+  "fixed": {"step": "load", "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "cock", "toFinger", "release", "pricked", "lift", "tipOff", "ejectLancet"]},
+  "leaveOut": {
+    "load": {
+      "run": ["wash"],
+      "list": [["load", "Push a new lancet firmly into the holder."], ["toDrop", "Hold the strip upright to the drop until the meter beeps."], ["count", "Wait while the meter counts down from 5 to 1."], ["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "toDrop": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "tipOff", "ejectLancet"],
+      "list": [["toDrop", "Hold the strip upright to the drop until the meter beeps."], ["count", "Wait while the meter counts down from 5 to 1."]]
+    },
+    "count": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "down", "stripAwayByHand", "tipOff", "ejectLancet"],
+      "list": [["count", "Wait while the meter counts down from 5 to 1."]]
+    },
+    "ejectLancet": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip"],
+      "list": [["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "wash": {
+      "run": ["tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": [["wash", "Wash hands and the finger with soap and warm water.", "advice"]]
+    }
+  },
+  "extra": {
+    "nothing done at all": {
+      "run": [],
+      "list": [["load", "Push a new lancet firmly into the holder."], ["toDrop", "Hold the strip upright to the drop until the meter beeps."], ["count", "Wait while the meter counts down from 5 to 1."], ["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "all done well, every part moved by hand": {
+      "run": ["wash", "tipByHand", "lancetByHand", "diskByHand", "tipBackByHand", "barrelByHand", "stripOut", "stripByHand", "deviceByHand", "release", "liftByHand", "meterByHand", "count", "downByHand", "stripAwayByHand", "tipByHand", "sharpsByHand"],
+      "list": []
+    },
+    "a used lancet fired again, and left in the device": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "cock", "toFinger", "release", "pricked", "lift"],
+      "list": [["load", "This lancet has already been used."], ["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "a used lancet fired again for a second whole test, then thrown away": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "cock", "toFinger", "release", "pricked", "lift", "stripOut", "stripIn", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": [["load", "This lancet has already been used."]]
+    },
+    "a second whole test with a new lancet, and no second wash": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": []
+    },
+    "the strip thrown away during the count, then a whole test with a new lancet": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "down", "stripAwayByHand", "tipOff", "ejectLancet", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": []
+    },
+    "a second whole test with a new lancet, whose used lancet is left in the device": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip"],
+      "list": [["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "the device held against the finger with its tip off: it is refused, and not listed": {
+      "run": ["wash", "tipOff", "load", "toFinger", "refused", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": []
+    },
+    "all done well, then a new lancet put in and left there": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet", "load"],
+      "list": []
+    },
+    "a new lancet put in the sharps bin, and left at that": {
+      "run": ["wash", "tipOff", "load", "sharpsByHand"],
+      "list": [["load", "Push a new lancet firmly into the holder."], ["toDrop", "Hold the strip upright to the drop until the meter beeps."], ["count", "Wait while the meter counts down from 5 to 1."], ["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "finished while it counts": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop"],
+      "list": [["count", "Wait while the meter counts down from 5 to 1."], ["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "finished while the strip fills": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDropAndFinish"],
+      "list": [["count", "Wait while the meter counts down from 5 to 1."], ["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "finished in the last second, on a phone whose picture is still moving when the reading comes": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "to1", "slow"],
+      "list": [["count", "Wait while the meter counts down from 5 to 1."], ["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "washed after the prick": {
+      "run": ["tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "wash", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": [["wash", "Wash hands and the finger with soap and warm water.", "advice"]]
+    },
+    "the fingertip tapped: its card opens and nothing is washed": {
+      "run": ["tapFinger", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": [["wash", "Wash hands and the finger with soap and warm water.", "advice"]]
+    },
+    "the fingertip tapped, then washed from its card, and tapped again at the end": {
+      "run": ["tapFinger", "wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet", "tapFinger"],
+      "list": []
+    },
+    "the empty device held against the finger, then all done well": {
+      "run": ["wash", "toFinger", "refused", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": [["load", "You tried to use the lancing device with no lancet in it."]]
+    },
+    "the empty device taken to the finger by hand, twice, then all done well": {
+      "run": ["wash", "deviceByHand", "refused", "deviceByHand", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": [["load", "You tried to use the lancing device with no lancet in it."]]
+    },
+    "the empty device taken to both bins: it is refused, and not listed": {
+      "run": ["wash", "sharpsByHand", "refused", "rubbishByHand", "refused", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet", "sharpsByHand", "refused", "rubbishByHand", "refused"],
+      "list": []
+    },
+    "the disk put back on the used lancet, then all done well": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "diskBack", "refused", "ejectLancet"],
+      "list": [["ejectLancet", "You tried to put the disk back on the used lancet."]]
+    },
+    "the disk put back on the used lancet, which is then left there": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "diskBack"],
+      "list": [["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "the disk put back on a new lancet, or let go over the far end of the device: it is refused, and not listed": {
+      "run": ["wash", "tipOff", "load", "diskOff", "diskBack", "refused", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "diskFarEnd", "refused", "ejectLancet"],
+      "list": []
+    },
+    "the used lancet taken to the rubbish bin, then to the sharps bin": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "rubbishByHand", "refused", "sharpsByHand"],
+      "list": [["ejectLancet", "You tried to put the lancet in the rubbish bin."]]
+    },
+    "the used lancet taken to the rubbish bin with the tip on, and left at that": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "rubbishByHand", "refused"],
+      "list": [["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "a new lancet in the device taken to the rubbish bin, then all done well": {
+      "run": ["wash", "tipOff", "load", "rubbishByHand", "refused", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": [["ejectLancet", "You tried to put the lancet in the rubbish bin."]]
+    },
+    "the end with the lancet held over the sharps bin, wherever the finger is": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "lancetOverSharps"],
+      "list": []
+    },
+    "the lancet held a little beside the middle of the sharps bin, with the finger over the rubbish bin on a phone": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "lancetBesideSharps"],
+      "list": []
+    },
+    "a new lancet's point taken to the fingertip, wherever the device is held": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "pointOnFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": []
+    },
+    "a new lancet with its tip off, the device held near its far end and the hand let go on the fingertip: it is refused, and the lancet stays in": {
+      "run": ["wash", "tipOff", "load", "deviceByTail", "refused", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "deviceByTail", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": []
+    },
+    "a used lancet's point taken to the fingertip again with the tip on": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "cock", "noseOnFinger", "release", "pricked", "lift", "tipOff", "ejectLancet"],
+      "list": [["load", "This lancet has already been used."]]
+    },
+    "the empty device's nose taken to the fingertip": {
+      "run": ["wash", "noseOnFinger", "refused", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": [["load", "You tried to use the lancing device with no lancet in it."]]
+    },
+    "the empty device moved over the fingertip while clearing up: it is not listed": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet", "tipOn", "noseOnFinger"],
+      "list": []
+    },
+    "the strip end of the meter held over the rubbish bin: the used strip goes in": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "stripOverRubbish", "stripGone", "tipOff", "ejectLancet"],
+      "list": []
+    },
+    "the meter let go with the hand on the left of the finger, its strip end over the rubbish bin on a phone: it goes to the drop": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "meterFingerLeft", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": []
+    },
+    "the used lancet let go with the hand on the right edge of the sharps bin, close to the rubbish bin on a phone": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "sharpsRightEdge"],
+      "list": []
+    },
+    "the used lancet taken to the rubbish bin, hand and point both on it, then to the sharps bin": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "usedToRubbish", "refused", "sharpsByHand"],
+      "list": [["ejectLancet", "You tried to put the lancet in the rubbish bin."]]
+    },
+    "a lancet and a strip taken straight to the finger: it is refused, and not listed": {
+      "run": ["wash", "lancetToFinger", "refused", "stripOut", "stripToFinger", "refused", "tipOff", "load", "diskOff", "tipOn", "cock", "stripIn", "toFinger", "release", "lift", "toDrop", "count", "down", "ejectStrip", "tipOff", "ejectLancet"],
+      "list": []
+    },
+    "parts only shifted a little, then all done well": {
+      "run": ["shiftDevice", "silent", "wash", "shiftDevice", "tipOff", "load", "shiftDevice", "diskOff", "shiftDisk", "tipOn", "cock", "stripOut", "stripIn", "shiftMeter", "toFinger", "release", "lift", "shiftDevice", "toDrop", "down", "shiftMeter", "count", "ejectStrip", "tipOff", "shiftDevice", "shiftDisk", "ejectLancet", "shiftDevice"],
+      "list": []
+    },
+    "help asked for at every step that counts, and at the end": {
+      "run": ["help", "wash", "tipOff", "help", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "help", "toDrop", "help", "count", "down", "ejectStrip", "tipOff", "help", "ejectLancet", "help"],
+      "list": [["wash", "Wash hands and the finger with soap and warm water."], ["load", "Push a new lancet firmly into the holder."], ["toDrop", "Hold the strip upright to the drop until the meter beeps."], ["count", "Wait while the meter counts down from 5 to 1."], ["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    },
+    "a new run begun while the old one counts": {
+      "run": ["wash", "tipOff", "load", "diskOff", "tipOn", "cock", "stripOut", "stripIn", "toFinger", "release", "lift", "toDrop", "again", "sixSeconds", "silent"],
+      "list": [["load", "Push a new lancet firmly into the holder."], ["toDrop", "Hold the strip upright to the drop until the meter beeps."], ["count", "Wait while the meter counts down from 5 to 1."], ["ejectLancet", "Push the lancet ejector forward with the thumb."]]
+    }
+  }
+}

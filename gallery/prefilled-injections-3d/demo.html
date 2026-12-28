@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prefilled syringe and pen, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+  .bubble .row button.small{ font-size:14px; border-style:dashed }
+</style>
+<img class="poster" src="poster.webp" alt="A prefilled syringe and a prefilled pen above a piece of tummy skin, with a sharps bin.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+// The table, buttons, cards, caution notes, tour and hints all come from learning.js. This page adds two injections and one piece of skin.
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, play, wait, clamp } from '../learning.js';
+
+// ---- every word a student reads. The source behind each one is in the private device notes ----
+const W = {
+  heading: 'How a prefilled syringe and pen work',
+  alt: 'A prefilled syringe and a prefilled pen above a piece of tummy skin, cut open to show the fat. The belly button is in the middle. A sharps bin stands beside them.',
+  start: 'First, choose a spot on the skin.',
+  phases: ['get the syringe ready', 'give the syringe', 'cover its needle and bin it', 'get the pen ready', 'give the pen', 'bin the pen'],
+  finished: 'Same for both: the spot, the fold, 90 degrees, one use, the sharps bin. Different: the pen warms up first, starts only when pushed down, and its window turns yellow at the end. The syringe keeps its air bubble, and a second hard push covers its needle.',
+  hints: ['Before either one, wash your hands and check the expiry date.', 'The pen’s yellow cap contains latex. Ask about a latex allergy.', 'Keep the pen in the fridge. It can be out of the fridge for up to 14 days, below 25 °C and away from light. After that, do not use it.', 'Never freeze or shake the pen. A drop at its tip is normal.', 'The pen can also go in the thigh. You can stretch the skin instead of pinching it.', 'Keep the syringe below 25 °C. Never freeze it.', 'Keep the sharps bin out of reach of children.'],
+  about: ['The fat thickness is only an example.', 'See inside shows a simplified view of the pen. Its real lock is not shown.', 'The pen’s 10 seconds pass faster here.', 'The needle guard is tinted here so you can see it. The real one is clear.'],
+  names: { syr: 'Enoxaparin syringe', pen: 'Adalimumab pen', skin: 'Tummy skin', bin: 'Sharps bin', dropped: 'Dropped pen: do not use' }, cold: 'Adalimumab pen, cold', layers: ['Fat', 'Muscle'], five: '5 cm',
+  parts: {
+    syr: ['Enoxaparin syringe', '40 mg in 0.4 mL. Enoxaparin helps stop blood clots forming. The air bubble belongs there.'], 'syr.rod': ['Plunger', 'Push it all the way down to give the medicine. Once the needle is out, push hard again to cover it.'], sc: ['Needle cap', 'Covers the needle. Pull it straight off.'],
+    pen: ['Adalimumab pen', '40 mg in 0.8 mL. Adalimumab calms the immune system. The needle is hidden inside.'], 'pen.btn': ['Start button', 'Works only when the yellow guard is pushed in.'], pc: ['Yellow cap', 'Its stem covers the needle. Pull it straight off, with no twist.'],
+    skin: ['Tummy skin', 'Cut open to show the fat, where both medicines go.'], bin: ['Sharps bin', 'For used syringes and pens, and the pen’s yellow cap.'],
+  },
+  apart: {
+    s_cap: ['Needle cap', 'Covers the needle until you are ready.'], s_body: ['Clear body and wings', 'Holds the glass. Your fingers sit under the wings.'], s_sleeve: ['Needle guard', 'A clear sleeve. It slides over the needle at the end.'], s_glass: ['Glass syringe and needle', 'Holds the medicine and its air bubble.'], s_rod: ['Plunger', 'Its rubber end pushes the medicine out.'],
+    p_cap: ['Yellow cap', 'Its stem covers the needle.'], p_guard: ['Yellow guard', 'Goes in against the skin and unlocks the button. Comes out again to cover the needle.'], p_body: ['Pen body', 'Holds everything. The window shows the medicine.'], p_button: ['Start button', 'Starts the injection.'], p_glass: ['Glass syringe and needle', 'A prefilled syringe, hidden inside the pen.'], p_rod: ['Plunger', 'Its yellow stem fills the window at the end.'], p_spring: ['Spring', 'Pushes the plunger for you.'],
+  },
+  never: 'Never take a real one apart.',
+  do: {
+    left: 'One side', right: 'The other side', belly: 'By the belly button', clean: 'Clean the spot', pinch: 'Pinch a fold', letGo: 'Let go of the fold', rub: 'Rub the spot',
+    capS: 'Pull cap off', recapS: 'Put cap back on', insertS: 'Put needle in', wipe: 'Wipe the needle', press: 'Hold to push', out: 'Pull needle out', guard: 'Push hard again', binS: 'Put in bin',
+    warm: 'Wait 15 to 30 minutes', heat: 'Warm it in hot water', look: 'Look in the window', drop: 'Drop it', capP: 'Pull cap off', recapP: 'Put cap back on', insertP: 'Put on the skin', down: 'Push down until it stops', fire: 'Press the button', lift: 'Lift off', binP: 'Put in bin', newS: 'New syringe', newP: 'New pen', binCap: 'Put in bin',
+  },
+  why: {
+    capOn: 'The cap is still on. Pull it off first.', spot: 'Choose a spot first.', busy: 'The other one is still on the skin. Finish it first.', empty: 'The syringe is empty. Pull the needle out.', covered: 'The needle is already covered.', spent: 'This one is used up.', full: 'Give the medicine first.', started: 'The injection has started. Keep pushing the pen down.', onSkin: 'It is still on the skin. Take it off first.', dropped: 'Do not use the dropped pen. Take a new one.',
+  },
+  said: {
+    warmed: 'Time passes. The pen is at room temperature.', clear: 'The medicine is clear, and colourless to slightly yellow, as it should be.', cleaned: 'Clean. Let the skin dry.', click: 'Click. The needle is covered.', unlocked: 'The guard is in. The button is unlocked.', done: 'The window is yellow. The injection is finished.', given: 'The syringe is empty.', inFat: 'The needle’s tip is in the fat.', keep: 'Keep pushing down: {n} of 10 seconds', yellow: 'Window yellow: done', safe: 'Needle covered',
+  },
+  caution: {
+    bubble: ['You pushed the air bubble out.', 'Some of the medicine is lost. Leave the bubble where it is.'], fold: ['You let go of the skin fold.', 'Hold it until the needle is out.'], noFold: ['There is no skin fold.', 'Pinch one, and hold it until the needle is out.'], belly: ['That is too near the belly button.', 'Choose a spot at least 5 cm away.'],
+    rubS: ['You rubbed the spot.', 'Rubbing may cause bruising.'], rubP: ['You rubbed the spot.', 'Do not rub it. If it bleeds, press with a cotton ball.'], wipe: ['You wiped the needle.', 'This damages the coating that helps it slide in.'], notEmpty: ['The needle came out before the syringe was empty.', 'The full dose was not given. Push the plunger all the way down before you pull out.'],
+    button: ['Nothing happens.', 'Push the pen down until it stops. Then press the button.'], early: ['You lifted the pen before the window turned yellow.', 'This is not a full dose. Call the health care team.'], heat: ['Do not warm the pen in hot water.', 'Do not use a microwave or the sun either. Leave it at room temperature.'], cold: ['The pen is still cold.', 'Waiting 15 to 30 minutes makes the injection more comfortable.'],
+    drop: ['The pen was dropped. Do not use it.', 'A part inside may be broken, even if you cannot see it. Use a new pen and call the health care team.'], recap: ['You put the cap back on.', 'Leave it off. After use, go straight to the sharps bin.'], again: ['This one has been used.', 'Use it once only. Put it straight in the sharps bin.'],
+  },
+  steps: {
+    left: ['Choose a spot on one side of the belly button.', 'At least 5 cm away, and not on a scar or bruise. Change side each time.'], right: ['Choose a spot on the other side of the belly button.', 'At least 5 cm away, and not on a scar or bruise. Change side each time.'], clean: ['Clean the spot. Let it dry.', ''], pinch: ['Pinch a fold of skin.', 'Keep holding it until the needle is out.'],
+    capS: ['Pull the needle cap straight off.', 'Leave the air bubble where it is.'], insertS: ['Put the whole needle in at 90 degrees.', 'The medicine goes into the fat.'], press: ['Push the plunger all the way down.', ''], out: ['Pull the needle straight out.', 'Then let go of the fold. Do not rub the spot.'], guard: ['Point it away from people. Push the plunger hard again.', 'The guard slides over the needle with a click.'], binS: ['Put the syringe in the sharps bin.', 'Use it once only.'],
+    warm: ['Leave the pen out of the fridge for 15 to 30 minutes.', 'This makes the injection more comfortable. Keep the cap on.'], look: ['Look in the window.', 'It should be clear, and colourless to slightly yellow. If not, do not use it.'], capP: ['Pull the yellow cap straight off.', 'Do not twist it.'], insertP: ['Put the pen on the skin at 90 degrees.', 'Keep the window where you can see it.'], down: ['Push the pen down until it stops.', 'The yellow guard goes in and unlocks the button.'], fire: ['Press the button.', 'A click means it has started. Then you can let go of the button.'], wait: ['Keep pushing the pen down until the window is yellow.', 'It takes about 10 seconds.'], lift: ['Lift the pen off.', 'The guard comes out and covers the needle.'], binP: ['Put the pen and its cap in the sharps bin.', 'Use it once only.'],
+    letGo: ['Let go of the fold for now.', ''], newDropped: ['Take a new pen.', 'The dropped one may be broken.'], newS: ['Take a new syringe.', 'The last one was not given.'], newP: ['Take a new pen.', 'The last one was not given.'],
+  },
+  // "Try it without help": only the words the page does not have yet. The rest are the tour's and the caution notes' own. All of it is approved wording
+  run: { task: 'Give both injections: the syringe and the pen.', fire: 'Push the pen down until it stops. Press the button.', why: { press: 'Until it is all the way down, the person has not had the full dose.', guard: 'This helps prevent a needle injury.', insertP: 'The yellow guard goes in and unlocks the button.', down: 'The yellow guard goes in and unlocks the button.', fire: 'The yellow guard goes in and unlocks the button.', wait: 'Lifting it sooner does not give the full dose.', clean: 'The instructions for this pen say to clean the spot first.', warm: 'This makes the injection more comfortable. Keep the cap on.' } },
+  // What stays, in a run, of the words that would give a step away
+  cut: { unlocked: 'The guard is in.', done: 'The window is yellow.', syr: '40 mg in 0.4 mL. Enoxaparin helps stop blood clots forming.', 'syr.rod': '', 'pen.btn': '', bin: '' },
+};
+
+// ---- the numbers, the same as SPEC in build.py. u runs along the devices, the needle towards -u; v runs across the skin. In mm ----
+const OUT = 2.7, LOCKED = -8.3, GO = 8, SFULL = 37.66, SEMPTY = 10.95, SX0 = 10.9, PFULL = 52.26, PEMPTY = 24.05, PX0 = 24, AIR = 3, SLIDE = 24, HARD = .9, FOLD = 9, DEEP = 23.2, SKIN = 2.2, FATEND = 16.2, BACK = 22, HALF = 69, SITE = 52, NEAR = 50, NAVEL = 18, TABLE = -23, REST = -13;
+const FOOT = { syr: [-18, 90, -9.5, 9.5], pen: [-9, 130, -8, 8], sc: [-17.5, 8, -4.2, 4.2], pc: [-8.3, 18, -8, 8] }, SPOT = {}; let PADU = -80;
+const PATIENT = [{ name: 'Healthify: enoxaparin', url: 'https://healthify.nz/medicines-a-z/e/enoxaparin' }, { name: 'Healthify: how to inject enoxaparin', url: 'https://healthify.nz/assets/Brochures/Clexane-Patient-Instructions-Brochure.pdf' }, { name: 'Healthify: adalimumab', url: 'https://healthify.nz/medicines-a-z/a/amgevita' }];
+const B = openBench({ ...W, links: PATIENT, least: { long: 215, wide: 140, mid: 0 }, floor: TABLE }), { stage, table, rig, bench, tour, put, world, across, redraw, home, hold, letGo } = B;
+
+// ---- the model ----
+const model = await loadModel('prefilled-injections'), P = n => model.getObjectByName(n), paint = {}, named = (o, id) => { o.userData.id = id; return o; }; rig.add(model);
+model.traverse(o => { if (o.isMesh) { paint[o.material.name] = o.material; o.castShadow = !['glass', 'clear', 'pane', 'fluid', 'sfluid', 'bubble', 'label'].includes(o.material.name) && !/^(navel|p_ring)/.test(o.name); } });
+for (const [n, order] of [['fluid', 1], ['sfluid', 1], ['bubble', 2], ['glass', 3], ['clear', 4], ['pane', 5]]) { paint[n].transparent = true; paint[n].depthWrite = false; model.traverse(o => { if (o.isMesh && o.material === paint[n]) o.renderOrder = order; }); }
+// Clear parts are drawn as the leaflets draw them: a strong edge and hardly any fill. The glass is blue-grey, the body dark grey, and the sleeve that covers the needle is green and fuller. rim: how dark an edge is, where you look along the surface
+const rimmed = (m, color, fill, rim, from = .42) => { m.color.set(color); Object.assign(m, { opacity: fill, transparent: true, depthWrite: false, side: THREE.FrontSide, roughness: .35, metalness: 0 }); m.onBeforeCompile = q => { q.uniforms.rim = m.userData.rim = { value: rim }; q.fragmentShader = 'uniform float rim;\n' + q.fragmentShader.replace('#include <opaque_fragment>', `diffuseColor.a = mix(diffuseColor.a, rim, smoothstep(${from.toFixed(2)}, ${(from + .3).toFixed(2)}, 1. - abs(dot(normalize(vNormal), normalize(vViewPosition)))));\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => `rim ${from}`; return m; };
+rimmed(paint.glass, '#41687d', .07, .85); rimmed(paint.clear, '#3c464d', .05, .8); const guardPaint = rimmed(paint.clear.clone(), '#1f7a6e', 0, .12, .36); P('s_sleeve_tube').material = guardPaint; paint.sleeve = guardPaint;
+const inked = (n, color, angle, opacity = .9) => { const o = P(n), l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, angle), new THREE.LineBasicMaterial({ color, transparent: true, opacity })); l.renderOrder = 7; l.userData.ghost = true; o.add(l); return l; }; inked('s_shell', '#3c464d', 34, .75); const guardInk = inked('s_sleeve_tube', '#12584f', 50);
+// The medicine is a flat pale yellow with a dark line where it ends; the bubble is white, round and ringed
+rimmed(paint.sfluid, '#e6d795', .62, .8, .5); Object.assign(paint.bubble, { opacity: 1, transparent: true }); paint.bubble.color.set('#ffffff'); { const o = P('s_bubble'), m = new THREE.Mesh(new THREE.TorusGeometry(1.95, .36, 10, 36), new THREE.MeshBasicMaterial({ color: '#2f3d45', toneMapped: false })); m.position.set(-1.62, 0, 2.3); m.scale.set(.86, 1.06, .3); m.userData.ghost = true; m.renderOrder = 8; const d = new THREE.Mesh(new THREE.CircleGeometry(1.95, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); d.position.set(-1.62, 0, 2.28); d.scale.set(.86, 1.06, 1); d.renderOrder = 7.5; P('s_air').add(m, d); }
+// The far end of each finger fades away: it belongs to a hand that is not shown
+for (const n of ['finger', 'nail']) { const m = paint[n]; m.transparent = true; m.onBeforeCompile = q => { q.vertexShader = 'varying float along;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nalong = position.x;'); q.fragmentShader = 'varying float along;\n' + q.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a *= 1. - smoothstep(17., 38., along);\n#include <opaque_fragment>'); }; }
+paint.steel.color.set('#4c5359'); paint.skin.color.set('#d6a284'); paint.spring.metalness = .4;
+const syr = named(P('syringe'), 'syr'), pen = named(P('pen'), 'pen'), sc = named(P('s_cap'), 'sc'), pc = named(P('p_cap'), 'pc'), skin = named(P('skin'), 'skin'), bin = named(P('bin'), 'bin'); model.add(sc, pc); named(P('s_rod'), 'syr.rod'); named(P('p_button'), 'pen.btn');
+const KIDS = { syr: ['s_glass', 's_sleeve', 's_body', 's_rod', 's_fluid', 's_air'], pen: ['p_body', 'p_button', 'p_guard', 'p_glass', 'p_rod', 'p_spring', 'p_fluid'] }, tips = [P('finger_a'), P('finger_b')]; for (const t of tips) named(t, 'skin');
+const box = new THREE.Group(); model.add(box); box.add(bin); bin.position.set(-23, 0, 0); box.userData.id = 'bin';       // the bin stands upright on the screen, whichever way the table lies
+
+// The cut face, drawn: fat cells and muscle fibres, told apart without colour. It is lifted with the skin. After the insulin pen's page
+const ROWS = [0, -2.2, -4.4, -6.6, -9.4, -12.8, -16.2, -19.7, -DEEP], faceGeo = new THREE.PlaneGeometry(HALF * 2, 1, 138, ROWS.length - 1), art = Object.assign(document.createElement('canvas'), { width: 1656, height: 278 }), map = new THREE.CanvasTexture(art); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+{ const p = faceGeo.attributes.position, t = faceGeo.attributes.uv; for (let i = 0; i < p.count; i++) { const v = -p.getX(i), row = ROWS[Math.floor(i / 139)]; p.setXYZ(i, row, v, .08); t.setXY(i, (HALF - v) / (2 * HALF), 1 + row / DEEP); } }
+const face = new THREE.Mesh(faceGeo, new THREE.MeshBasicMaterial({ map, toneMapped: false, side: THREE.DoubleSide })); skin.add(face);
+const sign = Object.assign(document.createElement('canvas'), { width: 1280, height: 200 }), signMap = new THREE.CanvasTexture(sign), five = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: signMap, transparent: true, toneMapped: false, depthWrite: false })); signMap.colorSpace = THREE.SRGBColorSpace; five.userData.ghost = true; skin.add(five);
+let drawn = null; function draw(up) {
+  if (drawn === up) return; drawn = up; const g = art.getContext('2d'), k = art.width / (2 * HALF), w = art.width, h = art.height, a = SKIN * k, b = FATEND * k; for (const [c, y, z] of [['#e2b496', 0, a], ['#f2dc9c', a, b], ['#b5594f', b, h]]) { g.fillStyle = c; g.fillRect(0, y, w, z - y); }
+  g.strokeStyle = '#dcbf74'; g.lineWidth = 1.6; for (let y = a + 9, j = 0; y < b - 4; y += 15, j++) for (let x = (j % 2) * 9; x < w; x += 18) { g.beginPath(); g.arc(x, y, 7.6, 0, 7); g.stroke(); } g.strokeStyle = '#93443b'; g.lineWidth = 2; for (let y = b + 9; y < h; y += 11) { g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 22) g.lineTo(x, y + 2.5 * Math.sin(x / 40 + y)); g.stroke(); }
+  g.strokeStyle = '#2f2d2a'; g.lineWidth = 2; for (const y of [a, b]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  const word = (t, x, y, size) => { g.font = `700 ${size}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const q = g.measureText(t).width; g.fillStyle = '#fffdf8'; g.fillRect(x - q / 2 - 8, y - size * .56, q + 16, size * 1.12); g.fillStyle = '#2f2d2a'; g.fillText(t, x, y + 1); };       // written along its own layer, whichever way the table lies
+  word(W.layers[0], w / 2, (a + b) / 2, 66); word(W.layers[1], w / 2, (b + h) / 2, 62); map.needsUpdate = true;
+  const q = sign.getContext('2d'); q.clearRect(0, 0, 1280, 200); q.fillStyle = '#ffffff70'; q.fillRect(0, 0, 1280, 200); q.strokeStyle = '#2f2d2a59'; q.lineWidth = 4; for (let x = -200; x < 1280; x += 26) { q.beginPath(); q.moveTo(x, 200); q.lineTo(x + 200, 0); q.stroke(); }       // hatched: too near
+  q.strokeStyle = q.fillStyle = '#2f2d2a'; q.lineWidth = 7; q.lineCap = 'round'; q.beginPath(); for (const x of [4, 1276]) { q.moveTo(x, 0); q.lineTo(x, 200); } for (const [a, z] of [[540, 18], [740, 1262]]) { const d = Math.sign(z - a); q.moveTo(a, 128); q.lineTo(z, 128); q.moveTo(z - d * 22, 110); q.lineTo(z, 128); q.lineTo(z - d * 22, 146); } q.stroke(); q.font = '700 84px system-ui,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; for (const x of [280, 1000]) { const w = q.measureText(W.five).width; q.fillStyle = '#fffdf8'; q.fillRect(x - w / 2 - 12, 18, w + 24, 84); q.fillStyle = '#2f2d2a'; q.fillText(W.five, x, 62); } q.globalCompositeOperation = 'destination-out'; q.beginPath(); q.ellipse(640, 100, 76, 92, 0, 0, 7); q.fill(); q.globalCompositeOperation = 'source-over'; signMap.needsUpdate = true;
+}
+{ const t = Math.atan2(16.5, 13), n = new THREE.Vector3(Math.cos(t), 0, Math.sin(t)), along = new THREE.Vector3(Math.sin(t), 0, -Math.cos(t)), m = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), along, n); five.geometry.scale(NEAR * 2, 15.6, 1); five.geometry.applyMatrix4(m); five.geometry.translate(8.4 + .9 * n.x, 0, -15.6 + .9 * n.z); }       // it lies on the slope, from the belly button to where 5 cm ends
+
+// A pinch lifts the skin by the same rule as lift() in build.py
+const lift = (v, site, k) => { if (site == null || !k) return 0; const q = clamp((Math.abs(v - site) - 6) / 11); return k * FOLD * (1 - q * q * (3 - 2 * q)); }, rests = [], under = c => Math.max(0, 1 - Math.max(0, -c - SKIN) / (FATEND - SKIN)); let lifted = '';
+skin.traverse(m => { if (m.isMesh) rests.push([m, m.geometry.attributes.position.array.slice(), m === face || m.name === 'fat_layer' ? 'fat' : m.name === 'muscle_layer' ? null : 'skin']); });
+function pinched() {
+  const key = `${s.site} ${s.k.toFixed(3)}`; if (key === lifted) return; lifted = key; for (const [m, was, kind] of rests) { if (!kind) continue; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = was[3 * i], v = was[3 * i + 1], y = -was[3 * i + 2]; p.array[3 * i] = x + lift(v, s.site, s.k) * (kind === 'fat' ? y < 9 ? under(x) : 0 : clamp((BACK - y) / (BACK - 9))); } p.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); if (m !== face && m !== five) m.geometry.computeVertexNormals(); }
+}
+// The medicine in the fat: a pool at the needle's tip. Two at most, one for each injection
+const pools = [0, 1].map(() => { const g = new THREE.Group(); for (const [r, o] of [[1, .6], [1.7, .25]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), new THREE.MeshStandardMaterial({ color: '#3f86ab', transparent: true, opacity: o, roughness: .3, depthWrite: false })); m.userData.ghost = true; m.renderOrder = 6; g.add(m); } rig.add(g); return g; });
+const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, .6, 10, 40), new THREE.MeshBasicMaterial({ color: '#1d5c63', toneMapped: false })), pad = new THREE.Mesh(new THREE.BoxGeometry(9, 13, 3), new THREE.MeshStandardMaterial({ color: '#fbfbf9', roughness: .9 })); ring.userData.ghost = pad.userData.ghost = true; rig.add(ring, pad);
+const dial = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), dialMap = new THREE.CanvasTexture(dial), clock = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ map: dialMap, transparent: true, toneMapped: false })); dialMap.colorSpace = THREE.SRGBColorSpace; clock.userData.ghost = true; clock.renderOrder = 9; clock.visible = false; rig.add(clock);
+const tell = min => { const g = dial.getContext('2d'), t = -Math.PI / 2; g.clearRect(0, 0, 256, 256); g.fillStyle = '#fffdf8'; g.strokeStyle = '#2f2d2a'; g.lineWidth = 9; g.beginPath(); g.arc(128, 128, 118, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#9cc4c8'; g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 106, t, t + min / 60 * 2 * Math.PI); g.fill(); g.fillStyle = '#2f2d2a'; g.font = '700 54px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(`${Math.round(min)} min`, 128, 178); dialMap.needsUpdate = true; };
+
+// ---- where things belong. Devices stand needle down: between the two spots on a phone, outside them on a wide table ----
+function spots() {
+  const up = table.upright, { lo, hi, side } = table, px = n => table.px(n), wide = side >= 97; SPOT.tight = !up && lo + DEEP + px(84) + 178 > hi; PADU = lo + DEEP + (up ? px(22) : SPOT.tight ? 2 : px(84)); PADU += Math.min(60, Math.max(0, hi - PADU - 200) * (up ? .15 : .3)); const spare = Math.max(0, hi - PADU - 172), low = PADU + 19 + Math.min(16, spare * .3);
+  Object.assign(SPOT, wide ? { syr: [low + 17.5, 84], pen: [low + 9, -84], sc: [PADU + 62, 24], pc: [PADU + 54, -24], bin: [PADU + 122 + Math.min(20, spare * .2), 0], scale: 1.15 } : (() => { const from = low + 108 + (up ? px(22) : 2), scale = clamp((hi - from - 1) / 56, .62, 1); return { syr: [low + 17.5, 20], pen: [low + 9, -14], sc: up ? [Math.min(low + 140, hi - 20) - 32, 52] : [low + 104, 6], pc: up ? [Math.min(low + 140, hi - 20), 52] : [low + 85, -38], bin: [Math.min(from + 28 * scale + Math.min(8, spare * .1), hi - 28 * scale - 1), up ? 20 : 37], scale }; })());
+  skin.position.set(PADU, 0, 0); box.position.set(SPOT.bin[0], SPOT.bin[1], TABLE + 17); box.rotation.set(0, 0, up ? 0 : Math.PI / 2); box.scale.setScalar(SPOT.scale); bin.rotation.set(0, -.36, 0); draw(up);
+}
+// ---- how things stand. Nothing here is a list of steps done: next is always read from it ----
+let s; const newS = () => ({ went: false, u: SPOT.syr[0], v: SPOT.syr[1], on: false, h: 0, cap: true, push: 0, hard: 0, sleeve: 0, used: false, binned: false }), newP = () => ({ unclean: false, u: SPOT.pen[0], v: SPOT.pen[1], on: false, h: OUT, cap: true, cold: true, looked: false, looking: false, lock: false, fired: false, lifted: false, button: 0, go: 0, push: 0, used: false, dropped: false, binned: false }), newCap = k => ({ u: SPOT[k][0], v: SPOT[k][1], gone: false });
+const fresh = () => ({ syr: newS(), pen: newP(), sc: newCap('sc'), pc: newCap('pc'), site: null, clean: false, fold: false, k: 0, last: null, spot: null, given: { syr: false, pen: false }, pools: [], now: 'syr', msg: '', of: '', live: null, spotted: false, pinched: false, emptied: false, air: null });       // the last four, and went and unclean above, for the end list of a run: was a spot ever chosen, a fold ever pinched, the syringe emptied in the skin; the plunger as it stood before it was pushed in the air; did the needle ever go in; was the spot under the pen not cleaned
+const onSkin = () => s.syr.on ? 'syr' : s.pen.on ? 'pen' : null, bad = v => v != null && Math.abs(v) < NEAR ? 'belly' : null, near = v => s.site != null && !bad(s.site) && !bad(v) && Math.abs(v - s.site) < 9, better = () => s.last === 'left' ? 'right' : 'left', top = () => PADU + lift(s.site, s.site, s.k), at = id => { const q = s[id]; return q.on ? [top() + q.h, s.site] : [q.u, q.v]; };
+const guardIn = () => { const p = s.pen; return p.on ? Math.max(p.lock ? LOCKED : 0, OUT - p.h) : p.lock ? LOCKED : 0; };
+
+function inner() {       // the parts inside each device follow from a few numbers
+  for (const k of [...KIDS.syr, ...KIDS.pen]) { const o = P(k); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.visible = true; o.userData.now = null; } const y = s.syr, p = s.pen;
+  { const f = SFULL + (SEMPTY - SFULL) * y.push; P('s_rod').position.x = f; P('s_stopper').scale.x = 1 - HARD * y.hard / 6.5; P('s_rod_bar').position.x = -HARD * y.hard; P('s_air').position.x = f - .02; P('s_air').scale.x = clamp((f - SX0) / 3.2, .01, 1); P('s_fluid').position.x = SX0; P('s_fluid').scale.x = Math.max(.001, f - SX0 - .03); P('s_sleeve').position.x = -SLIDE * y.sleeve; guardPaint.opacity = .3 * y.sleeve; if (guardPaint.userData.rim) guardPaint.userData.rim.value = .12 + .83 * y.sleeve; guardInk.material.opacity = .1 + .9 * y.sleeve; }
+  { const go = GO * p.go, f = PFULL - (PFULL - PEMPTY) * p.push - go; P('p_glass').position.x = -go; P('p_rod').position.x = f; P('p_fluid').position.x = PX0 - go; P('p_fluid').scale.x = Math.max(.001, (f - PX0 + go) * (PFULL - PX0 - AIR) / (PFULL - PX0)); P('p_guard').position.x = guardIn(); P('p_button').position.x = -2.6 * p.button; P('p_spring_wire').morphTargetInfluences[0] = 0; const m = P('p_spring_wire').morphTargetInfluences; m[m.length - 1] = (PFULL - f) / (PFULL - PEMPTY + GO); }
+  for (const n of ['p_frame_ring', 'p_pane', 'p_ring_mark']) P(n).visible = !B.inside;
+}
+function lay() {
+  inject(); skin.visible = box.visible = true; inner(); pinched(); for (const [id, o, c, co] of [['syr', syr, s.sc, sc], ['pen', pen, s.pc, pc]]) {
+    const q = s[id], [u, v] = at(id), z = q.on || q.held ? 0 : REST; put(o, u, v, z, 0, { s: q.binned || q.away ? 0 : 1 }); q.cap ? put(co, 0, 0, 0, 0, { on: o }) : put(co, c.u, c.v, REST, 0, { s: c.gone ? 0 : 1 }); co.visible = !(q.cap && q.binned); }
+  tips.forEach((t, i) => { const g = i ? -1 : 1; t.visible = s.k > .02; t.position.set(PADU + 5.4 + 10 * (1 - s.k), (s.site || 0) + g * (11 + 6 * (1 - s.k)), -1.5); t.rotation.set(0, 0, g * 38 * Math.PI / 180); });
+  pools.forEach((g, i) => { const q = s.pools[i]; g.visible = !!q && q.ml > .004; if (g.visible) { const c = q.c; g.position.set(PADU + c + (q.v === s.site ? lift(q.v, s.site, s.k) * under(c) : 0), q.v, .4); g.scale.setScalar(.4 + 1.8 * Math.cbrt(q.ml)); } });
+  five.visible = !B.alone.on && !onSkin() && !s.fold && (!!spotStep() && ['left', 'right'].includes(lead()?.[0]) || !!bad(s.site) || bench.picked === 'skin'); ring.visible = s.site != null && !onSkin() && s.k < .5; if (ring.visible) { ring.position.set(PADU + 9, s.site, -14.9); ring.rotation.y = .67; } pad.visible = !!s.pad; if (s.pad) pad.position.set(...s.pad); clock.position.set(at('pen')[0] + 74, at('pen')[1], 26); clock.rotation.z = table.turned ? -Math.PI / 2 : 0;
+}
+// Take apart: the syringe's pieces in one row, the pen's in another. The skin and the bin step aside
+const PIECES = { syr: [['s_body', 11, 20], ['s_sleeve', 8.5, 10], ['s_glass', -12.7, 14], ['s_rod', 0, 12], ['s_cap', -17.5, 9]], pen: [['p_glass', .3, 14], ['p_rod', 0, 14], ['p_spring', 90, 12], ['p_guard', -2.7, 12], ['p_cap', -8.3, 16]] };
+function pieces() {
+  guardPaint.opacity = .3; if (guardPaint.userData.rim) guardPaint.userData.rim.value = .95; guardInk.material.opacity = 1; sc.visible = pc.visible = true; skin.visible = box.visible = clock.visible = ring.visible = pad.visible = false; for (const o of [...tips, ...pools]) o.visible = false; for (const n of ['p_frame_ring', 'p_pane', 'p_ring_mark']) P(n).visible = true; const px = table.px(24), base = table.lo + 4 + Math.max(0, table.long - 190) * .3, w = Math.min(table.side, 78);
+  put(syr, 0, 0); put(pen, 0, 0); syr.visible = pen.visible = true; for (const k of ['s_fluid', 's_air', 'p_fluid']) P(k).visible = false; for (const k of [...KIDS.syr, ...KIDS.pen]) if (!/fluid|air/.test(k)) P(k).scale.set(1, 1, 1); P('s_stopper').scale.x = 1; P('s_rod_bar').position.x = 0; { const m = P('p_spring_wire').morphTargetInfluences; m[m.length - 1] = .45; }
+  const row = (list, u, from) => { const sum = list.reduce((n, q) => n + q[2], 0), gap = (w * 2 - 22 - sum) / list.length; let v = from; for (const [k, lo, wide] of list) { v -= wide / 2; put(P(k), u - lo, v); v -= wide / 2 + gap; } }; row(PIECES.syr, base, w - 1); row(PIECES.pen, base + 76 + px, w - 1); put(P('p_body'), base + 4, -w + 9); put(P('p_button'), base + 16, -w + 9);
+}
+
+// ---- what can be done, and what each thing does ----
+const no = W.why, T = 260, told = new Map(), warn = (key, part, w = W.caution[key]) => { told.set(key, part === 'skin' ? s.now : part.split('.')[0]); bench.caution(B.alone.on ? own(key, part) : key, ...w, part); }, tell_ = (t, part) => { s.msg = brief(t); s.of = part; }, msg = part => s.of === part ? s.msg : '', say = (t, part) => { tell_(t, part); if (bench.picked !== part) bench.note(brief(t), part); }, calmed = (...ks) => { for (const k of ks) { const n = bench.notes.querySelector(`[data-key="${k}"]`); if (n) { n.remove(); bench.told(); } } };
+// In a run the same mistake with the syringe and with the pen has a key for each, so that both are told. brief: what stays of the words that would name the next step. refuse: the page did not do what was asked, and only a caution said so, which a run keeps for the end
+const own = (key, part) => ['rub', 'recap', 'again'].includes(key) ? key + ((key === 'rub' ? s.spot.by : part) === 'syr' ? 'S' : 'P') : key, brief = t => !B.alone.on ? t : t === W.said.unlocked ? W.cut.unlocked : t === W.said.done ? W.cut.done : t, refuse = part => { if (B.alone.on) bench.note(no.spot, part, true); };
+const spent = id => id === 'syr' ? s.syr.used || s.syr.push >= 1 : s.pen.used || s.pen.dropped;
+const can = {
+  insert: id => id === 'pen' && s.pen.dropped ? no.dropped : onSkin() && onSkin() !== id ? no.busy : s[id].cap ? no.capOn : null, pinch: () => s.site == null ? no.spot : null, press: () => { const y = s.syr; return y.cap ? no.capOn : y.push >= 1 ? y.on ? no.empty : y.sleeve ? no.covered : null : null; }, guard: () => s.syr.cap ? no.capOn : s.syr.on ? no.empty : s.syr.push < 1 ? no.full : s.syr.sleeve ? no.covered : null,
+  recap: id => s[id].on ? no.onSkin : (id === 'syr' ? s.syr.sleeve : s.pen.lock) ? no.covered : null, bin: id => s[id].on ? no.onSkin : id === 'pen' && s.pen.dropped ? no.dropped : null,
+};
+const unpinch = async () => { s.fold = false; const a = s.k; if (a) await play(T, k => { s.k = a * (1 - k); redraw(); }); };
+const ended = async () => { s.last = s.site > 0 ? 'left' : 'right'; s.spot = { v: s.site, by: s.syr.on ? 'syr' : 'pen' }; };       // where it went in: the next one goes to the other side
+const act = {
+  async site(v) { if (near(v)) return; if (s.fold) await unpinch(); s.site = v; s.clean = false; s.spotted = true; const b = bad(v); calmed('belly'); if (b && !B.alone.on) warn(b, 'skin'); redraw(); },       // in a run a spot that is too near counts only when a needle goes to it, see insert
+  async clean() { await play(T * 3, k => { s.pad = [PADU + 7, s.site + 9 * Math.sin(k * 4 * Math.PI), -8]; redraw(); }); s.pad = null; s.clean = true; say(W.said.cleaned, 'skin'); },
+  async rub() { const v = s.spot.v; await play(T * 3, k => { s.pad = [PADU + 5, v + 8 * Math.sin(k * 6 * Math.PI), -4]; redraw(); }); s.pad = null; const w = s.spot.by === 'syr' ? 'rubS' : 'rubP'; warn('rub', 'skin', W.caution[w]); },
+  async pinch() { s.fold = s.pinched = true; const a = s.k; calmed('fold', 'noFold'); await play(T * 1.5, k => { s.k = a + (1 - a) * k; redraw(); }); },
+  async letGo() { if (onSkin()) warn('fold', 'skin'); await unpinch(); },
+  async cap(id) { const c = id === 'syr' ? s.sc : s.pc, k_ = id === 'syr' ? 'sc' : 'pc', [u, v] = at(id); s.now = id; B.sound('needleCap'); await play(T, k => { s[id].cap = false; c.u = u - 34 * k; c.v = v; redraw(); }); home(c, SPOT[k_]); redraw(); await wait(T); },
+  async recap(id) { const c = id === 'syr' ? s.sc : s.pc, [u, v] = at(id); s.now = id; c.u = u - 34; c.v = v; redraw(); await wait(T); await play(T, k => { c.u = u - 34 * (1 - k); redraw(); }); s[id].cap = true; warn('recap', id); },
+  async insert(id, v) {
+    const q = s[id]; s.now = id; if (spent(id)) { if (q.dropped) warn('drop', id); else if (q.used || !B.alone.on) warn('again', id); refuse(id); home(q, SPOT[id]); return; } if (v != null && !s.fold || s.site == null) await act.site(v ?? (better() === 'left' ? SITE : -SITE)); q.on = true; if (id === 'syr') q.went = true; else q.unclean = !s.clean; const from = id === 'syr' ? 18 : OUT + 14, to = id === 'syr' ? 0 : OUT; q.h = from; redraw(); await wait(T * 2.4); await play(T * 1.6, k => { q.h = from + (to - from) * k; redraw(); });
+    if (B.alone.on && bad(s.site)) warn(bad(s.site), 'skin'); if (!s.fold) warn('noFold', 'skin'); if (id === 'syr') tell_(W.said.inFat, 'syr');
+  },
+  async out() { const y = s.syr, a = y.h, to = Math.max(18, a + 4); release(); await play(T * 1.6, k => { y.h = a + (to - a) * k; redraw(); }); calmed('noFold', 'fold', 'belly'); await ended(); if (y.push < 1) warn('notEmpty', 'syr'); y.used = true; Object.assign(y, { on: false, h: 0, u: top() + to, v: s.site }); await unpinch(); s.site = null; s.clean = false; home(y, SPOT.syr); redraw(); await wait(T); },
+  async guard() { const y = s.syr; s.now = 'syr'; await play(120, k => { y.hard = k; redraw(); }); await play(180, k => { y.sleeve = k; redraw(); }); y.sleeve = 1; B.sound('click'); say(W.said.click, 'syr'); },
+  async warm() { s.now = 'pen'; clock.visible = true; await play(1300, k => { tell(30 * k); redraw(); }); clock.visible = false; s.pen.cold = false; calmed('cold', 'heat'); say(W.said.warmed, 'pen'); },
+  async look() {       // the step is done once there has been time to read, or the card is closed, or it is asked for again
+    const p = s.pen; s.now = 'pen'; if (p.looking) return seen(p); p.looking = true; tell_(W.said.clear, 'pen'); bench.pick('pen'); setTimeout(() => { if (p.looking) { seen(p); B.changed(); } }, 6000); },
+  async down() { const p = s.pen, a = p.h; await play(T * 1.4, k => { p.h = a * (1 - k); redraw(); }); p.h = 0; calmed('button'); say(W.said.unlocked, 'pen'); },
+  async lift() {
+    const p = s.pen, a = p.h, to = Math.max(30, a + 6), fired = p.fired; raised(); await play(T * 2, k => { p.h = a + (to - a) * k; if (fired) p.button = Math.min(p.button, 1 - k); redraw(); }); const u = top() + to, v = s.site; Object.assign(p, { on: false, lifted: false, h: OUT, u, v }); calmed('noFold', 'fold', 'button');
+    if (fired) { calmed('belly'); p.used = true; s.last = v > 0 ? 'left' : 'right'; s.spot = { v, by: 'pen' }; await unpinch(); s.site = null; s.clean = false; } home(p, SPOT.pen); redraw(); await wait(T);
+  },
+  async wipe() { const [u, v] = at('syr'); await play(T * 3, k => { s.pad = [u - 7 - 6 * Math.sin(k * 3 * Math.PI), v, REST + 5]; redraw(); }); s.pad = null; warn('wipe', 'syr'); }, async heat() { s.now = 'pen'; warn('heat', 'pen'); refuse('pen'); },
+  async drop() { const p = s.pen, [u, v] = at('pen'); s.now = 'pen'; await play(T, k => { p.u = u - 12 * k * k; redraw(); }); await play(T, k => { p.u = u - 12 + 12 * k; redraw(); }); p.dropped = true; warn('drop', 'pen'); },
+  async bin(id) { const q = s[id], c = id === 'syr' ? s.sc : s.pc; s.now = id; q.u = SPOT.bin[0] - (id === 'syr' ? 25 : 45); q.v = SPOT.bin[1]; if (!q.cap && !c.gone) { c.u = SPOT.bin[0]; c.v = SPOT.bin[1]; } redraw(); await wait(T * 1.8); q.binned = c.gone = true; calmed(...['again', 'recap', 'wipe', 'button', 'cold', 'heat', 'bubble'].filter(k => told.get(k) === id)); redraw(); await wait(T); if ([id, `${id}.rod`, `${id}.btn`].includes(bench.picked)) bench.pick(null); },
+  async binCap(k) { const c = s[k]; c.u = SPOT.bin[0]; c.v = SPOT.bin[1]; redraw(); await wait(T * 1.5); c.gone = true; if (bench.picked === k) bench.pick(null); },
+  async renew(id) { s.now = id; const q = s[id]; calmed(...[...told].filter(k => k[1] === id).map(k => k[0])); if (id === 'pen' && q.dropped) { q.away = true; if (!q.cap) s.pc.gone = true; const from = q.v; await play(T * 2, k => { q.v = from - 40 * k; redraw(); }); await wait(T); } s[id] = id === 'syr' ? newS() : newP(); s[id === 'syr' ? 'sc' : 'pc'] = newCap(id === 'syr' ? 'sc' : 'pc'); (id === 'syr' ? syr : pen).userData.now = null; redraw(); },
+};
+// The plunger is a held button, and waits when it is let go. The pen's button is a tap
+let frame = 0, rate = 1; const running = () => s.live === 'syr';
+function push(on) {
+  const y = s.syr; if (!on) { if (s.live === 'syr') halt(); return; } const why = can.press(); if (why) { bench.note(why, 'syr', true); return false; } if (y.push >= 1) { bench.run({ run: act.guard }).then(B.changed); return false; } if (s.live) return false;
+  s.now = 'syr'; s.live = 'syr'; s.msg = ''; if (!y.on && !y.used) { if (B.alone.on) s.air = y.push; else warn('bubble', 'syr'); } let last = 0; const it = y.on && pool(-(12.7 - (s.fold ? FOLD : 0)), s.site), go = t => { const dt = last ? Math.min(300, t - last) : 0; last = t; const d = Math.min(1 - y.push, dt * rate / 3000); y.push += d; if (it) { it.ml += .4 * d; s.given.syr = true; } if (y.push > .9999) { y.push = 1; if (y.on) { s.emptied = true; tell_(W.said.given, 'syr'); } redraw(); halt(); return bench.stopped(); } redraw(); frame = requestAnimationFrame(go); }; frame = requestAnimationFrame(go);
+}
+async function fire() {       // a click, not a hold: once it has started, the injection runs for as long as the pen stays pushed down
+  const p = s.pen, click = async () => { await play(120, k => { p.button = k; redraw(); }); await play(160, k => { p.button = 1 - k; redraw(); }); }; s.now = 'pen'; if (p.used) return warn('again', 'pen'); if (p.fired) return bench.note(p.push >= 1 ? brief(W.said.done) : no.started, 'pen', p.push < 1);
+  if (!p.on || p.h > .01) { warn('button', 'pen'); refuse('pen'); return click(); } if (p.cold && !B.alone.on) warn('cold', 'pen'); s.msg = ''; calmed('button'); p.fired = true; B.sound('click', { rate: .55 }); await click();
+}
+function inject() {       // called with every picture while the pen is down and started, so that nothing can leave it half way
+  const p = s.pen; if (!p.on || !p.fired || p.push >= 1 || p.lifted || s.live || B.apart) return; s.live = 'pen'; const it = pool(-(7.7 - (s.fold ? FOLD : 0)), s.site); let last = 0;
+  const go = t => { if (p.lifted || !p.on) return; const dt = last ? Math.min(300, t - last) : 0; last = t; if (p.go < 1) p.go = Math.min(1, p.go + dt / 160); else { const d = Math.min(1 - p.push, dt * rate / 3000); p.push += d; it.ml += .8 * d; s.given.pen = true; if (p.push > .9999) { p.push = 1; B.sound('click', { rate: .55 }); tell_(W.said.done, 'pen'); redraw(); return halt(); } } if (bench.info && ['pen', 'pen.btn'].includes(bench.picked)) bench.info.textContent = running10(); redraw(); frame = requestAnimationFrame(go); }; frame = requestAnimationFrame(go);
+}
+function raised() {       // the pen has left the skin: the dose stops there, and putting it down again does not start it
+  const p = s.pen; if (p.lifted) return; p.lifted = true; if (s.live === 'pen') { cancelAnimationFrame(frame); s.live = null; } if (!p.fired) return; p.lock = true; if (enough(p.push)) p.push = 1; if (p.push < 1) { s.msg = ''; warn('early', 'pen'); }
+}
+// In a run no count shows, so 9 of the pen's 10 seconds or more count as all of them. "I've finished" is judged by how far the pen was at that press: the list waits until the picture is still, and the rest may run out meanwhile
+const enough = push => push >= (B.alone.on ? .9 : 1); let over = null; addEventListener('click', e => { const { ending, done } = B.alone; if (ending && done.contains(e.target) && over?.of !== ending) over = { of: ending, push: s.pen.push }; });       // for which finish it was: Tidy up calls one off, and the next has its own
+const yellow = () => s.pen.fired && enough(B.alone.ending && over?.of === B.alone.ending ? over.push : s.pen.push);
+const running10 = () => B.alone.on ? '' : counted(), counted = () => W.said.keep.replace('{n}', Math.floor(s.pen.push * 10));
+const release = () => { if (s.live !== 'syr') return; cancelAnimationFrame(frame); s.live = null; aired(); bench.stopped(); };       // the thumb comes off the plunger
+// In a run, the plunger pushed in the air. A finger that only rested on it, up to about half a second, has pushed nothing out: the plunger is back where it was, and nothing is listed. back: the finger goes on to move the syringe
+const BRUSH = .15, aired = () => { const from = s.air, y = s.syr; s.air = null; if (from == null) return true; const slight = y.push - from < BRUSH; if (slight) y.push = from; else warn('bubble', 'syr'); return slight; }, takeBack = () => { if (s.live !== 'syr') return !bench.busy; if (s.syr.on || s.syr.push - (s.air ?? 0) >= BRUSH) return false; cancelAnimationFrame(frame); s.live = null; return aired(); };
+const halt = () => { cancelAnimationFrame(frame); s.live = null; aired(); bench.refresh(); B.changed(); };
+function pool(depth, v) {       // the spot in the fat where the tip is, as it lies when nothing is pinched
+  const f = s.fold ? FOLD : 0, c = (depth - f - f * SKIN / (FATEND - SKIN)) / (1 + f / (FATEND - SKIN)), old = s.pools.find(q => q.v === v && q.live === s[onSkin()]); if (old) return old; const q = { v, c, ml: 0, live: s[onSkin()] }; s.pools.push(q); if (s.pools.length > pools.length) s.pools.shift(); return q;
+}
+
+// ---- the next step, read from the table. The tour, its Next button and the touch marks all take it from here ----
+const free = q => q && (s.fold ? ['letGo', 'skin'] : q), spotStep = () => free(s.site == null || bad(s.site) ? [better(), 'skin'] : null), cleanStep = () => free(s.clean ? null : ['clean', 'skin']), pinchStep = () => s.fold ? null : ['pinch', 'skin'];       // with a fold held, a spot can be neither chosen nor cleaned before it is let go
+const job = {
+  syr() { const y = s.syr; if (y.binned) return s.given.syr || B.alone.on ? null : ['newS', 'bin']; if (y.on) return y.push < 1 ? pinchStep() || ['press', 'syr.rod'] : ['out', 'syr']; if (y.push >= 1 && !y.cap && !y.sleeve) return ['guard', 'syr.rod']; if (spent('syr')) return ['binS', 'syr']; return spotStep() || (y.cap ? ['capS', 'sc'] : null) || pinchStep() || ['insertS', 'syr']; },
+  pen() { const p = s.pen; if (p.binned) return s.given.pen || B.alone.on ? null : ['newP', 'bin']; if (p.on) return p.push >= 1 || p.lifted ? ['lift', 'pen'] : p.fired ? ['wait', 'pen'] : pinchStep() || (p.h > .01 ? ['down', 'pen'] : ['fire', 'pen.btn']); if (p.dropped) return ['newP', 'pen']; if (spent('pen')) return ['binP', 'pen']; if (p.cold) return ['warm', 'pen']; if (!p.looked) return ['look', 'pen']; return spotStep() || cleanStep() || (p.cap ? ['capP', 'pc'] : null) || pinchStep() || ['insertP', 'pen']; },
+};
+function lead() { const who = onSkin() || s.now, other = who === 'syr' ? 'pen' : 'syr'; for (const id of [who, other]) { const q = job[id](); if (q) return [...q, id]; } return null; }       // whatever is on the skin comes first, then the one the student took up last
+const seen = p => { p.looking = false; p.looked = true; };
+bench.onpick = id => { const p = s?.pen; if (p?.looking && id !== 'pen') { seen(p); setTimeout(() => B.changed()); } };
+const run = { left: () => act.site(SITE), right: () => act.site(-SITE), clean: act.clean, letGo: act.letGo, pinch: act.pinch, capS: () => act.cap('syr'), capP: () => act.cap('pen'), insertS: () => act.insert('syr'), insertP: () => act.insert('pen'), out: act.out, guard: act.guard, binS: () => act.bin('syr'), binP: () => act.bin('pen'), warm: act.warm, look: act.look, down: act.down, lift: act.lift, newS: () => act.renew('syr'), newP: () => act.renew('pen'), press: () => keep(push), fire, wait: async () => { const p = s.pen; while (p.on && p.push < 1 && !B.apart) await new Promise(r => setTimeout(r, 50)); } };
+const keep = async f => { if (!running() && f(true) === false) return; while (running()) await new Promise(r => setTimeout(r, 50)); };
+const PHASE = { left: 0, right: 0, clean: 0, letGo: 0, pinch: 1, capS: 0, insertS: 1, press: 1, out: 1, guard: 2, binS: 2, newS: 0, warm: 0, look: 0, capP: 0, insertP: 1, down: 1, fire: 1, wait: 1, lift: 1, binP: 2, newP: 0 };
+// In a run there is no new syringe or pen to take, so none is asked for, and the reason is the one of the end list
+function next() { const q = lead(); if (!q) return null; const [key, part, who] = q, w = W.steps[key === 'newP' && s.pen.dropped ? 'newDropped' : key]; return { id: `${who} ${key}`, part, key: key === 'wait' ? null : key, phase: PHASE[key] + (who === 'pen' ? 3 : 0), do: w[0], why: B.alone.on && W.run.why[key] || (key === 'warm' && !s.pen.cap ? '' : w[1]), run: async () => { s.msg = ''; await run[key](); } }; }
+
+// ---- cards ----
+const A = (key, go, why, more = {}) => ({ key, label: W.do[key], why, run: async () => { s.msg = ''; await go(); const q = lead(); if (!B.alone.on && key !== 'look' && bench.picked && q?.[1] !== bench.picked && !onSkin()) bench.pick(null); }, ...more, ...B.alone.on && { small: false } }), small = { small: true };       // in a run a card neither closes because the next step is elsewhere, nor draws the buttons for a mistake in another way
+const lens = () => onSkin() ? { at: world(top() - (s.syr.on ? 8 : 5), s.site), wide: 58, up: new THREE.Vector3(1, 0, 0).applyQuaternion(rig.quaternion) } : undefined;
+function describe(id) {
+  if (B.apart) { const w = W.apart[id.slice(5)]; return w && { name: w[0], job: `${w[1]} ${W.never}`, actions: [] }; }
+  const w = W.parts[id]; if (!w) return null; const d = { name: w[0], job: B.alone.on ? W.cut[id] ?? w[1] : w[1], info: '', actions: [] }, a = d.actions, y = s.syr, p = s.pen, who = id.split('.')[0], q = s[who];
+  if (id === 'skin') {
+    const on = onSkin(); d.lens = lens(); if (!on && !s.fold) { a.push(A('left', run.left), A('right', run.right)); if (s.site != null) a.push(A('clean', act.clean)); } a.push(s.fold ? A('letGo', act.letGo) : A('pinch', act.pinch, can.pinch())); if (!on && !s.fold) { a.push(A('belly', () => act.site(-NAVEL), null, small)); if (s.spot) a.push(A('rub', act.rub, null, small)); } d.info = msg('skin');
+  } else if (id === 'bin') { if (B.alone.on) return d; if (y.binned) a.push(A('newS', run.newS)); if (p.binned) a.push(A('newP', run.newP)); }
+  else if (id === 'sc' || id === 'pc') { const o = id === 'sc' ? 'syr' : 'pen', S = id === 'sc' ? 'S' : 'P'; if (s[id].gone) return null; s[o].cap ? a.push(A(`cap${S}`, run[`cap${S}`])) : a.push(A(`recap${S}`, () => act.recap(o), can.recap(o)), A('binCap', () => act.binCap(id))); }
+  else if (q.binned) return null;
+  else if (who === 'syr') {
+    d.info = msg('syr'); d.lens = y.on ? lens() : undefined; if (y.on) d.job = ''; if (id === 'syr.rod' || y.on) y.push < 1 ? a.push({ key: 'press', label: W.do.press, why: y.cap ? no.capOn : '', hold: push }) : id === 'syr.rod' && a.push(A('guard', act.guard, can.guard()));
+    if (y.on) a.push(A('out', act.out)); else if (id === 'syr') { if (y.cap) a.push(A('capS', run.capS)); else if (!s.sc.gone && !y.sleeve) a.push(A('recapS', () => act.recap('syr'), null, small)); if (!y.sleeve) a.push(A('insertS', run.insertS, can.insert('syr'))); if (y.push >= 1 && !y.sleeve && !y.cap) a.push(A('guard', act.guard)); if (!y.cap && !y.sleeve) a.push(A('wipe', act.wipe, null, small)); a.push(A('binS', run.binS)); }
+  } else if (p.dropped) { d.job = no.dropped; a.push(A('newP', run.newP)); }
+  else {
+    d.info = s.live === 'pen' ? running10() : msg('pen'); if (p.on) { d.lens = lens(); d.job = ''; } else if (id === 'pen' && !p.used) d.lens = { at: world(p.u + 37, p.v, 8), wide: 40, up: new THREE.Vector3(0, 1, 0).applyQuaternion(rig.quaternion) };
+    if ((id === 'pen.btn' || p.on && p.h < .01) && !p.fired) a.push(A('fire', fire));
+    if (p.on) { if (p.h > .01) a.push(A('down', act.down)); a.push(A('lift', act.lift)); } else if (id === 'pen') { if (p.cold && !p.used) a.push(A('warm', act.warm)); if (!p.used) a.push(A('look', act.look)); if (p.cap) a.push(A('capP', run.capP)); else if (!s.pc.gone && !p.lock) a.push(A('recapP', () => act.recap('pen'), null, small)); if (!p.used) a.push(A('insertP', run.insertP, can.insert('pen'))); a.push(A('binP', run.binP)); if (p.cold && !p.used) a.push(A('heat', act.heat, null, small)); if (!p.used && !p.dropped && !B.alone.on) a.push(A('drop', act.drop, null, small)); }
+  }
+  return d;
+}
+const reachable = () => B.apart ? Object.keys(W.apart).map(k => [`part:${k}`, W.apart[k][0]]) : [['syr', 0], ['syr.rod', 0], ['sc', s.sc.gone], ['pen', 0], ['pen.btn', 0], ['pc', s.pc.gone], ['skin', 0], ['bin', 0]].filter(([id, gone]) => !gone && !s[id.split('.')[0]]?.binned).map(([id]) => [id, W.parts[id][0]]);
+const nodes = id => B.apart ? [P(id.slice(5))] : { syr: [syr], 'syr.rod': [P('s_rod')], sc: [sc], pen: [pen], 'pen.btn': [P('p_button')], pc: [pc], skin: [skin], bin: [box] }[id] || [];
+
+// ---- fingers ----
+const overBin = (u, v) => Math.abs(u - SPOT.bin[0]) < 30 && Math.abs(v - SPOT.bin[1]) < 24, along = (x, y) => { const [du, dv] = across(x, y); return Math.abs(du) > Math.abs(dv) * 1.2 ? Math.sign(du) : 0; };
+function device(id) {       // one device under the finger
+  const q = s[id], o = id === 'syr' ? syr : pen, mid = id === 'syr' ? 36 : 60, list = q.cap ? [o, id === 'syr' ? sc : pc] : [o]; release(); s.now = id;
+  if (q.on) {       // on the skin it moves only along the needle
+    const h0 = q.h; let deep = h0; hold(list); return { move: (x, y) => { const [du] = across(x, y); q.h = clamp(h0 + du, 0, 26); deep = Math.min(deep, q.h); if (id === 'pen' && q.h > h0 + (B.alone.on ? 5 : 1.5)) raised(); redraw(); }, drop: async () => { letGo(); const h = q.h; if (id === 'syr') h > 6 ? await bench.run({ run: act.out }) : (q.h = 0); else if (p_(h, h0) || q.lifted && q.fired) await bench.run({ run: act.lift }); else if ((B.alone.on ? deep : h) < h0 - 1 && h0 > .01) { q.lifted = false; await bench.run({ run: act.down }); } else { q.h = h0; q.lifted = false; } bench.refresh(); B.changed(); } };
+  }
+  const { u, v } = q; q.held = true; hold(list, true); let down = 0, met = false; const least = PADU + (id === 'syr' ? q.cap ? 19 : 14 : 9), low = () => B.alone.on ? down < -12 && u + down < least + (spent(id) ? 0 : 6) && Math.abs(q.v) < HALF + 6 : down < -12 && q.u < PADU + 32 && Math.abs(q.v) < HALF + 6;       // brought to the skin? In a run its needle end has to come there, or a move that only shifts it would count as an injection; a used one has to touch
+  return { move: (x, y) => { const [du, dv] = across(x, y); down = du; [q.u, q.v] = table.clear([u + du, v + dv], FOOT[id]); q.u = Math.max(q.u, least); met ||= low(); redraw(); },
+    drop: async () => { letGo(); q.held = false; if (overBin(q.u + mid, q.v) || overBin(q.u + 4, q.v) || broughtTo('bin')) return B.attempt(can.bin(id), () => act.bin(id), () => home(q, SPOT[id])); if (low()) { const spot = s.fold || s.site != null && Math.abs(q.v - s.site) < 24 ? undefined : B.alone.on ? aimed(q.v) : clamp(q.v, -SITE - 6, SITE + 6); if (s.site == null || Math.abs(q.v - s.site) < 30 || !s.fold) return B.attempt(can.insert(id), () => act.insert(id, spot), () => home(q, SPOT[id])); } home(q, SPOT[id]); if (met) refuse('skin'); bench.refresh(); B.changed(); } };
+}
+const p_ = (h, h0) => h > h0 + 5;
+// In a run: a finger that slides the plunger down in the skin pushes it for as long as it stays there, like one that is held on it; and a finger kept on the running pen may then pull it away, once it has gone further than a finger drifts
+const slid = () => { hold([P('s_rod')]); push(true); return { move() {}, drop: () => { letGo(); push(false); bench.refresh(); B.changed(); } }; };
+let came = [0, 0], went = [0, 0]; for (const [n, set] of [['pointerdown', q => { came = went = q; }], ['pointermove', q => { went = q; }]]) addEventListener(n, e => set([e.clientX, e.clientY]), true); const pulledBy = () => across((went[0] - came[0]) / stage.scale(), (came[1] - went[1]) / stage.scale())[0];
+// In a run, is the finger that moved a part now on this one? On a phone the table ends before a pen can lie over the bin, but the finger gets there
+const broughtTo = id => { if (!B.alone.on || Math.hypot(went[0] - came[0], went[1] - came[1]) < 15 * stage.scale()) return false; const q = bench.screen(id), r = stage.canvas.getBoundingClientRect(), on = ([x, y]) => x - r.left > q.l && x - r.left < q.r && y - r.top > q.t && y - r.top < q.d; return !!q && on(went) && !on(came); };
+function capMove(k, id, o) {       // a cap by itself
+  const c = s[k], q = s[id], was = q.cap, [u, v] = at(id); if (was) { q.cap = false; c.u = u; c.v = v; } s.now = id; let off = !was; const g = B.carry(c, FOOT[k], [o], () => {
+    if (overBin(c.u, c.v)) return B.attempt(null, () => act.binCap(k)); const far = Math.hypot(c.u - at(id)[0], c.v - at(id)[1]); if (was ? far < 8 : far < 22 && (!B.alone.on || Math.abs(c.v - at(id)[1]) < 10)) { if (was) { q.cap = true; } else return B.attempt(can.recap(id), () => act.recap(id), () => home(c, SPOT[k])); } else home(c, SPOT[k]); bench.refresh(); B.changed(); });
+  return { ...g, move: (x, y) => { g.move(x, y); if (!off && Math.hypot(c.u - at(id)[0], c.v - at(id)[1]) >= 8) { off = true; B.sound('needleCap'); } } };       // heard once, when it is far enough off to stay off
+}
+function grab({ id }) {
+  const g = {}; if (id === 'sc' || id === 'pc') { const o = id === 'sc' ? 'syr' : 'pen'; g.free = (x, y) => s[o].cap && along(x, y) >= 0 ? device(o) : capMove(id, o, id === 'sc' ? sc : pc); }
+  else if (id === 'syr' || id === 'syr.rod') { g.free = (x, y) => B.alone.on && id === 'syr.rod' && s.syr.on && s.syr.push < 1 && across(x, y)[0] < 0 ? slid() : device('syr'); if (id === 'syr.rod') { if (!can.guard()) g.slide = { dir: B.axis(-1), reach: 14, set: k => { s.syr.hard = Math.min(1, k * 1.4); redraw(); }, end: k => k > .5 ? bench.run({ run: act.guard }).then(B.changed) : (s.syr.hard = 0, redraw()) }; g.hold = push; g.undo = takeBack; } }
+  else if (id === 'pen' || id === 'pen.btn') { g.free = () => device('pen'); if (s.pen.fired) { g.hold = () => {}; g.undo = () => s.pen.on && pulledBy() > 10; } } else g.look = true; return g;
+}
+const aimed = v => Math.abs(v) > SITE - table.px(20) ? Math.sign(v) * clamp(Math.abs(v), SITE, SITE + 6) : v;
+const tapped = ({ id, mesh, point }) => { if (!B.apart) { if (id === 'pen.btn' && s.pen.on && !s.pen.fired) { bench.run({ run: fire }).then(B.changed); return null; }
+    if (id === 'skin' && !onSkin() && !s.fold && !bench.busy) {       // a tap on the skin's own surface chooses that spot, by the same road as the card's button. The mark's ring reaches a little inside the 5 cm: a finger in it means the good spot under it
+      const q = rig.worldToLocal(point.clone()), v = aimed(q.y); if (q.z < -8.6 && !near(v)) { bench.run({ run: () => act.site(v) }).then(B.changed); return null; } } return id; }
+  for (let o = mesh; o; o = o.parent) if (W.apart[o.name]) return `part:${o.name}`; return null; };
+
+// ---- touch marks, where a dragged part can go, and names ----
+function marks() {       // none in a run: they would not be drawn, yet a swipe along one would still do its step
+  if (B.alone.on) return []; const q = lead(); if (!q || q[0] === 'look' && s.pen.looking) return []; const [key, id] = q, [yu, yv] = at('syr'), [pu, pv] = at('pen'), m = (sign, at, to) => [{ id, sign, at, to, key }], from = (a, b) => [b[0] - a[0], b[1] - a[1]], stand = (u, id) => [top() + (id === 'syr' ? 0 : OUT) + u, s.site ?? 0];
+  switch (key) {
+    case 'left': return m('tap', [PADU + 8, SITE]); case 'right': return m('tap', [PADU + 8, -SITE]); case 'clean': return m('tap', [PADU + 8, s.site]); case 'pinch': case 'letGo': return m('tap', [PADU - 9, s.site]);
+    case 'capS': return m('swipe', [yu - 4, yv], [-1, 0]); case 'capP': return m('swipe', [pu - 5.5, pv], [-1, 0]); case 'insertS': return m('swipe', [yu + 32, yv], from([yu + 32, yv], stand(32, 'syr'))); case 'insertP': return m('swipe', [pu + 72, pv], from([pu + 72, pv], stand(72, 'pen')));
+    case 'press': return m('hold', [yu + SFULL + (SEMPTY - SFULL) * s.syr.push + 51, yv]); case 'out': return m('swipe', [yu + 32, yv], [1, 0]); case 'guard': return m('swipe', [yu + SEMPTY + 51.5, yv], [-1, 0]); case 'binS': return m('swipe', [yu + 32, yv], from([yu + 32, yv], SPOT.bin)); case 'binP': return m('swipe', [pu + 72, pv], from([pu + 72, pv], SPOT.bin));
+    case 'warm': case 'look': return m('tap', [pu + 72, pv]); case 'down': return m('swipe', [pu + 78, pv], [-1, 0]); case 'fire': return m('tap', [pu + 128, pv]); case 'wait': return [{ id, sign: 'hold', at: [pu + 78, pv] }]; case 'lift': return m('swipe', [pu + 72, pv], [1, 0]); default: return m('tap', id === 'bin' ? [SPOT.bin[0] - 6, SPOT.bin[1]] : [pu + 72, pv]);
+  }
+}
+function takes(id) { const o = id.split('.')[0]; if (id === 'sc' || id === 'pc') return ['bin']; const q = s[o]; if (!q || q.on) return []; return o === 'pen' && q.dropped ? [] : spent(o) ? ['bin'] : q.cap ? [] : [[PADU + 8, s.site ?? (better() === 'left' ? SITE : -SITE)], 'bin']; }
+function labels() {
+  const l = [], up = table.upright, add = (id, text, u, v, side) => l.push({ id, text, at: [u, v], side }), N = W.names;
+  if (B.apart) { const px = table.px(24), base = table.lo + 4 + Math.max(0, table.long - 190) * .3, w = Math.min(table.side, 78); up ? (add('syr', N.syr, base + 73, w - 22, [0, -1]), add('pen', N.pen, base + 76 + px + 79, w - 22, [0, -1])) : ['syr', 'pen'].forEach((k, i) => { const q = PIECES[k], wide = q[q.length - 1][2], gap = (w * 2 - 22 - q.reduce((n, p) => n + p[2], 0)) / q.length; add(k, N[k], base + (i ? 76 + px + 30 : 28), 21 - w + gap + wide / 2, [1, 0]); }); return l; }
+  up ? add('skin', N.skin, PADU - DEEP - table.px(2), 0, [0, 1]) : SPOT.tight || add('skin', N.skin, PADU - DEEP - table.px(3), 0, [-1, 0]); const wide = table.side >= 97;
+  for (const id of ['syr', 'pen']) { const q = s[id]; if (q.binned || q.held) continue; const [u, v] = at(id), text = id === 'pen' && q.dropped ? W.names.dropped : id === 'pen' && q.cold && !q.used ? W.cold : N[id], end = id === 'syr' ? SFULL + (SEMPTY - SFULL) * q.push + 53 : 131; up ? !q.on && !wide && id === 'syr' ? add(id, text, u + 90.5, -4, [-1, -1]) : !q.on && !wide ? add(id, text, u + end + 1, v + 9, [1, -1]) : add(id, text, u + end + 1, v, [0, -1]) : add(id, text, u + (id === 'syr' ? 20 : 92), v - (id === 'syr' ? 7.5 : 9.5), [0, 1]); }
+  const [pu, pv] = at('pen'), [yu, yv] = at('syr'), beside = (id, text, u, v, r) => up ? add(id, text, u, v + (v < 0 && s[id.split('.')[0]].on ? r : v > 0 ? -r : r), v < 0 && s[id.split('.')[0]].on || v <= 0 ? [-1, 0] : [1, 0]) : add(id, text, u, v + r, [0, -1]);
+  if (B.alone.on) ; else if (s.pen.on && s.live === 'pen') beside('pen.count', counted(), pu + 88, pv, 10); else if (s.pen.on && s.pen.push >= 1) beside('pen.done', W.said.yellow, pu + 37, pv, 10); if (s.syr.sleeve >= 1 && !s.syr.binned && !s.syr.held) up ? add('syr.safe', W.said.safe, yu - 6, yv + (wide ? -6 : 6), [wide ? 1 : -1, 0]) : add('syr.safe', W.said.safe, yu - 17, yv, [-1, 0]); if (s.pen.lock && !s.pen.on && !s.pen.binned && !s.pen.held) up ? add('pen.safe', W.said.safe, pu - 4, pv + (wide ? 8 : -8), [wide ? -1 : 1, 0]) : add('pen.safe', W.said.safe, pu - 12.5, pv, [-1, 0]); return l;
+}
+const loose = () => { const l = [], add = (it, k) => l.push({ it, foot: FOOT[k], home: SPOT[k] }); for (const k of ['syr', 'pen']) if (!s[k].on && !s[k].binned) add(s[k], k); if (!s.syr.cap && !s.sc.gone) add(s.sc, 'sc'); if (!s.pen.cap && !s.pc.gone) add(s.pc, 'pc'); return l; };
+const cutOpen = () => ['p_shell', 'p_guide', 'p_label', 'p_button_cap', 'p_guard_tube', 'p_guard_lining', 'p_wall', ...(s.pen.cap ? ['p_cap_body'] : [])].map(P);
+
+// ---- "Try it without help": what counts, and why, is in the private device notes ----
+// The bench just before a step, for "Show me this step": all that comes first done well, the syringe before the pen. AT: the steps in the order of the tour
+const AT = ['spot', 'fold', 'insertS', 'pressS', 'guard', 'binS', 'warm', 'cleanP', 'fireP', 'waitP', 'binP'], before = id => () => {
+  const k = AT.indexOf(id), y = s.syr, p = s.pen; if (k < 1) return; s.site = SITE; y.cap = false; if (k < 2) return; s.fold = true; s.k = 1; if (k < 3) return; Object.assign(y, { on: true, h: 0 }); if (k < 4) return;
+  Object.assign(y, { on: false, push: 1, used: true }); Object.assign(s, { site: null, fold: false, k: 0, last: 'left', spot: { v: SITE, by: 'syr' } }); s.given.syr = true; if (k < 5) return; y.sleeve = 1; if (k < 6) return; y.binned = s.sc.gone = true; s.now = 'pen'; if (k < 7) return;
+  p.cold = false; p.looked = true; s.site = -SITE; if (k < 8) return; s.clean = true; p.cap = false; s.fold = true; s.k = 1; if (k < 9) return; Object.assign(p, { on: true, h: 0, fired: true }); if (k < 10) return;
+  Object.assign(p, { on: false, h: OUT, go: 1, push: 1, lock: true, used: true }); Object.assign(s, { site: null, clean: false, fold: false, k: 0, last: 'right', spot: { v: -SITE, by: 'pen' } }); s.given.pen = true;
+}, step = (id, tour, key, missed, more) => ({ id, tour, do: W.steps[key][0], why: W.run.why[key] || W.steps[key][1], missed, before: before(id), ...more }), advice = { advice: true };
+// For the tests: a button on a part's card, with the card open as a student has it; the plunger, held; and a real finger (B.finger in learning.js) on a part, which goes from place to place, each [along, across] in mm on the table
+const tap = (id, key) => async () => { bench.pick(id); const a = describe(id)?.actions.find(q => q.key === key); if (!a) throw new Error(`the card of ${id} has no ${key}`); await bench.run(a, false, id); if (bench.picked && bench.picked !== id) throw new Error(`${key}: the card of ${bench.picked} opened by itself`); bench.pick(null); };
+const pause = ms => new Promise(q => setTimeout(q, ms)), HANDLE = { syr: 32, 'syr.rod': 0, pen: 78, 'pen.btn': 128, sc: -4, pc: -5.5 }, spotOf = id => { const o = id.split('.')[0]; if (s[id]?.cap === undefined && s[id]) { const q = s[id === 'sc' ? 'syr' : 'pen']; return q.cap ? at(id === 'sc' ? 'syr' : 'pen') : [s[id].u, s[id].v]; } return at(o); };
+const hand = (id, way, more) => () => { let o; const px = ([a, b]) => B.px([o[0] + a, o[1] + b]), grip_ = id === 'syr.rod' ? SFULL + (SEMPTY - SFULL) * s.syr.push + 51 : HANDLE[id]; return B.finger(id, () => { const [u, v] = spotOf(id); o = [u + grip_, v]; return px([0, 0]); }, way(spotOf(id)).map(go => async from => { const to = typeof go === 'number' ? await pause(go) : go; return to && px(to).map((p, i) => p - from[i]); }), { steps: 12, soon: true, ...more }); };
+const touchSkin = v => async () => { await B.finger('skin', () => B.px([PADU + 8, v(), -12]), [], { soon: true }); await B.alone.at.settled(() => true, true); }, toSkin = (id, v) => hand(id, ([u, q]) => [[PADU + 2 - u, v() - q]]), toBin = id => hand(id, ([u, v]) => [[SPOT.bin[0] - HANDLE[id] - u, SPOT.bin[1] - v]]), noted = want => async () => { const n = bench.notes.querySelector('.plain')?.textContent || ''; if (!!n !== want) throw new Error(`the note says "${n}"`); };
+// The page's own clock, made faster, so that a wait has time to spare on a slow machine
+const atRate = (k, go) => async () => { rate = k; try { await go(); } finally { rate = 1; } };
+const ran = push => async () => { await tap('pen.btn', 'fire')(); s.pen.push = push; }, finishAt = push => async () => { await ran(push)(); B.alone.done.click(); };
+
+if (location.hash === '#test') window.__inj = { get s() { return s; }, set rate(k) { rate = k; }, lead, act, run, P, SPOT, get PADU() { return PADU; }, describe, can, W };       // for order_test.cjs
+B.start({ spots, reset: () => { cancelAnimationFrame(frame); s = fresh(); lifted = ''; }, lay, pieces, nodes, parts: reachable, describe, labels, next, grab, tapped, loose, marks, leads: true, takes, inside: { cut: cutOpen },
+  read: () => { const [u, v] = at('pen'); return s.pen.binned ? [] : [[u + 22, u + 53, v - 3, v + 3]]; }, stop: () => { if (s?.live) { cancelAnimationFrame(frame); s.live = null; } }, begin: () => { if (!lead()) { for (const id of ['syr', 'pen']) act.renew(id); s.given = { syr: false, pen: false }; s.now = 'syr'; } }, hint: () => [PADU + 30, 0],
+  alone: {
+    task: W.run.task, given: () => s.emptied && yellow(), shows: t => [W.said.warmed, W.said.clear, W.said.cleaned, W.said.click, W.said.given, W.said.inFat, W.cut.unlocked, W.cut.done].includes(t),
+    steps: [
+      step('spot', ['syr left', 'syr right', 'pen left', 'pen right'], 'left', () => !s.spotted),
+      step('fold', ['syr pinch', 'pen pinch'], 'pinch', () => !s.pinched),
+      step('insertS', 'syr insertS', 'insertS', () => !s.syr.went),
+      step('pressS', 'syr press', 'press', () => s.syr.went && !s.emptied),
+      step('binS', 'syr binS', 'binS', () => s.syr.went && !s.syr.binned),
+      step('fireP', ['pen insertP', 'pen down', 'pen fire'], 'fire', () => !s.pen.fired, { do: W.run.fire }),
+      step('waitP', 'pen wait', 'wait', () => s.pen.fired && !yellow()),
+      step('binP', 'pen binP', 'binP', () => s.pen.fired && !s.pen.binned),
+      step('guard', 'syr guard', 'guard', () => s.syr.used && !s.syr.sleeve && !s.syr.cap, advice),
+      step('warm', 'pen warm', 'warm', () => s.pen.fired && s.pen.cold, advice),
+      step('cleanP', 'pen clean', 'clean', () => s.pen.unclean, advice)
+    ],
+    slips: { belly: 'spot', noFold: 'fold', fold: 'fold', rubS: 'fold', rubP: 'fold', wipe: 'insertS', notEmpty: 'pressS', bubble: 'pressS', recapS: 'binS', againS: 'binS', button: 'fireP', early: 'waitP', recapP: 'binP', againP: 'binP', heat: 'warm' }, tries: {},
+    act: {
+      ...Object.fromEntries(['left', 'right', 'belly', 'clean', 'pinch', 'letGo', 'rub'].map(k => [k, tap('skin', k)])), capS: tap('sc', 'capS'), recapS: tap('sc', 'recapS'), capP: tap('pc', 'capP'), recapP: tap('pc', 'recapP'), ...Object.fromEntries(['insertS', 'wipe', 'out', 'guard', 'binS'].map(k => [k, tap('syr', k)])), ...Object.fromEntries(['warm', 'heat', 'look', 'insertP', 'down', 'lift', 'binP'].map(k => [k, tap('pen', k)])), fire: tap('pen.btn', 'fire'),
+      press: atRate(4, () => bench.run({ run: () => keep(push) })), pressPart: async () => { push(true); while (s.syr.push < .4) await pause(16); push(false); }, wait: atRate(4, async () => { for (let k = 0; k < 180 && s.pen.push < 1; k++) await pause(50); }), second: () => pause(1000), lift9: async () => { await ran(.905)(); await tap('pen', 'lift')(); }, liftUnder9: async () => { await ran(.8)(); await tap('pen', 'lift')(); }, finish9: finishAt(.905), finishUnder9: finishAt(.8), help: () => B.alone.stuck(), refused: noted(true), silent: noted(false), noYellow: async () => { const n = bench.notes.querySelector('.caution'); if (n) throw new Error(`a caution shows in the run: ${n.textContent}`); },
+      finishTidy: async () => { for (const e of [B.alone.done, document.querySelector('#tidy'), B.alone.done]) e.click(); while (B.alone.ending) await new Promise(requestAnimationFrame); },
+      tapSpot: touchSkin(() => better() === 'left' ? SITE : -SITE), capSHand: hand('sc', () => [[-20, 0], [-20, 30]]), capPHand: hand('pc', () => [[-20, 0], [-20, -20]]), syrToSpot: toSkin('syr', () => s.site ?? SITE), penToSpot: toSkin('pen', () => s.site ?? SITE), syrToBelly: toSkin('syr', () => 20), syrNearly: toSkin('syr', () => SITE - table.px(16)), syrElsewhere: toSkin('syr', () => s.site - 40), syrToBin: toBin('syr'), penToBin: toBin('pen'),
+      holdRod: async () => { await atRate(2, hand('syr.rod', () => [], { rest: 3400 }))(); }, slideRod: atRate(2, hand('syr.rod', () => [[-12, 0], 3200])), slantRod: atRate(2, hand('syr.rod', () => [[-12, 11], 3200])), touchRod: hand('syr.rod', () => [], { rest: 400 }), restAndMove: hand('syr.rod', () => [[6, 14]], { rest: 400 }), syrAway: hand('syr', () => [[20, 0]]), swipeGuard: hand('syr.rod', () => [[-20, 0]]),
+      penDown: hand('pen', () => [[-8, 0]]), penDownBack: hand('pen', () => [[-8, 0], [0, 0]]), tapButton: hand('pen.btn', () => []), penAway: hand('pen', () => [[20, 0]]), penShift: hand('pen', () => [[3, 8]]), penHoldAway: atRate(2, hand('pen', () => [[1, 0], 3200, [24, 0]], { rest: 400 })),
+      syrAbout: hand('syr', () => [[-14, 4], [8, -6], [-12, 0]]), penAbout: hand('pen', () => [[-13, -3], [6, 5], [-13, 0]]), syrJab: hand('syr', ([u, v]) => [[PADU + 2 - u, s.site - v], [0, 0]]), capSOver: hand('sc', ([u, v]) => [[at('syr')[0] - 6 - u, at('syr')[1] - v]]), capSBeside: hand('sc', ([u, v]) => [[at('syr')[0] - 6 - u, at('syr')[1] + 14 - v]])
+    }
+  },
+  keep: id => onSkin() ? ['skin', onSkin()] : id === 'skin' ? ['sc', 'pc'] : ['skin'],
+  colours: [{ name: 'Pen colour', value: '#0a76b8', paint: [paint.blue] }] });
+</script>
+</html>

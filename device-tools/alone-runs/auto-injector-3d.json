@@ -1,0 +1,151 @@
+{
+  "heading": "3. Adrenaline auto-injector",
+  "right": ["take", "release", "press", "hold", "lift"],
+  "early": ["take", "release"],
+  "fixed": { "step": "release", "run": ["take", "press", "release", "press", "hold", "lift"] },
+  "after": ["Call 111 for an ambulance straight away.", "Lie down with feet raised.", "Write down the time you gave it.", "Give the used injector to a doctor, pharmacist or hospital."],
+  "leaveOut": {
+    "release": {
+      "run": ["take"],
+      "list": [["release", "Pull off the blue release."], ["press", "Press on the thigh."], ["hold", "Keep holding for 3 seconds."]]
+    },
+    "press": {
+      "run": ["take", "release"],
+      "list": [["press", "Press on the thigh."], ["hold", "Keep holding for 3 seconds."]]
+    },
+    "hold": {
+      "run": ["take", "release", "press"],
+      "list": [["hold", "Keep holding for 3 seconds."]]
+    }
+  },
+  "extra": {
+    "nothing done at all": {
+      "run": [],
+      "list": [["release", "Pull off the blue release."], ["press", "Press on the thigh."], ["hold", "Keep holding for 3 seconds."]]
+    },
+    "all done well, pushed on and lifted away by hand": {
+      "run": ["take", "release", "near", "push", "hold", "pull"],
+      "list": []
+    },
+    "held for 3 seconds and not lifted away": {
+      "run": ["take", "release", "press", "hold"],
+      "list": []
+    },
+    "finished while it counts, on a phone whose picture is still moving after the 3 seconds": {
+      "run": ["take", "release", "press", "slow"],
+      "list": [["hold", "Keep holding for 3 seconds."]]
+    },
+    "finished just under 2 seconds after the click": {
+      "run": ["take", "release", "finishUnder2"],
+      "list": [["hold", "Keep holding for 3 seconds."]]
+    },
+    "finished just over 2 seconds after the click: a reasonable attempt": {
+      "run": ["take", "release", "finish2"],
+      "list": []
+    },
+    "lifted away at once": {
+      "run": ["take", "release", "press", "lift"],
+      "list": [["hold", "You lifted it away with {n} seconds still to go."]]
+    },
+    "lifted away at once by hand": {
+      "run": ["take", "release", "push", "pull"],
+      "list": [["hold", "You lifted it away with {n} seconds still to go."]]
+    },
+    "I've finished, then Tidy up while it waits, and I've finished once more, then all done again and finished just over 2 seconds after the click": {
+      "run": ["take", "release", "press", "finishTidy", "take", "release", "finish2"],
+      "list": []
+    },
+    "lifted away just under 2 seconds after the click": {
+      "run": ["take", "release", "liftUnder2"],
+      "list": [["hold", "You lifted it away with 2 seconds still to go."]]
+    },
+    "lifted away just over 2 seconds after the click: a reasonable attempt": {
+      "run": ["take", "release", "lift2"],
+      "list": []
+    },
+    "pressed with the blue release still on, and left at that": {
+      "run": ["take", "press"],
+      "list": [["release", "You pressed it with the blue release still on."], ["press", "Press on the thigh."], ["hold", "Keep holding for 3 seconds."]]
+    },
+    "pushed on by hand with the blue release still on, twice, then all done well": {
+      "run": ["take", "push", "push", "release", "press", "hold", "lift"],
+      "list": [["release", "You pressed it with the blue release still on."]]
+    },
+    "tries to put the blue release back": {
+      "run": ["take", "release", "refit", "press", "hold", "lift"],
+      "list": [["release", "You tried to put the blue release back."]]
+    },
+    "pressed with the blue release still on, and tries to put it back": {
+      "run": ["take", "press", "release", "refit", "press", "hold", "lift"],
+      "list": [["release", "You pressed it with the blue release still on."], ["release", "You tried to put the blue release back."]]
+    },
+    "a used injector pressed again": {
+      "run": ["take", "release", "press", "hold", "lift", "press"],
+      "list": [["press", "You pressed a used injector on the thigh."]]
+    },
+    "all done well, then the used injector moved down the table: past the thigh, up to it, and on past it": {
+      "run": ["take", "release", "press", "hold", "lift", "aside", "push", "aside"],
+      "list": []
+    },
+    "moved about with the blue release still on, past the thigh, up to it, and on past it, then all done well": {
+      "run": ["take", "aside", "partway", "aside", "release", "press", "hold", "lift"],
+      "list": []
+    },
+    "let go part way through the push, with the blue release on and off, then all done well": {
+      "run": ["take", "partway", "release", "partway", "press", "hold", "lift"],
+      "list": []
+    },
+    "a ready injector only shifted towards the thigh, and left at that": {
+      "run": ["take", "release", "shift"],
+      "list": [["press", "Press on the thigh."], ["hold", "Keep holding for 3 seconds."]]
+    },
+    "a ready injector shifted towards the thigh, then all done well": {
+      "run": ["take", "release", "shift", "press", "hold", "lift"],
+      "list": []
+    },
+    "moved to the side and pushed on slanting, with the blue release still on, then all done well": {
+      "run": ["take", "across", "slant", "release", "press", "hold", "lift"],
+      "list": [["release", "You pressed it with the blue release still on."]]
+    },
+    "pushed on until it clicks and pulled away in one movement": {
+      "run": ["take", "release", "jab"],
+      "list": [["hold", "You lifted it away with {n} seconds still to go."]]
+    },
+    "pushed on and pulled away in one movement, before the click": {
+      "run": ["take", "release", "dab"],
+      "list": [["hold", "You lifted it away with {n} seconds still to go."]]
+    },
+    "all done well, with a finger that drifts back as it lets go": {
+      "run": ["take", "release", "drift", "hold", "lift"],
+      "list": []
+    },
+    "at the skin with the blue release still on, pushed on but not straight: it is refused, and not listed": {
+      "run": ["take", "partway", "askew", "refused", "release", "press", "hold", "lift"],
+      "list": []
+    },
+    "stood at the skin near the thigh's edge with the blue release still on, and lined up with the middle: it is refused, and not listed": {
+      "run": ["take", "edge", "silent", "lineUp", "refused", "release", "press", "hold", "lift"],
+      "list": []
+    },
+    "at the skin with the blue release still on, moved along it and then away: nothing is said": {
+      "run": ["take", "partway", "along", "silent", "pull", "silent", "release", "press", "hold", "lift"],
+      "list": []
+    },
+    "a used injector pushed on from its place: it is refused, and not listed": {
+      "run": ["take", "release", "press", "hold", "lift", "push", "refused"],
+      "list": []
+    },
+    "a used injector that stands at the skin pushed on by hand": {
+      "run": ["take", "release", "press", "hold", "lift", "push", "push"],
+      "list": [["press", "You pressed a used injector on the thigh."]]
+    },
+    "lifted away at once, then the used injector brought to the skin and pushed on again by hand": {
+      "run": ["take", "release", "press", "lift", "push", "push"],
+      "list": [["hold", "You lifted it away with {n} seconds still to go."], ["press", "You pressed a used injector on the thigh."]]
+    },
+    "help asked for at each step, also with the orange end at the skin, and after the lift": {
+      "run": ["take", "help", "release", "near", "help", "press", "help", "hold", "lift", "help"],
+      "list": [["release", "Pull off the blue release."], ["press", "Press on the thigh."], ["hold", "Keep holding for 3 seconds."]]
+    }
+  }
+}

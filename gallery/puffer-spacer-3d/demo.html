@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metered dose inhaler and spacer, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="A metered dose inhaler with its lid on and a clear, tube-shaped spacer with a blue base, lying on a table.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, lies, play, wait, clamp, calm } from '../learning.js';
+import { ease, drift, wheels } from './motion.js';
+
+// The model's own colours. plastic is the puffer's body, base the spacer's soft end. The first two have a slider on the page.
+const PAINT = { plastic: '#3d8fb9', lid: '#3d8fb9', base: '#2f7fc0', valve: '#4f8fc4', counter: '#aab2b8', clear: '#dfe8ec' }, SPRAY = '#1f5f93';
+
+// Every word a student reads. Where each fact comes from is in the private device notes.
+const W = {
+  heading: "How a metered dose inhaler and spacer work",
+  alt: "A metered dose inhaler with its lid on and a clear, tube-shaped spacer with a blue base, lying on a table.",
+  finished: "That was the last step. Choose what to do next from the cards.",
+  phases: {
+    dose: ["lid off", "shake", "fit", "press", "breathe", "inhaler out", "lid on", "wash the spacer"],
+    test: ["test a new inhaler", "test a new inhaler", "test a new inhaler"],
+    renew: ["replace the inhaler"]
+  },
+  hints: ["Push the canister down to press it.", "Drag the inhaler into or out of the spacer.", "Swipe or tap the lid to take it off.", "Use the cards to test a new inhaler or wash the spacer."],
+  about: ["One press of Breathe shows 6 breaths. Real breaths are slower.", "The page opens with a tested inhaler. A new one needs test sprays until its counter reads 120.", "This spacer needs no priming. Some others need washing with dishwashing liquid and air drying before first use.", "A metered dose inhaler is also called a puffer."],
+  links: [{"name": "KidsHealth: spacers for asthma inhalers", "url": "https://www.kidshealth.org.nz/asthma/spacers-for-asthma-inhalers"}, {"name": "Healthify: spacers", "url": "https://healthify.nz/medicines-a-z/s/spacers"}, {"name": "Healthify: inhaler devices", "url": "https://healthify.nz/medicines-a-z/i/inhaler-devices"}],
+  things: {
+    puffer: {"name": "Metered dose inhaler", "job": "Holds the medicine and sprays out one dose at each press."},
+    spacer: {"name": "Spacer", "job": "Holds the medicine so it is easier to breathe in. Helps more of it reach your lungs."}
+  },
+  parts: {
+    canister: {"name": "Metal canister", "job": "Holds the medicine under pressure."},
+    counter: {"name": "Counter", "job": "Shows how many puffs are left. It goes down by 1 at each press."},
+    body: {"name": "Plastic body", "job": "Holds the canister. A small hole inside sprays the dose out through the mouthpiece."},
+    lid: {"name": "Lid", "job": "Covers the inhaler's mouthpiece between uses. Squeeze the sides and pull it straight out."},
+    mouth: {"name": "Spacer mouthpiece", "job": "Goes in your mouth before you press the canister. Seal your lips around it."},
+    valve: {"name": "Valve", "job": "Opens as you breathe in, then shuts. Listen for the click when you breathe in and out."},
+    chamber: {"name": "Spacer chamber", "job": "Holds the medicine so it is easier to breathe in slowly. Helps more of it reach your lungs."},
+    base: {"name": "Soft base", "job": "Holds the inhaler's mouthpiece. It is the only part of the spacer you take off for washing."}
+  },
+  apart: {"counter": "On a real inhaler, the counter must stay on the canister.", "base": "On a real spacer, only the base comes off."},
+  labels: {"puffer": "Metered dose inhaler", "spacer": "Spacer", "counter": "Counter: {n}"},
+  actions: {"lidOff": "Take lid off", "lidOn": "Put lid on", "shake": "Shake", "fit": "Fit to spacer", "takeOut": "Remove inhaler", "press": "Press canister", "breathe": "Breathe", "see": "See the counter", "seeBack": "Turn it back", "renew": "Replace inhaler", "washOff": "Wash the spacer", "washIn": "Wash in soapy water", "washDry": "Leave to drip dry", "rinse": "Rinse or wipe it", "tryNew": "Test a new inhaler", "washOn": "Put base back on"},
+  why: {
+    lidFirst: "The lid is still on. Take it off first.",
+    pressUnshaken: "Shake the inhaler before each press, to mix the medicine.",
+    pressUnshakenNew: "Shake the inhaler before each test spray, to mix the medicine.",
+    pressTwice: "Press only once at a time. Breathe in this dose first.",
+    fitUnshaken: "Shake the inhaler first, to mix the medicine.",
+    fitUnshakenNew: "Test this new inhaler first. Shake it, then spray it into the air, away from your face.",
+    lidIn: "Remove the inhaler from the spacer first.",
+    empty: "The counter reads 000. Do not use this inhaler. Replace it with a new one.",
+    washing: "Finish washing the spacer first."
+  },
+  said: {
+    breath: "Breath {n} of {of}, in and out through your mouth. Real breaths are slower.",
+    breathed: "You have breathed the dose in. Remove the inhaler and put its lid on. For another dose, wait 1 minute, then shake it again.",
+    tested: "Test spray done. Shake and spray again until the counter reads 120.",
+    ready: "The counter reads 120, so this inhaler is ready. Shake it, then fit it to the spacer.",
+    renewed: "This is a brand-new inhaler. Before its first dose, shake it and spray it into the air until the counter reads 120.",
+    sprayed: "The dose is in the spacer. Keep your lips sealed around the mouthpiece. Breathe in and out 6 times.",
+    washed: "The spacer is dry and its base is back on. Wash it once a week."
+  },
+  washing: {"off": "Only the base comes off. Next, use warm water and a little dishwashing liquid.", "wet": "Leave the dishwashing liquid on. Let the spacer drip dry completely.", "dry": "The spacer is dry. Put its base back on."},
+  caution: {
+    early: {"what": "This inhaler was not fully tested before that dose.", "why": "The dose may not be the right amount. A new inhaler needs all its test sprays first."},
+    wasted: {"what": "That dose went into the air, so you did not breathe it in.", "why": "Shake the inhaler and fit it to the spacer before you press."},
+    lost: {"what": "You took the inhaler out before breathing in the dose.", "why": "The counter has gone down by 1, so that dose is used up. Next time, breathe it in first. Shake the inhaler before another dose."},
+    lostApart: {"what": "You took the spacer apart before breathing in the dose.", "why": "The counter has gone down by 1, so that dose is used up. Next time, breathe it in first. Shake the inhaler before another dose."},
+    empty: {"what": "The counter reads 000. Do not use this inhaler.", "why": "You will not get the right amount of medicine. Replace it with a new one."},
+    rinse: {"what": "Do not rinse or wipe the spacer.", "why": "Leave the dishwashing liquid on and let it drip dry. This lowers static, so medicine does not stick to the sides."}
+  },
+  steps: {
+    lidOff: {"do": "Take the lid off the inhaler.", "why": "Squeeze the sides and pull it straight out."},
+    shake: {"do": "Keep the inhaler upright and shake it well.", "why": "Shake before each press, to mix the medicine."},
+    sprayTest: {"do": "Spray into the air, away from your face.", "why": "Shake and spray again until the counter reads 120."},
+    fit: {"do": "Fit the inhaler into the spacer's soft base.", "why": "The base holds the inhaler's mouthpiece."},
+    press: {"do": "Seal your lips around the spacer's mouthpiece. Press the canister once.", "why": "This puts one dose in the spacer."},
+    breathe: {"do": "Breathe in and out 6 times.", "why": "Keep your lips sealed around the mouthpiece."},
+    takeOut: {"do": "Remove the inhaler from the spacer.", "why": "For another dose, wait 1 minute, then shake it again."},
+    takeOutTest: {"do": "Remove the inhaler from the spacer.", "why": "It still needs its test sprays into the air."},
+    takeOutShake: {"do": "Remove the inhaler from the spacer.", "why": "Shake it before you press, to mix the medicine."},
+    lidOn: {"do": "Put the lid back on the inhaler.", "why": "It covers the mouthpiece between uses."},
+    renew: {"do": "Replace this inhaler with a new one.", "why": "A new inhaler needs test sprays before the first dose."},
+    washOff: {"do": "Take only the base off the spacer.", "why": "Wash the spacer once a week."},
+    washIn: {"do": "Wash it in warm water with a little dishwashing liquid.", "why": ""},
+    washDry: {"do": "Do not rinse it. Leave it to drip dry.", "why": "This lowers static, so medicine does not stick to the sides."},
+    washOn: {"do": "Once it is dry, put the base back on.", "why": ""}
+  },
+  // "Try it without help": only the words the page does not have yet. The rest are the tour's and the caution notes' own. All of it is approved wording
+  run: {"task": "Give one puff through the spacer.", "why": {"fit": "The spacer helps more of the medicine reach your lungs.", "breathe": "The spacer only holds the dose. Breathing in takes it to your lungs."}, "wrong": {"what": "You gave {n} puffs.", "why": "The task was one puff."}, "tried": {"pressUnshaken": "You tried to press it before shaking it.", "fitUnshaken": "You tried to fit it to the spacer before shaking it.", "pressTwice": "You tried to press it again before breathing in the dose."}},
+  colours: {"body": "Body colour", "lid": "Lid colour"}
+};
+
+const phases = [...W.phases.dose], B = openBench({ ...W, phases, least: { long: 262, wide: 196 }, turns: false, floor: -29.6 }), { stage, table, bench, put, redraw, changed } = B; stage.sun.shadow.normalBias = .8;       // keeps specks of false shadow off the curved plastic
+
+// ---- the model: each main part in a group of its own. x is back, away from the mouth; y is up the puffer; the breath runs along y = 0, and a puffer in its spacer has the same middle as the spacer ----
+const V = (x, y, z) => new THREE.Vector3(x, y, z), AX = V(1, 0, 0), model = await loadModel('puffer-spacer'), whole = new THREE.Group(), part = n => whole.getObjectByName(n); model.rotation.y = -Math.PI / 2; whole.add(model); whole.updateMatrixWorld(true);
+const m = JSON.parse(part('body').userData.sums), paint = { plastic: [], lid: [] }, SEE = { clear: [.07, .7, 3], window: [.05, .4, 4], valve: [.55, .9, 2] };
+model.traverse(o => { if (!o.isMesh) return; const see = SEE[o.material.name], hex = PAINT[o.material.name], q = o.material = o.material.clone(); o.castShadow = o.receiveShadow = !see; if (hex) q.color.set(hex);
+  if (q.metalness > .5) { q.metalness = .35; q.roughness = .4; }       // a page has little for bright metal to reflect, so it would look black
+  if (see) { const n = q.name; o.material = new THREE.MeshStandardMaterial({ name: n, color: q.color, roughness: .12, transparent: true, opacity: see[0], depthWrite: false, side: n === 'clear' ? THREE.DoubleSide : THREE.FrontSide }); o.renderOrder = see[2];       // clear plastic shows most where you look along it
+    o.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `diffuseColor.a = mix(diffuseColor.a, ${see[1].toFixed(2)}, pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.6));\n#include <opaque_fragment>`); }; }
+  paint[o.material.name]?.push(o.material); });
+const PUFFER = ['canister', 'counter', 'body'], SPACER = ['mouth', 'valve', 'chamber', 'base'], NAMES = [...PUFFER, 'lid', ...SPACER], group = {}, inner = {}, boxes = {}, leaned = part('leaned').quaternion.clone(), turnX = new THREE.Quaternion(), pane = new THREE.Box3().setFromObject(part('window'), true).getCenter(V(0, 0, 0));
+const flap = s => part('flap_' + s), flaps = [[flap('L'), -1], [flap('R'), 1]], stem = part('stem'), wheel = Object.fromEntries(['units', 'tens', 'hundreds'].map(n => [n, part('wheel_' + n)]));
+for (const n of NAMES) { const g = group[n] = new THREE.Group(), q = inner[n] = new THREE.Group(); g.userData.id = `${PUFFER.includes(n) ? 'puffer' : 'spacer'}.${n}`; g.add(q); for (const s of m.main[n]) q.attach(part(s)); B.rig.add(g); boxes[n] = new THREE.Box3().setFromObject(q, true); }       // the bench moves the group; what is quick, such as a press or a shake, moves the inner one. In play a tap on any part means the whole puffer or the whole spacer
+const stem0 = stem.position.clone();
+const spray = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: SPRAY, roughness: .6 }), m.drops.length), drop = new THREE.Object3D(); spray.frustumCulled = false; spray.userData.ghost = true; B.rig.add(spray);
+
+// The bowl of soapy water, and the suds and drops that stay on the spacer until it is dry.
+const TUB = [92, 42], HIGH = 24, bowl = new THREE.Group(), suds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .25, transparent: true, opacity: .8 }), 150);
+{ const oval = (a, b, path = new THREE.Shape()) => path.absellipse(0, 0, a, b, 0, Math.PI * 2), rim = oval(...TUB), china = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: .4 }); rim.holes.push(oval(TUB[0] - 3.5, TUB[1] - 3.5, new THREE.Path()));
+  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(rim, { depth: HIGH, bevelSize: .6, bevelThickness: .6, bevelSegments: 2, curveSegments: 64 }), china), foot = new THREE.Mesh(new THREE.ShapeGeometry(oval(TUB[0] - 3, TUB[1] - 3), 64), china), water = new THREE.Mesh(new THREE.ShapeGeometry(oval(TUB[0] - 3, TUB[1] - 3), 64), new THREE.MeshStandardMaterial({ color: '#a9d3df', roughness: .15, transparent: true, opacity: .55, depthWrite: false }));
+  foot.position.z = .3; water.position.z = HIGH - 5; water.renderOrder = 5; wall.castShadow = foot.receiveShadow = true; bowl.add(wall, foot, water); bowl.traverse(o => { o.userData.ghost = true; }); suds.frustumCulled = false; suds.userData.ghost = true; suds.renderOrder = 6; B.rig.add(bowl, suds); }
+const speck = Array.from({ length: 150 }, (_, i) => { const a = i * 2.39996, q = Math.sqrt((i + .5) / 150); return [Math.cos(a) * q, Math.sin(a) * q, .8 + 1.9 * (i * 7 % 11) / 11]; });       // spread evenly, always the same
+
+// ---- where things lie. A footprint is [along from, to, across from, to], from the middle of the breath ----
+const ground = (...names) => names.reduce((f, n) => { const { min, max } = boxes[n]; return [Math.min(f[0], min.x), Math.max(f[1], max.x), Math.min(f[2], min.y), Math.max(f[3], max.y)]; }, [1e3, -1e3, 1e3, -1e3]);
+const FOOT = { puffer: ground(...PUFFER, 'lid'), lid: ground('lid'), spacer: ground(...SPACER), both: ground(...PUFFER, ...SPACER), tub: [-72 - TUB[0], -72 + TUB[0], -TUB[1], TUB[1]] }, REST = -16, TURNED = -2, OVER = 60, PULL = 34, OFF = 22, READY = 120, BREATHS = 6, LINE = Math.hypot(...m.press);       // REST: the puffer and lid on the table, below the spacer's middle; TURNED: its back to you; OVER: held high enough to pass over the spacer; PULL: how far back the puffer is clear of the base; OFF: how far the base comes off to be washed; READY: tested, as the leaflet says
+const SPOT = {}; let s, now, rolled = m.count, turn = 0;       // now: what is moving this moment, each from 0 to 1. turn: goes up when everything is let go, so that a breath under way stops
+function spots() {
+  const { lo, hi, side } = table, up = table.upright, word = table.px(22), spare = up ? Math.max(0, table.wide - 210 - 3 * word) : Math.max(0, table.long - 256), at = (f, u, v) => table.clear([u, v], f), mid = f => (f[0] + f[1]) / 2;
+  if (up) { SPOT.spacer = at(FOOT.both, -mid(FOOT.both), side - FOOT.both[3] - spare * .25); const low = -side - FOOT.puffer[2] + 2 * word + spare * .3; SPOT.puffer = at(FOOT.puffer, Math.min(50, hi - FOOT.puffer[1] - 6), low); SPOT.lid = at(FOOT.lid, -40 - mid(FOOT.lid), low + 44 + spare * .3); }
+  else { SPOT.spacer = at(FOOT.both, lo - FOOT.spacer[0] + 4 + spare * .3, -14); SPOT.puffer = at(FOOT.puffer, hi - FOOT.puffer[1] - 8 - spare * .3, -26); SPOT.lid = at(FOOT.lid, (SPOT.spacer[0] + SPOT.puffer[0]) / 2 - mid(FOOT.lid) - 14, -side + 12 + word); }
+  SPOT.wash = at(FOOT.tub, up ? 72 : SPOT.spacer[0], SPOT.spacer[1]);
+}
+const spent = () => s.left < 1 && !s.dose;       // the counter reads 000 and the last dose is gone: from here every card and step says to replace the puffer
+const still = () => ({ base: 0, dip: 0, tub: 0, wet: 0, press: 0, air: 0, fog: 0, mist: 0, breath: 0, valve: 0, bob: 0, up: 0, slide: 0, gap: 0, aim: 0 }), fresh = () => s.left > READY, count = () => String(s.left).padStart(3, '0');
+const reset = () => { now = still(); rolled = READY; s = { left: READY, wash: 0, washed: false, lidOn: true, fitted: false, shaken: false, dose: false, dosed: false, done: false, look: false, lost: false, outs: 0,       // outs: how often the puffer or its lid has been put down
+    mixed: false, put: false, had: 0,       // for the end list of a run, because the rest forgets it with each press: has the puffer been shaken at all, has a dose gone into the spacer, and how many have been breathed in
+    spacer: { u: 0, v: 0 }, puffer: { u: 0, v: 0 }, lid: { u: 0, v: 0 } }; [s.spacer.u, s.spacer.v] = SPOT.spacer; [s.puffer.u, s.puffer.v] = SPOT.puffer; [s.lid.u, s.lid.v] = SPOT.lid; };       // It opens with a puffer already tested. wash: 1 the base is off, 2 washed and still wet, 3 dry; washed: since the tour began, so that it comes once; dose: in the spacer now; dosed: breathed in, and the puffer not yet put away
+const hand = () => s.fitted ? [s.spacer.u + now.slide, s.spacer.v] : [s.puffer.u, s.puffer.v];
+function works() {       // what moves inside the parts
+  const down = now.press, shift = [-m.press[0] * down, -m.press[1] * down + now.bob]; for (const n of PUFFER) inner[n].position.set(n === 'body' ? 0 : shift[0], n === 'body' ? now.bob : shift[1], 0); inner.lid.position.set(-now.gap, s.lidOn ? now.bob : 0, 0);
+  stem.position.copy(stem0).add(V(m.press[0], m.press[1], 0).multiplyScalar(down));       // the canister goes down over its stem, which stands still
+  for (const [o, k] of flaps) o.rotation.set(0, -Math.PI / 2 + k * m.swing * Math.PI / 180 * now.valve, 0);
+  const gap = rolled - s.left; if (gap) { rolled = calm || Math.abs(gap) < .02 ? s.left : rolled - gap * .12; if (gap) redraw(); }
+  for (const [n, v] of Object.entries(wheels(rolled))) wheel[n].quaternion.setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0)).multiply(leaned).multiply(turnX.setFromAxisAngle(AX, -v * Math.PI / 5));
+}
+function lay() {
+  works(); group.lid.userData.id = s.lidOn ? 'puffer.lid' : 'lid'; const [u, v] = hand(), ry = s.look ? -Math.PI / 2 : now.aim * Math.PI, z = s.look ? TURNED : (s.fitted ? 0 : REST) + now.up * OVER;       // to show its counter the puffer turns its back to you, and the spacer turns with it
+  for (const n of PUFFER) put(group[n], u, v, z, 0, { ry }); s.lidOn ? put(group.lid, u, v, z, 0, { ry }) : put(group.lid, s.lid.u, s.lid.v, REST);
+  for (const n of SPACER) { const both = s.look && s.fitted; put(group[n], s.spacer.u + (n === 'base' ? OFF * now.base : 0), s.spacer.v + now.dip, both ? z : 0, 0, { ry: both ? ry : 0 }); }
+  const air = now.mist > 0, inside = s.fitted || s.dose, thin = air ? 1 - ease(now.mist, .5, 1) : 1; spray.visible = air || now.fog > 0; put(spray, inside ? s.spacer.u : u, inside ? s.spacer.v : v, inside ? (s.look ? TURNED : 0) : z, 0, { ry: inside && !s.look ? 0 : ry });
+  if (spray.visible) { drift(m, air ? Math.min(1, now.mist * 1.8) : now.fog, now.breath, (i, side, back, up, size) => { drop.position.set(back, up, side); drop.scale.setScalar(size * thin); drop.updateMatrix(); spray.setMatrixAt(i, drop.matrix); }); spray.instanceMatrix.needsUpdate = true; }       // in the air it thins out and is gone
+  put(bowl, s.spacer.u - 72, s.spacer.v, -29.5, 0, { s: now.tub, hide: !now.tub }); suds.visible = now.tub > 0 || now.wet > 0;
+  if (suds.visible) { const k = Math.max(now.tub, now.wet); speck.forEach(([x, y, size], i) => { const onIt = i % 3 === 0; drop.position.set(s.spacer.u + (onIt ? -82 + 62 * x : -72 + 86 * x), s.spacer.v + (onIt ? 20 * y : 36 * y), onIt ? 27 * Math.sqrt(Math.max(.05, 1 - y * y * .5)) : HIGH - 34); drop.scale.setScalar(size * (onIt ? k : now.tub)); drop.updateMatrix(); suds.setMatrixAt(i, drop.matrix); }); suds.instanceMatrix.needsUpdate = true; }
+  if (s.lost) { s.lost = false; queueMicrotask(() => { warn('lostApart', 'spacer'); changed(); }); }
+}
+
+// ---- taken apart: the puffer's four main parts in one row, the spacer's four in the other ----
+const ROWS = [['canister', 'counter', 'body', 'lid'], SPACER], size = n => boxes[n].getSize(V(0, 0, 0)), place = {};
+function layOut() {
+  const word = table.px(20), tall = ROWS.map(r => Math.max(...r.map(n => size(n).y))), room = table.wide - tall[0] - tall[1] - 5 * word, gap = clamp(room / 3, 0, 30); let v = (tall[0] + tall[1] + gap + 2 * word) / 2 + 1.2 * word;
+  ROWS.forEach((r, k) => { const wide = r.reduce((a, n) => a + size(n).x, 0), space = clamp((table.long - 12 - wide) / r.length, 0, 34), free = Math.min(table.long, wide + space * r.length); let u = -free / 2; for (const n of r) { const w = size(n).x + space; place[n] = [u + w / 2, v - tall[k] / 2, v - tall[k] / 2 - size(n).y / 2]; u += w; } v -= tall[k] + gap + word; });
+}
+function pieces() { works(); spray.visible = suds.visible = bowl.visible = false; for (const n of NAMES) { const c = boxes[n].getCenter(V(0, 0, 0)); put(group[n], place[n][0] - c.x, place[n][1] - c.y, -29.5 - boxes[n].min.z); } }
+
+// ---- what can be done. can: the words that say why not yet, or null ----
+const Y = W.why, can = {       // what a finger can try too soon. The cards offer nothing that cannot be done, but for a run, where Fit to spacer and Press canister are there from the start
+  lidOn: () => s.fitted ? Y.lidIn : null, fit: () => spent() ? Y.empty : s.wash ? Y.washing : s.lidOn ? Y.lidFirst : s.shaken ? null : fresh() ? Y.fitUnshakenNew : Y.fitUnshaken,
+  press: () => spent() ? Y.empty : s.dose ? Y.pressTwice : s.shaken ? null : fresh() ? Y.pressUnshakenNew : Y.pressUnshaken
+};
+// move: a newer movement of the same thing takes over from the one before it.
+const even = (ms, set) => play(ms, k => set(.5 - Math.sin(Math.asin(1 - 2 * k) / 3))), latest = {}, move = (ms, key, to) => { const from = now[key], mine = latest[key] = (latest[key] || 0) + 1; return play(ms, k => { if (latest[key] !== mine) return; now[key] = from + (to - from) * k; redraw(); }); }, runOut = () => bench.caution('empty', W.caution.empty.what, W.caution.empty.why, 'device'),
+  warn = (key, at) => { const o = W.caution[key], last = spent(), alone = B.alone.on; if (last) bench.calmDown(); bench.caution(key, o.what, last && !alone ? Y.empty : o.why, at); if (last && alone) runOut(); };       // at 000 no older note may still speak of another dose. In a run the note itself is kept for the end, so the counter is told of by its own
+const mixed = () => { s.shaken = s.mixed = true; if (!fresh()) bench.notes.querySelector('[data-key="early"]')?.remove(); };       // the puffer has been shaken, by a button or, in a run, by hand
+function out() {       // the puffer has left the spacer, by hand or by a button
+  s.fitted = false; s.outs++; now.slide = 0; if (s.dose) { s.dose = s.dosed = false; now.fog = 0; warn('lost', 'puffer'); } }
+let away = false; document.addEventListener('visibilitychange', () => { away ||= document.hidden; });       // has the page been out of sight since the last picture of a breath?
+const act = {
+  async lidOff() { s.look = s.done = false; await move(300, 'gap', 24); [s.lid.u, s.lid.v] = hand(); s.lid.u -= 24; now.gap = 0; s.lidOn = false; redraw(); await wait(60); B.home(s.lid, SPOT.lid); redraw(); },
+  async lidOn() { s.look = false; [s.lid.u, s.lid.v] = hand(); s.lid.u -= 24; redraw(); await wait(450); s.lidOn = true; now.gap = 24; await move(300, 'gap', 0); if (s.left > 0) { s.done = s.dosed; s.dosed = false; } },
+  async shake() { s.look = false; await move(180, 'up', .5); B.sound('rattle', { seconds: 1.3 }); await even(1300, k => { now.bob = 9 * (1 - Math.cos(k * 8 * Math.PI)) * ease(k, 0, .1) * (1 - ease(k, .9, 1)); redraw(); }); now.bob = 0; mixed(); await move(180, 'up', 0); },
+  async fit() { s.look = false; await move(180, 'up', 1); s.fitted = true; now.slide = PULL; redraw(); await wait(450); await move(200, 'up', 0); await wait(150); await move(350, 'slide', 0); },
+  async takeOut() { s.look = false; await move(350, 'slide', PULL); await move(180, 'up', 1); [s.puffer.u, s.puffer.v] = hand(); out(); B.home(s.puffer, SPOT.puffer); redraw(); await wait(400); await move(200, 'up', 0); },
+  async press() {
+    s.look = false; const air = !s.fitted, mine = turn, ready = !fresh(); if (air) { const [u, v] = hand(), wide = FOOT.spacer; now.aim = +(u > s.spacer.u - 20 && Math.abs(v - s.spacer.v) < wide[3] + 20); await move(200, 'up', .5); if (now.aim) await wait(350); }       // it sprays away from the spacer
+    await move(150, 'press', 1); B.sound('puff'); s.left--; s.shaken = false; s.done = false; if (s.left < 1 || s.left === READY) bench.calmDown(); if (!air) { s.dose = s.put = true; s.dosed = false; } else s.dosed = false;
+    const back = move(200, 'press', 0);
+    if (air) { if (calm) { now.mist = .5; redraw(); await new Promise(r => setTimeout(r, 900)); } else await even(1100, k => { now.mist = k; redraw(); }); now.mist = 0; await back; now.aim = 0; await move(200, 'up', 0); if (fresh()) bench.note(W.said.tested, 'puffer'); else if (!ready) bench.note(W.said.ready, 'puffer'); else warn('wasted', 'puffer'); }
+    else { await even(1100, k => { if (turn === mine) now.fog = k; redraw(); }); await back; if (turn === mine) { if (!ready) warn('early', 'device'); bench.note(W.said.sprayed, 'device'); } }       // ready: as it was before this press, so the last test spray counts too
+  },
+  async breathe() {       // what is heard, by how far each breath has come: the valve opens, the breath in, the valve shuts, the breath out
+    const valve = ['click', { rate: .75, loud: .5 }], CUES = [[0, ...valve], [.06, 'breathIn', { seconds: calm ? .4 : .86 }], [.62, ...valve], [.66, 'breathOut', { seconds: calm ? .22 : .5 }]];
+          // the valve opens for each breath in; the breath out is not drawn, because no source shows where it goes
+    s.look = false; away = document.hidden; const mine = turn; for (let i = 0; i < BREATHS && turn === mine; i++) { bench.note(W.said.breath.replace('{n}', i + 1).replace('{of}', BREATHS), 'device'); let heard = 0; const show = f => { if (turn !== mine) return; now.valve = ease(f, 0, .12) - ease(f, .55, .7); now.breath = (i + ease(f, .06, .6)) / BREATHS; now.air = +(f < .6); redraw();
+      for (; CUES[heard]?.[0] <= f; heard++) if (calm || !away || f - CUES[heard][0] < .19) B.sound(...CUES[heard].slice(1)); away &&= document.hidden; };       // back from out of sight, what is more than 0.3 s late was missed. A slow phone is late as well, and there every sound counts
+      if (calm) { for (const [f, ms] of [[.4, 500], [1, 250]]) { show(f); await new Promise(r => setTimeout(r, ms)); } } else await even(1600, show); }       // air: specks are moving to the mouth. With reduced motion each breath in is one still picture
+   
+    if (turn !== mine) return; now.valve = now.breath = now.fog = now.air = 0; s.dose = false; s.dosed = true; s.had++; if (spent()) { bench.calmDown(); runOut(); } else bench.note(W.said.breathed, 'device'); redraw(); },
+  async see() { s.look = !s.look; redraw(); await wait(500); },
+  async renew() { const end = s.dosed; if (s.fitted) await act.takeOut(); s.look = s.dosed = s.shaken = false; if (!s.lidOn) await act.lidOn(); await move(180, 'up', .5); s.left = m.count; s.done = end; s.outs++; await move(180, 'up', 0); bench.calmDown(); bench.note(W.said.renewed, 'puffer'); },
+  // washing: the student starts each step, and watches it
+  async washOff() { s.look = false; B.home(s.puffer, SPOT.puffer); if (!s.lidOn) B.home(s.lid, SPOT.lid); B.home(s.spacer, SPOT.wash); s.wash = 1; redraw(); await wait(350); await move(500, 'base', 1); },
+  async washIn() { const mine = turn; await move(400, 'tub', 1); now.wet = 1; await even(1800, k => { if (turn !== mine) return; now.dip = 5 * Math.sin(k * 6 * Math.PI); redraw(); }); if (turn !== mine) return; now.dip = 0; s.wash = 2; await move(400, 'tub', 0); },
+  async washDry() { const mine = turn; bench.calmDown(); await even(2200, k => { if (turn === mine) now.wet = 1 - k; redraw(); }); if (turn === mine) s.wash = 3; },
+  async washOn() { await move(500, 'base', 0); s.wash = 0; s.washed = true; s.outs++; B.home(s.spacer, SPOT.spacer); redraw(); await wait(300); bench.note(W.said.washed, 'puffer'); },
+  async rinse() { bench.caution('rinse', W.caution.rinse.what, W.caution.rinse.why, 'spacer'); }
+};
+// Everything is let go: before it comes apart, goes together or is tidied up. A dose still in the spacer is lost, and the page says so once it is back together.
+const stop = () => { turn++; const lost = s.dose; Object.assign(now, still()); s.look = false; if (s.wash) { s.wash = 0; B.home(s.spacer, SPOT.spacer); } if (lost) { s.dose = s.fitted = false; s.lost = true; B.home(s.puffer, SPOT.puffer); } };
+
+// ---- the two cards, and each part's own card once it is taken apart ----
+// Once a card's button has done its step the card closes, so that it does not hide the next touch mark. By keyboard it stays, and so does the student's place in it.
+const keyOf = does => does === 'see' ? does : `${does}${s.left}.${s.outs}`, STAY = ['see', 'rinse'];       // a new key each time a step comes round again, so that its touch mark comes back with it
+const A = (does, label = does) => ({ key: keyOf(does), label: W.actions[label], why: can[does]?.(), run: STAY.includes(does) ? act[does] : async () => { await act[does](); if (bench.marks && !document.querySelector('.bubble :focus-visible')) bench.pick(null); } });
+function offers(id) {       // only what makes sense now, the next step first. In a run, until the puffer is in the spacer, every choice at once and always in one order, so that a card does not tell what comes next: the page then refuses what is too soon
+  const alone = B.alone.on && !s.lidOn && !spent();
+  if (s.fitted) return spent() ? ['renew', 'takeOut'] : s.dose ? ['breathe', 'takeOut'] : s.shaken && !fresh() ? ['press', 'takeOut'] : s.shaken ? ['takeOut', 'press'] : ['takeOut'];
+  if (id === 'spacer') return s.wash ? [, ['washIn'], ['washDry', ...B.alone.on ? [] : ['rinse']], ['washOn']][s.wash] : alone || s.shaken && !s.lidOn && !fresh() ? ['fit', 'washOff'] : ['washOff'];
+  if (spent()) return ['renew']; if (s.lidOn) return ['lidOff']; if (alone) return ['shake', 'fit', 'press', 'lidOn']; if (s.dosed && !s.shaken) return ['lidOn', 'shake']; return [!s.shaken ? 'shake' : fresh() ? 'press' : s.wash ? null : 'fit', 'lidOn'].filter(Boolean);
+}
+function describe(id) {
+  if (B.apart) return { ...W.parts[id], info: W.apart[id], actions: [] }; const q = { ...W.things[id], actions: offers(id).map(k => A(k)) }; if (id === 'spacer') return s.wash ? { ...q, job: '', info: W.washing[[, 'off', 'wet', 'dry'][s.wash]] } : q;
+  q.info = spent() ? Y.empty : W.labels.counter.replace('{n}', count()); if (s.look) { const [u, v] = hand(); q.actions = [A('see', 'seeBack')]; q.lens = { at: B.world(u, v + pane.y, TURNED + pane.x), mm: 15 }; } else { if (q.actions.length < 3 || B.alone.on) q.actions.push(A('see')); if (s.lidOn && !fresh() && !spent() && !B.alone.on) q.actions.push(A('renew', 'tryNew')); } return q;       // trying a new inhaler is a choice, not the next step, so it comes last
+}
+function tapped({ id }) {
+  const n = id.split('.').pop(); if (B.apart) return n; if (n === 'lid' && s.lidOn) { queueMicrotask(() => bench.run({ run: act.lidOff })); return null; } return SPACER.includes(n) ? 'spacer' : 'puffer';       // a tap on the lid takes it off; once off, it belongs to the puffer's card
+}
+
+// ---- fingers: push down on the puffer to press it; any other way moves it, or takes it off what holds it. In a run only a push on the canister presses, or moving the puffer down would be listed as a press ----
+const nodes = (...names) => [spray, ...names.map(n => group[n])], meets = () => { const u = s.puffer.u - s.spacer.u, v = s.puffer.v - s.spacer.v; return u > -40 && u < 42 && Math.abs(v) < 28; }, drops = () => move(200, 'up', 0), aside = (o, spot) => { B.settle(o, spot || [o.u, o.v]); o.share = table.share([o.u, o.v]); };       // what is let go finds the nearest free place
+function grab(hit) {
+  const id = hit.id.split('.').pop();
+  if (id === 'lid') return { free: () => { const was = s.lidOn; if (was) { [s.lid.u, s.lid.v] = hand(); s.lidOn = s.look = false; } const from = [s.lid.u, s.lid.v], aim = toMouth(); return B.carry(s.lid, FOOT.lid, nodes('lid'), () => { const [u, v] = hand(), near = Math.hypot(s.lid.u - u, s.lid.v - v) < (was ? 10 : 32) || !was && s.dosed && !can.lidOn() && towards([s.lid.u - from[0], s.lid.v - from[1]], aim); if (near && was) s.lidOn = true; else if (near) return B.attempt(can.lidOn(), act.lidOn, () => aside(s.lid, SPOT.lid)); else { if (was) s.done = false; s.outs++; aside(s.lid); } changed(); }); } };
+  let turns = 0; const turned = () => { B.sound('knock', turns++ % 2 ? { rate: 1.07, loud: .8 } : {}); }, all = () => ({ ...B.carry(s.spacer, s.fitted ? FOOT.both : FOOT.spacer, nodes(...SPACER, ...(s.fitted ? PUFFER : [])), () => { if (!s.fitted && meets()) return B.attempt(can.fit(), act.fit, () => aside(s.spacer)); aside(s.spacer); changed(); }), turned: s.fitted ? turned : undefined });       // turned: what is in the canister knocks each time the finger turns back, in its spacer too, whether or not that makes a shake that counts
+  if (SPACER.includes(id)) return s.wash ? {} : { free: () => { s.look = false; return all(); } };
+  const push = { dir: [-m.press[0] / LINE, -m.press[1] / LINE, 0], reach: LINE, way: s.fitted ? 24 : 12, set: k => { if (!can.press()) { now.press = k; redraw(); } }, end: (k, turns) => { if (k > .1) return B.attempt(can.press(), act.press); now.press = 0; redraw(); if (B.alone.on && turns === 2) push.shook(); } };       // a short push counts: the canister goes the rest of the way. In a run, down, up and down again by the canister is no push, so it is taken for the shake it looks like: the student is never told that there was none
+  let swung = false; push.turned = turned; push.shook = () => { if (offers('puffer').some(k => k === 'shake' || k === 'lidOff')) { mixed(); swung = true; changed(); } };       // a shake by hand counts where the card has Shake, and with the lid still on, where it has not: another safe order is no mistake. learning.js asks for it only in a run
+  return { slide: s.lidOn || s.look || B.alone.on && id !== 'canister' ? undefined : push, free: (du, dv) => {
+    const was = s.fitted; s.look = false; if (was && du < Math.abs(dv) * .5) return all(); if (was) { [s.puffer.u, s.puffer.v] = hand(); s.fitted = false; } move(180, 'up', 1);
+    let pulled = 0, way = [0, 0]; const aim = toBase(), go = B.carry(s.puffer, FOOT.puffer, nodes(...PUFFER, ...(s.lidOn ? ['lid'] : [])), () => { if (was ? pulled < 9 : meets() || !swung && s.shaken && !fresh() && !can.fit() && towards(way, aim)) { if (was) { s.fitted = true; drops(); return changed(); } return B.attempt(can.fit(), act.fit, () => { aside(s.puffer); drops(); }); } if (was) out(); else s.outs++; if (was && pulled < 45) B.home(s.puffer, SPOT.puffer); else aside(s.puffer); drops(); changed(); });
+    return { move: (x, y) => { pulled = x; way = [x, y]; go.move(x, y); }, drop: go.drop, shook: push.shook, turned };       // how far the finger pulled, because on a phone the table's edge can stop the puffer sooner. swung: a shake that ends a little nearer the spacer was no swipe towards it
+  } };
+}
+
+// ---- the tour: the leaflet's steps, read from how things stand ----
+let list = 'dose'; const WASH = ['washOff', 'washIn', 'washDry', 'washOn'], step = (name, does, at, phase, which = 'dose') => {       // the dose and the wash after it are one list of steps, and the test sprays have their own
+  if (which !== list) { list = which; phases.splice(0, phases.length, ...W.phases[which]); queueMicrotask(() => { B.tour.past.length = B.tour.behind = 0; if (B.tour.on) B.tour.draw(); }); }       // Back does not go into another list
+  return { id: name + s.left + s.outs, part: at, key: keyOf(does), phase, run: act[does], ...W.steps[name], ...B.alone.on && W.run.why[name] && { why: W.run.why[name] } }; };       // in a run the reason is only read on the end list, where these two have their own
+function next() {
+  if (s.wash) return step(WASH[s.wash], WASH[s.wash], 'spacer', 7); if (s.dose) return step('breathe', 'breathe', 'spacer', 4); if (spent()) return step('renew', 'renew', 'puffer', 0, 'renew');
+  if (B.alone.on && s.had) return s.fitted ? step('takeOut', 'takeOut', 'puffer', 5) : s.lidOn ? null : step('lidOn', 'lidOn', 'puffer', 6);       // the task is one puff: "Stuck? Show me" must not lead to another, or to washing
+  if (s.fitted) return s.dosed && !s.shaken ? step('takeOut', 'takeOut', 'puffer', 5) : fresh() ? step('takeOutTest', 'takeOut', 'puffer', 1, 'test') : !s.shaken ? step('takeOutShake', 'takeOut', 'puffer', 1) : step('press', 'press', 'puffer', 3);
+  if (s.done && s.lidOn) return s.washed ? null : step('washOff', 'washOff', 'spacer', 7); if (s.dosed && !s.shaken) return step('lidOn', 'lidOn', 'puffer', 6);
+  const which = fresh() ? 'test' : 'dose'; if (s.lidOn) return step('lidOff', 'lidOff', 'puffer', 0, which); if (!s.shaken) return step('shake', 'shake', 'puffer', 1, which); return fresh() ? step('sprayTest', 'press', 'puffer', 2, which) : step('fit', 'fit', 'puffer', 2);
+}
+
+// ---- touch marks: only what makes sense next. They stand on the parts themselves, so they follow them ----
+const on = (n, x, y) => [group[n].position.x + x, group[n].position.y + y], DOWN = [-m.press[0] / LINE, -m.press[1] / LINE], CAN = [boxes.canister.max.x - 13, boxes.canister.max.y - 5];       // DOWN: the way the canister goes; CAN: near its top, where a thumb would be
+const towards = ([x, y], [a, b]) => { const n = Math.hypot(x, y), k = Math.hypot(a, b); return n > 9 && (x * a + y * b) / n / k > .8; };       // a short swipe the right way counts as much as a drag all the way
+const toBase = () => [s.spacer.u - s.puffer.u, s.spacer.v - s.puffer.v], toMouth = () => { const [u, v] = hand(); return [u - s.lid.u, v - s.lid.v]; };
+function marks() {       // one at a time. None in a run: they would not be drawn, yet a swipe along one would still finish its step, whatever part of the puffer it began on
+  if (B.alone.on) return [];
+  const add = (id, sign, does, at, to) => [{ id, sign, at, to, key: keyOf(does) }], tap = does => add('puffer', 'tap', does, s.look ? on('body', 0, 38) : on('body', 8, 22)), press = () => add('puffer', 'swipe', 'press', on('canister', ...CAN), DOWN);
+  if (s.wash || s.done && s.lidOn && !s.washed) return add('spacer', 'tap', WASH[s.wash], on('chamber', -75, 0)); if (spent()) return tap('renew'); if (s.look) return tap('see'); if (s.dose) return add('spacer', 'tap', 'breathe', on('mouth', m.end + 10, 0));
+  if (s.fitted) return s.shaken && !fresh() ? press() : add('puffer', 'swipe', 'takeOut', on('body', 4, 22), [1, 0]); if (s.lidOn) return add('puffer', 'swipe', 'lidOff', on('lid', (boxes.lid.min.x + boxes.lid.max.x) / 2, 0), [-1, 0]); if (!s.shaken) return tap(s.dosed ? 'lidOn' : 'shake');
+  if (fresh()) return press(); const to = toBase(), n = Math.hypot(...to) || 1; return (to[0] * DOWN[0] + to[1] * DOWN[1]) / n > .6 ? tap('fit') : add('puffer', 'swipe', 'fit', on('body', 8, 22), to);       // a puffer lying above its spacer would be pressed by a swipe down, so there it is a tap
+}
+const takes = id => id.endsWith('lid') ? s.fitted ? [] : [on('body', -17, 0)] : id.startsWith('puffer') && !s.lidOn && !s.wash ? ['base'] : [];
+const breath = () => now.air ? { way: 'in', area: [s.spacer.u + m.end - 6, s.spacer.u - 8, s.spacer.v - 25, s.spacer.v + 25], to: [-1, 0] } : null;       // only the breath in: the specks do not show the breath out
+const read = () => [...s.look ? [[group.body.position.x - 8, group.body.position.x + 8, group.body.position.y + pane.y - 5, group.body.position.y + pane.y + 5]] : [], ...now.fog ? [[s.spacer.u + m.end + 34, s.spacer.u, s.spacer.v - 25, s.spacer.v + 25]] : []];       // the number in its window, and the dose in the chamber
+
+function labels() {
+  const list = [], add = (id, text, at) => list.push({ id, text, at, side: [0, 1] });
+  if (B.apart) { for (const n of NAMES) list.push(n === 'valve' ? { id: n, text: W.parts[n].name, at: [place[n][0], place[n][1] + size(n).y / 2 + table.px(3)], side: [0, -1] } : { id: n, text: W.parts[n].name, at: [place[n][0], place[n][2] - table.px(2)], side: [0, 1] }); [W.apart.counter, W.apart.base].forEach((t, k) => add(`learning${k}`, t, [0, -table.side + table.px(44 - 20 * k)])); return list; }
+  const [u, v] = hand(), under = (f, at) => [at[0] + (f[0] + f[1]) / 2, at[1] + f[2] - table.px(3)]; const end = s.look && s.fitted; add('spacer', W.labels.spacer, end ? [u, v + FOOT.spacer[2] - table.px(24)] : under(now.tub ? FOOT.tub : FOOT.spacer, [s.spacer.u, s.spacer.v]));       // turned end on, the spacer is where its base is
+  const own = s.fitted ? [end ? u : u + 14, v + FOOT.spacer[2] - table.px(3)] : under(FOOT.puffer, [u, v]); if (!s.fitted) add('puffer', W.labels.puffer, own); add('counter', W.labels.counter.replace('{n}', count()), [own[0], own[1] - table.px(s.fitted ? 0 : 20)]); if (!s.lidOn) add('lid', W.parts.lid.name, under(FOOT.lid, [s.lid.u, s.lid.v])); return list;
+}
+
+// ---- "Try it without help": what counts, and why, is in the private device notes ----
+// The bench just before a step, for "Show me this step": all that comes first done once. AT: the steps in their order.
+const AT = ['shake', 'fit', 'press', 'breathe'], before = id => () => { const k = AT.indexOf(id); s.lidOn = false; s.shaken = k > 0; s.fitted = k > 1; if (k > 2) { rolled = --s.left; s.shaken = false; s.dose = true; now.fog = 1; } };
+const counts = (id, missed) => ({ id, tour: id, ...W.steps[id], ...W.run.why[id] && { why: W.run.why[id] }, missed, before: before(id) });
+// For the tests: a button on a part's card; and a real drag (B.finger in learning.js) from the puffer's body or canister, from place to place in px from there.
+const tap = (id, does) => async () => { const a = describe(id).actions.find(q => q.label === W.actions[does]); if (!a) throw new Error(`the card of the ${id} has no ${does}`); await bench.run(a, false, id); };
+const SHAKE = [[0, 40], [0, -40], [0, 40], [0, -40], [0, 0]], SMALL = [1, -1, 1, -1, 1, -1, 1].map(k => [0, k * 20]), TINY = SMALL.map(([x, y]) => [x, y / 2]), drag = (n, ...way) => () => B.finger(`puffer.${n}`, () => B.px(n === 'canister' ? on(n, ...CAN) : on(n, 8, 22)), way);
+
+if (location.hash === '#test') window.__puffer = { get s() { return s; }, get now() { return now; }, B };
+B.start({
+  spots: () => { spots(); layOut(); }, reset, lay, pieces, describe, grab, tapped, labels, next, stop, marks, takes, read, breath, nodes: id => ({ puffer: [...PUFFER, ...s.lidOn ? ['lid'] : []], spacer: SPACER, device: s.fitted ? [...PUFFER, ...SPACER] : PUFFER }[id] || [id.split('.').pop()]).map(n => group[n]),       // device: what a note must not cover
+  parts: () => B.apart ? NAMES.map(n => [n, W.parts[n].name]) : ['puffer', 'spacer'].map(n => [n, W.things[n].name]),
+  loose: () => [{ it: s.spacer, foot: s.wash ? FOOT.tub : s.fitted ? FOOT.both : FOOT.spacer, home: s.wash ? SPOT.wash : SPOT.spacer }, ...(s.fitted ? [] : [{ it: s.puffer, foot: FOOT.puffer, home: SPOT.puffer }]), ...(s.lidOn ? [] : [{ it: s.lid, foot: FOOT.lid, home: SPOT.lid }])],
+  keep: id => id === 'spacer' ? ['puffer'] : [s.fitted ? 'spacer' : 'lid'], hint: () => [0, SPOT.spacer[1] + FOOT.spacer[2] - table.px(44)], begin: () => { s.done = s.washed = false; },
+  alone: {
+    task: W.run.task, given: () => s.had > 0, shows: t => /^Breath \d/.test(t),
+    steps: [
+      counts('shake', () => !s.mixed),
+      counts('fit', () => !s.fitted && !s.put),       // taken out again with no dose given, it is still to be done
+      counts('press', () => s.had > 1 ? { what: W.run.wrong.what.replace('{n}', s.had), why: W.run.wrong.why } : !s.put),
+      counts('breathe', () => s.dose || !s.had)       // s.dose: a second dose left in the spacer
+    ],
+    slips: { wasted: 'fit', lost: 'breathe' },       // not lostApart: a run has no Take apart
+    tries: { [Y.pressUnshaken]: { step: 'shake', what: W.run.tried.pressUnshaken }, [Y.fitUnshaken]: { step: 'shake', what: W.run.tried.fitUnshaken }, [Y.pressTwice]: { step: 'breathe', what: W.run.tried.pressTwice } },
+    act: {
+      ...Object.fromEntries(['lidOff', 'shake', 'fit', 'press', 'takeOut', 'lidOn'].map(k => [k, tap('puffer', k)])), fitBySpacer: tap('spacer', 'fit'), breathe: tap('spacer', 'breathe'), push: drag('canister', [-6, 40]), bodyDown: drag('body', [0, 100]), bodyOut: drag('body', [55, 100]), bodyUpDown: drag('body', [0, 40], [0, -40], [0, 40]), bodyShake: drag('body', ...SHAKE), canisterShake: drag('canister', ...SHAKE, [0, 40]), bodySmall: drag('body', ...SMALL), canisterSmall: drag('canister', ...SMALL), canisterTiny: drag('canister', ...TINY), canisterThree: drag('canister', ...SMALL.slice(0, 3)), bodyTiny: drag('body', ...TINY), shakeTowards: () => { const [a, b] = [s.puffer, s.spacer].map(o => B.px([o.u, o.v])); return drag('body', ...SHAKE, b.map((k, i) => (k - a[i]) * .25))(); },
+      breatheAndFinish: () => Promise.all([tap('spacer', 'breathe')(), B.alone.finish()]), again: () => B.alone.begin(), stuck: () => B.alone.stuck(), wash: async () => { for (const k of WASH) await tap('spacer', k)(); }, lastPuff: () => { s.left = rolled = 1; changed(); }
+    }
+  },
+  colours: [{ name: W.colours.body, value: PAINT.plastic, paint: paint.plastic }, { name: W.colours.lid, value: PAINT.lid, paint: paint.lid }]
+});
+</script>
+</html>

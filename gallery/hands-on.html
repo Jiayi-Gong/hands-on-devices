@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hands-on Devices</title>
+<meta name="claude:search" content="A page of 23 medicine devices in 3D that students can handle on screen: inhalers, injections, pumps and infusions, droppers, tests and monitors, and endoscopy. Pick a device, take it apart, follow a guided tour, or try the task without help and see what was missed. Pictures of the devices in six groups on a plain warm background, with a search box.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;600&display=swap">
+<style>
+  /* Phone first: every device on one page, in rows that move sideways. From 768 px the rows wrap; from 1100 px the six groups share one grid of six columns, and the seven inhalers fill one row across it, a little narrower */
+  :root{ color-scheme:light; --bg:#e9e5de; --ink:#2a2826; --dim:#625d55; --line:#c4bdb1; --card:#f8f6f2; --dark:#22282c; --light:#f4f3f1; --soft:#c3c8cb; --teal:#1d5c63; --sun:#ffd84a; --side:16px; --gap:10px }
+  *{ box-sizing:border-box; min-width:0 }
+  [hidden]{ display:none !important }
+  html{ background:var(--bg); scroll-padding-top:68px; -webkit-text-size-adjust:100% }       /* 68: what is scrolled to, or reached with Tab, stops below the group bar */
+  body{ margin:0; color:var(--ink); font:400 17px/1.35 'Barlow Semi Condensed',system-ui,sans-serif }
+  h1,h2,p,ul{ margin:0; padding:0 } ul{ list-style:none }
+  img{ display:block; object-fit:cover; background:#d0ccc5 } .whole{ object-fit:contain; background:var(--bg) } .tall{ object-fit:contain; background:linear-gradient(#c9c5c1,#cac7c1,#cac7c1,#cfcbc8,#d1cdca) left/50% 100% no-repeat,linear-gradient(#c2beb9,#c6c2bc,#cbc8c2,#c6c2bd,#cfcdc9) right/50% 100% no-repeat }       /* whole: a picture on the page's own ground, so nothing shows where it ends */
+  button,input{ font:inherit; color:inherit } button{ cursor:pointer } ::selection{ background:var(--teal); color:#fff }
+  :focus-visible{ outline:3px solid var(--teal); outline-offset:3px }       /* browsers show this for a keyboard, not after a tap */
+  @media (prefers-reduced-motion:no-preference){ html,nav{ scroll-behavior:smooth } }
+
+  main{ max-width:1232px; margin:0 auto; padding:26px var(--side) 0 }
+  .top{ display:grid; gap:14px }
+  h1{ font-size:34px; line-height:1.05; font-weight:600; letter-spacing:-.01em } .top p{ margin-top:4px; font-size:18px }
+  #card{ --pic:104px; position:relative; display:flex; align-items:center; min-height:86px; padding-left:var(--pic); overflow:hidden; border-radius:14px; background:var(--dark); color:var(--light); text-decoration:none }
+  #card img{ position:absolute; left:0; width:var(--pic); height:100% } #card div{ padding:11px 14px }       /* absolute: an upright picture must not make the card taller */
+  #card span{ display:block; color:var(--soft); font-size:15px } #card b{ display:block; font-size:19px; line-height:1.2; font-weight:600 }
+  .find{ position:relative } .find svg{ position:absolute; left:20px; top:14px; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; pointer-events:none }
+  #search{ display:block; width:100%; height:48px; padding:0 16px 0 50px; border:1px solid var(--line); border-radius:24px; background:var(--card); -webkit-appearance:none; appearance:none; caret-color:var(--teal) } #search::placeholder{ color:var(--dim); opacity:1 } #search:focus{ outline:2px solid var(--teal); outline-offset:-1px }
+  #search::-webkit-search-cancel-button{ -webkit-appearance:none; width:44px; height:44px; margin-right:-14px; cursor:pointer; background:linear-gradient(45deg,transparent 46%,var(--ink) 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,var(--ink) 46% 54%,transparent 54%); background-size:15px 15px; background-position:center; background-repeat:no-repeat }
+
+  nav{ position:sticky; top:0; z-index:1; display:flex; gap:8px; margin:4px calc(-1*var(--side)) 0; padding:10px var(--side) 12px; overflow-x:auto; scrollbar-width:none; background:linear-gradient(var(--bg) 88%,transparent) } nav::-webkit-scrollbar{ display:none }
+  nav a{ flex:none; scroll-margin:-60px 0 60px; height:44px; padding:0 16px; border:1px solid var(--line); border-radius:22px; background:var(--card); color:inherit; font-size:16px; font-weight:600; line-height:42px; text-decoration:none; white-space:nowrap }       /* the margin: a button that is stuck at the top is in view already, so reaching it does not move the page */
+  nav a[aria-current]{ border-color:var(--ink); background:var(--ink); color:#fff }
+
+  #none{ padding:20px 0 } #none p{ overflow-wrap:anywhere } #none.quiet{ position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%) }
+  #none button,#clear{ min-height:44px; padding:0 16px; border:1px solid var(--line); border-radius:22px; background:var(--card); font-size:16px; font-weight:600 } #none button{ margin-top:10px }
+  #groups{ display:grid; gap:20px } .finding .count{ display:none } .finding #groups{ min-height:100vh; align-content:start }       /* room to bring the search box to the top of a phone, above its keyboard */
+  section > div{ display:flex; justify-content:space-between; align-items:baseline; gap:12px } h2{ font-size:21px; line-height:1.2; font-weight:600 } .count{ flex:none; color:var(--dim); font-size:15px }
+  .row{ display:flex; gap:var(--gap); margin:2px calc(-1*var(--side)) 0; padding:6px var(--side); overflow-x:auto; scroll-snap-type:x proximity; scroll-padding:0 var(--side); scrollbar-width:none } .row::-webkit-scrollbar{ display:none }
+  li{ flex:none; width:148px; scroll-snap-align:start } li a{ position:relative; display:block; scroll-margin:8px; height:100%; border-radius:12px; color:inherit; font-size:16px; line-height:1.2; text-decoration:none }
+  li img{ width:100%; aspect-ratio:148/102; border-radius:12px; outline:1px solid #2a28261f; outline-offset:-1px } li b{ display:block; margin-top:6px; font-weight:600 }
+  .ok{ position:absolute; right:7px; top:7px; width:24px; height:24px; border-radius:50%; background:var(--teal) } .ok::after{ content:""; position:absolute; left:9px; top:5px; width:6px; height:11px; border:solid #fff; border-width:0 2.5px 2.5px 0; rotate:42deg }
+
+  footer{ display:grid; justify-items:start; gap:8px; margin-top:32px; padding:20px 0 32px; border-top:1px solid var(--line) } footer a{ display:inline-flex; align-items:center; min-height:44px; color:inherit; font-weight:600; text-underline-offset:4px } #clear{ margin-top:6px } #cleared{ margin-left:10px }
+
+  #device{ display:none; position:fixed; inset:0; z-index:2; grid-template-rows:auto minmax(0,1fr); background:var(--bg) } .open #device{ display:grid }
+  .open{ overflow:hidden } .open main{ visibility:hidden }       /* it keeps its place, and nothing in it can be reached */
+  #device header{ display:flex; align-items:center; gap:14px; min-height:48px; padding:0 var(--side); border-bottom:1px solid #3a4348; background:var(--dark); color:var(--light) } #device :focus-visible{ outline-color:var(--sun); outline-offset:-3px } .tapped #back{ outline:none }
+  #back{ flex:none; align-self:stretch; display:flex; align-items:center; gap:10px; margin-left:calc(-1*var(--side)); padding:0 14px 0 20px; border-right:1px solid #3a4348; color:inherit; font-weight:600; text-decoration:none } #back::before{ content:""; width:9px; height:9px; border:solid; border-width:0 0 2.5px 2.5px; rotate:45deg }
+  #sound{ flex:none; align-self:stretch; display:flex; align-items:center; gap:7px; min-width:44px; margin:0 calc(-1*var(--side)) 0 auto; padding:0 16px 0 12px; border:0; border-left:1px solid #3a4348; background:none; font-size:16px; font-weight:600; white-space:nowrap } #sound svg{ flex:none; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round } #sound .off,.quiet #sound .on{ display:none } .quiet #sound .off{ display:inline } #sound b{ font-weight:inherit; white-space:pre }
+  #sound i{ flex:none; position:relative; width:30px; height:16px; border:2px solid; border-radius:8px; background:var(--light) } #sound i::after{ content:""; position:absolute; top:2px; right:2px; width:8px; height:8px; border-radius:50%; background:var(--dark) } .quiet #sound i{ background:none } .quiet #sound i::after{ right:auto; left:2px; background:var(--light) }       /* a switch: filled with its knob on the right when on, empty with it on the left when off */
+  @media (max-width:767px){ #device header{ gap:10px } #sound{ display:grid; grid-template-columns:auto auto; place-content:center; place-items:center; gap:0 5px; padding:2px 10px; font-size:13px; line-height:1.15 } #sound span{ grid-column:1/-1 } }       /* a phone: the words under the picture, so that the name has room */
+  @media (max-width:340px){ #device header{ gap:8px } #device #back{ gap:6px; padding:0 8px 0 16px } #device #sound{ gap:0 3px; padding:2px 5px; font-size:12px } }
+  #name{ padding:4px 0; color:var(--soft); font-size:16px; line-height:1.15; text-wrap:balance } iframe{ display:block; width:100%; height:100%; border:0 }
+
+  @media (hover:hover){ #card:hover b,li a:hover b{ text-decoration:underline; text-underline-offset:3px } nav a:not([aria-current]):hover,#none button:hover,#clear:hover{ border-color:var(--ink) } }
+  @media (min-width:768px){
+    :root{ --side:24px; --gap:18px } main{ padding-top:36px } h1{ font-size:46px } .top p{ font-size:20px } .finding #groups{ min-height:0 }
+    .top{ grid-template:"name card" auto "find card" auto / 1fr 1fr; gap:20px var(--gap) } .find{ grid-area:find; align-self:end } #card{ --pic:42%; grid-area:card; min-height:168px } #card div{ padding:16px 18px } #card span{ font-size:16px } #card b{ margin:2px 0 4px; font-size:26px; line-height:1.1 }
+    nav{ gap:6px; margin-top:10px } nav a{ padding:0 13px } #groups{ gap:28px } .row{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px var(--gap); overflow:visible } li{ width:auto } li a{ font-size:17px } .ok{ right:9px; top:9px; scale:1.15 }
+  }
+  @media (min-width:1100px){ nav{ gap:8px } nav a{ padding:0 16px } #card{ --pic:46% } #card div{ padding:16px 22px } #card span{ font-size:17px } #groups{ grid-template-columns:repeat(6,1fr); gap:28px var(--gap) } section{ grid-column:span var(--n) } #inhalers{ grid-column:1/-1 } .row{ grid-template-columns:repeat(var(--n),1fr) } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>Hands-on Devices</h1><p>Practise with medical devices in 3D.</p></div>
+    <a id="card" href="#insulin-pen"><img src="insulin-pen-3d/poster.webp" alt=""><div><span>New here?</span><b>Start with the insulin pen</b><span></span></div></a>
+    <div class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="search" type="search" placeholder="Search devices" aria-label="Search devices" autocomplete="off" spellcheck="false" enterkeyhint="search"></div>
+  </div>
+  <nav aria-label="Groups"><a href="#inhalers">Inhalers</a><a href="#injections">Injections</a><a href="#pumps">Pumps and infusions</a><a href="#tablets">Tablets and drops</a><a href="#tests">Tests and monitors</a><a href="#endoscopy">Endoscopy</a></nav>
+  <div id="none" class="quiet"><p role="status"></p><button hidden>Show all devices</button></div>
+  <!-- A new device is one more <li> in its group. data-words: what else a student might type, never shown, and no brand names. data-alone: its page has "Try it without help". ../test_library.py fails if a finished device or a data-alone is missing. -->
+  <div id="groups">
+    <section id="inhalers" style="--n:7"><div><h2>Inhalers</h2><span class="count"></span></div><ul class="row">
+      <li><a href="#inhaler-and-spacer" data-page="puffer-spacer-3d/demo.html" data-alone data-words="puffer mdi pmdi pressurised aerosol canister holding chamber asthma copd reliever preventer breathing lungs"><img src="puffer-spacer-3d/poster.webp" alt=""><b>Metered dose inhaler and spacer</b></a></li>
+      <li><a href="#box-inhaler" data-page="box-inhaler-3d/demo.html" data-alone data-words="dpi dry powder breath activated asthma copd preventer breathing lungs"><img src="box-inhaler-3d/poster.webp" alt=""><b>Box-shaped inhaler</b></a></li>
+      <li><a href="#round-disk-inhaler" data-page="round-disk-inhaler-3d/demo.html" data-alone data-words="disc circular dpi dry powder breath activated lever asthma copd preventer breathing lungs"><img src="round-disk-inhaler-3d/poster.webp" alt=""><b>Round disk inhaler</b></a></li>
+      <li><a href="#twist-base-inhaler" data-page="twist-base-inhaler-3d/demo.html" data-alone data-words="turn dpi dry powder breath activated asthma copd reliever preventer breathing lungs"><img src="twist-base-inhaler-3d/poster.webp" alt=""><b>Twist-base inhaler</b></a></li>
+      <li><a href="#capsule-inhaler" data-page="capsule-inhaler-3d/demo.html" data-alone data-words="dpi dry powder breath activated single dose pierce copd breathing lungs"><img src="capsule-inhaler-3d/poster.webp" alt=""><b>Capsule inhaler</b></a></li>
+      <li><a href="#one-button-capsule-inhaler" data-page="one-button-capsule-inhaler-3d/demo.html" data-alone data-words="dpi dry powder breath activated single dose pierce copd breathing lungs"><img src="one-button-capsule-inhaler-3d/poster.webp" alt=""><b>One-button capsule inhaler</b></a></li>
+      <li><a href="#soft-mist-inhaler" data-page="soft-mist-inhaler-3d/demo.html" data-alone data-words="smi spray cartridge copd asthma breathing lungs"><img src="soft-mist-inhaler-3d/poster.webp" alt=""><b>Soft mist inhaler</b></a></li>
+    </ul></section>
+    <section id="injections" style="--n:4"><div><h2>Injections</h2><span class="count"></span></div><ul class="row">
+      <li><a href="#insulin-pen" data-page="insulin-pen-3d/demo.html" data-alone data-words="diabetes diabetic injection injector needle cartridge reusable units subcutaneous subcut sc"><img src="insulin-pen-3d/poster.webp" alt=""><b>Insulin pen</b></a></li>
+      <li><a href="#auto-injector" data-page="auto-injector-3d/demo.html" data-alone data-words="autoinjector epinephrine anaphylaxis allergy allergic emergency injection thigh intramuscular im"><img class="tall" src="auto-injector-3d/poster.webp" alt=""><b>Adrenaline auto-injector</b></a></li>
+      <li><a href="#prefilled-injections" data-page="prefilled-injections-3d/demo.html" data-alone data-words="pre filled pfs injection needle enoxaparin heparin anticoagulant adalimumab biologic subcutaneous subcut sc"><img class="whole" src="prefilled-injections-3d/poster.webp" alt=""><b>Prefilled syringe and pen</b></a></li>
+      <li><a href="#vial-syringe" data-page="vial-syringe-3d/demo.html" data-alone data-words="ampule injection filter needle powder reconstitute diluent dilute mix draw up"><img class="whole" src="vial-syringe-3d/poster.webp" alt=""><b>Syringe with vial and ampoule</b></a></li>
+    </ul></section>
+    <section id="pumps" style="--n:4"><div><h2>Pumps and infusions</h2><span class="count"></span></div><ul class="row">
+      <li><a href="#syringe-driver" data-page="syringe-driver-3d/demo.html" data-alone data-words="csci pump palliative hospice end of life continuous infusion subcutaneous subcut sc pain"><img src="syringe-driver-3d/poster.webp" alt=""><b>Syringe driver</b></a></li>
+      <li><a href="#pca-pump" data-page="pca-pump-3d/demo.html" data-alone data-words="patient controlled analgesia pain relief opioid morphine button bolus lockout infusion iv intravenous"><img src="pca-pump-3d/poster.webp" alt=""><b>PCA pump</b></a></li>
+      <li><a href="#elastomeric-pump" data-page="elastomeric-pump-3d/demo.html" data-alone data-words="balloon ball infusion iv intravenous antibiotics home opat"><img class="whole" src="elastomeric-pump-3d/poster.webp" alt=""><b>Elastomeric pump</b></a></li>
+      <li><a href="#infusion-lines" data-page="infusion-lines-3d/demo.html" data-words="iv intravenous drip cannula luer picc cvc central line port catheter vein subcutaneous"><img class="whole" src="infusion-lines-3d/poster.webp" alt=""><b>Infusion lines compared</b></a></li>
+    </ul></section>
+    <section id="tablets" style="--n:2"><div><h2>Tablets and drops</h2><span class="count"></span></div><ul class="row">
+      <li><a href="#blister-pack" data-page="blister-pack-3d/demo.html" data-alone data-words="tablet pill organiser compliance adherence packaging medicine medication dose administration aid daa"><img src="blister-pack-3d/poster.webp" alt=""><b>Weekly blister pack</b></a></li>
+      <li><a href="#dropper-bottles" data-page="dropper-bottles-3d/demo.html" data-alone data-words="eyedrops eardrops drops ophthalmic otic oral liquid single use bottle"><img src="dropper-bottles-3d/poster.webp" alt="" style="object-position:65%"><b>Eye, ear and mouth droppers</b></a></li>
+    </ul></section>
+    <section id="tests" style="--n:3"><div><h2>Tests and monitors</h2><span class="count"></span></div><ul class="row">
+      <li><a href="#glucose-meter" data-page="glucose-meter-3d/demo.html" data-alone data-words="glucometer monitor bgl bsl bgm sugar diabetes diabetic finger prick lancet test strips"><img class="whole" src="glucose-meter-3d/poster.webp" alt=""><b>Blood glucose meter</b></a></li>
+      <li><a href="#blood-pressure" data-page="blood-pressure-3d/demo.html" data-alone data-words="bp hypertension cuff sphygmomanometer systolic diastolic pulse heart home"><img src="blood-pressure-3d/poster.webp" alt=""><b>Blood pressure monitor</b></a></li>
+      <li><a href="#spirometer" data-page="spirometer-3d/demo.html" data-words="spirometry fev1 fvc lung function breathing test asthma copd"><img src="spirometer-3d/poster.webp" alt=""><b>Clinic spirometer</b></a></li>
+    </ul></section>
+    <section id="endoscopy" style="--n:3"><div><h2>Endoscopy</h2><span class="count"></span></div><ul class="row">
+      <li><a href="#gastroscopy" data-page="gastroscopy-3d/demo.html" data-words="endoscopy endoscope scope ogd egd stomach ulcer bleeding upper gi gut"><img class="whole" src="gastroscopy-3d/poster.webp" alt=""><b>Gastroscopy</b></a></li>
+      <li><a href="#colonoscopy" data-page="colonoscopy-3d/demo.html" data-words="endoscopy endoscope scope bowel colon polyp cancer lower gi gut"><img class="whole" src="colonoscopy-3d/poster.webp" alt=""><b>Colonoscopy</b></a></li>
+      <li><a href="#camera-pill" data-page="camera-pill-3d/demo.html" data-words="capsule endoscopy endoscope bowel gi gut swallow"><img src="camera-pill-3d/poster.webp" alt=""><b>Camera pill</b></a></li>
+    </ul></section>
+  </div>
+  <footer>
+    <a id="feedback" target="_blank" rel="noopener" hidden>Tell us what you think</a>
+    <p>This teaches how devices work. It does not give advice for a patient.</p>
+    <p>Your progress is kept only in this browser.</p>
+    <p>Made by Dr Jay Gong. © 2026 Jay Gong.</p>
+    <div><button id="clear">Clear my progress</button><span id="cleared" role="status"></span></div>
+  </footer>
+</main>
+<div id="device"><header><a id="back" href="#all-devices">All devices</a><span id="name"></span><button id="sound" role="switch" aria-checked="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><i aria-hidden="true"></i><span>Sound<b aria-hidden="true"></b></span></button></header><div id="bench"></div></div>
+<script type="module">
+import { FORM } from './alone.js';
+const $ = id => document.getElementById(id), KEY = 'hands-on-devices.1', TITLE = document.title, page = document.documentElement.classList, phone = matchMedia('(max-width:767px)');
+const nav = document.querySelector('nav'), groups = [...document.querySelectorAll('section')], links = [...document.querySelectorAll('a[data-page]')];
+const id = a => a.hash.slice(1), name = a => a.querySelector('b').textContent, device = i => links.find(a => id(a) === i), after = a => a.parentElement.nextElementSibling?.firstElementChild;
+// The device to offer after this one: the first without a tick, looking on along its group, then from the group's start, then through the groups after it and round to the first. With none left, the one beside it, if any
+const following = a => { const { done } = read(), own = groups.indexOf(a.closest('section')), of = k => [...groups[(own + k) % groups.length].querySelectorAll('a[data-page]')], mine = of(0), at = mine.indexOf(a); return [...mine.slice(at + 1), ...mine.slice(0, at), ...groups.slice(1).flatMap((_, k) => of(k + 1))].find(l => !done[id(l)]) || after(a); };
+for (const a of links) { const i = document.createElement('i'); i.className = 'ok'; i.setAttribute('role', 'img'); i.setAttribute('aria-label', 'done'); a.append(i); }
+if (FORM) { $('feedback').href = FORM; $('feedback').hidden = false; }
+
+// What this browser remembers: { last: 'insulin-pen', done: { 'insulin-pen': ['tour', 'alone'] }, quiet: true }, the last only while the sound is off. It may refuse, or hold rubbish; what does not fit is left out, and the page works as on a first visit. What was done on a device that is not on the page now is kept, for when it is back, and nothing shows it
+const read = () => {
+  let q; try { q = JSON.parse(localStorage.getItem(KEY)); } catch { /* as if nothing were kept */ }
+  const done = {}; for (const [i, had] of Object.entries(q?.done || {})) { const fits = ['tour', 'alone'].filter(k => Array.isArray(had) && had.includes(k)); if (fits.length) done[i] = fits; }
+  return { last: device(q?.last) && q.last, done, ...q?.quiet === true && { quiet: true } };
+};
+const keep = change => { const q = read(); change(q); try { localStorage.setItem(KEY, JSON.stringify(q)); } catch { /* no ticks, then */ } draw(); $('cleared').textContent = ''; };
+const draw = () => {
+  const { last, done } = read(), a = device(last || 'insulin-pen'), did = done[last] || []; let go = a, words = ['New here?', 'Start with the insulin pen', ''];
+  for (const l of links) l.lastElementChild.hidden = !done[id(l)];
+  for (const g of groups) { const n = g.querySelectorAll('.ok:not([hidden])').length, all = g.querySelectorAll('li').length; g.querySelector('.count').textContent = n ? `${n} of ${all} done` : `${all} devices`; }
+  if (last) {       // what is next: the tour, then a run without help where the device has one, then the next device that has no tick. The card shows what it opens
+    const tour = did.includes('tour'), left = !tour || ('alone' in a.dataset && !did.includes('alone')); if (!left) go = following(a) || a;
+    words = go === a ? ['Carry on where you left off', name(a), !tour ? 'Next: the guided tour' : left ? 'Tour done. Next: try it without help' : 'Finished. Practise it again'] : [`Next in ${go.closest('section').querySelector('h2').textContent}`, name(go), ''];
+  }
+  const pic = go.querySelector('img').cloneNode(); $('card').href = go.hash; $('card').firstElementChild.replaceWith(pic); [...$('card').lastElementChild.children].forEach((e, k) => { e.textContent = words[k]; });
+};
+$('clear').addEventListener('click', () => { try { quiet ? localStorage.setItem(KEY, '{"quiet":true}') : localStorage.removeItem(KEY); } catch { /* nothing was kept */ } draw(); $('cleared').textContent = 'Cleared.'; });       // the sound is a choice, not progress: off stays off
+
+// The sound of the devices: on, until the button turns it off. A device is told as it opens, by the name of its frame, and by a message from then on. If the browser keeps nothing, the choice lasts until the page is closed
+let quiet = false; const nameOf = i => ['hands-on', ...read().done[i]?.includes('tour') ? ['toured'] : [], ...quiet ? ['quiet'] : []].join(' ');       // learning.js and sound.js read the name
+const tell = f => f.contentWindow.postMessage({ handsOn: 'sound', on: !quiet }, '*'), hush = off => {
+  quiet = off; page.toggle('quiet', off); $('sound').setAttribute('aria-checked', !off); $('sound').querySelector('b').textContent = off ? ' off' : ' on'; const f = $('bench').firstElementChild; if (!f) return;
+  try { f.contentWindow.name = nameOf(id(open)); } catch { /* the message will do */ } tell(f);       // the name as well, for a device that is still loading. It asks, too, once it listens
+};
+$('sound').addEventListener('click', () => { hush(!quiet); keep(q => { if (quiet) q.quiet = true; else delete q.quiet; }); });
+
+// Search: every word typed must begin a word of the device's name or its hidden words. If nothing does, the words are tried without the s of a plural
+const plain = t => ` ${t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()}`, words = new Map(links.map(a => [a, plain(`${name(a)} ${a.dataset.words}`)]));
+const search = () => {
+  const typed = $('search').value.trim(), ask = plain(typed).split(' ').filter(Boolean), fits = ask => links.filter(a => ask.every(t => words.get(a).includes(` ${t}`))), as = fits(ask), found = as.length ? as : fits(ask.map(t => t.replace(/(..)s$/, '$1')));
+  for (const a of links) a.parentElement.hidden = !found.includes(a);
+  groups.forEach((g, k) => { g.hidden = nav.children[k].hidden = !g.querySelector('li:not([hidden])'); }); nav.hidden = !found.length;
+  const [says, all] = $('none').children; $('none').classList.toggle('quiet', found.length > 0); all.hidden = found.length > 0; says.textContent = !typed ? '' : !found.length ? `No device matches “${typed}”.` : found.length === 1 ? '1 device' : `${found.length} devices`;
+  page.toggle('finding', !!typed); if (typed && phone.matches) scrollTo({ top: scrollY + top($('search')) - 12 }); mark();
+};
+$('search').addEventListener('input', search); $('search').addEventListener('keydown', e => { if (e.key === 'Enter' && phone.matches) e.target.blur(); });       // Enter puts a phone's keyboard away
+$('none').lastElementChild.addEventListener('click', () => { $('search').value = ''; search(); });
+
+// Group buttons. replace: Back should leave the page, not step through the groups. The one marked is the group under the bar, or the one just chosen when it cannot come up that far or has another beside it
+let chosen = null; const top = g => Math.round(g.getBoundingClientRect().top);
+const mark = () => {
+  const shown = groups.filter(g => !g.hidden), end = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2; if (!shown.length) return;
+  let now = end ? shown.at(-1) : shown.findLast(g => top(g) <= 160) || shown[0]; if (chosen && !chosen.hidden && (end ? top(chosen) > 0 : top(chosen) === top(now))) now = chosen;
+  const chip = nav.children[groups.indexOf(now)]; if (chip.hasAttribute('aria-current')) return;
+  nav.querySelector('[aria-current]')?.removeAttribute('aria-current'); chip.setAttribute('aria-current', 'true'); nav.scrollTo({ left: chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2 });
+};
+nav.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); chosen = $(id(a)); location.replace(a.hash); mark(); });
+addEventListener('scroll', mark, { passive: true }); addEventListener('resize', mark);
+
+// A device: the address says which. It opens over the landing page, which stays where it was. "All devices" steps back only when this page knows that the landing page is there:
+// it opened the device from its own link, and perhaps went on with "next". After a reload, Forward or an address of its own, it puts the landing page in the device's place
+let open = null, used = null, asked = '', behind = false;       // the device on the screen; the link that opened it; the address this page has just asked for; is the landing page one step back?
+let late = 0, since = 0;       // a Back that leave() asked for and that has not come yet: until when to look out for it, and the timer that stops waiting for it
+const show = e => {
+  const a = device(location.hash.slice(1)), was = open, ours = !!asked && asked === location.hash; asked = '';
+  if (late && !ours) {       // here it is. Come too late, it has taken a student out of a device opened in the meantime: that device keeps its frame, and gets its address back
+    const slow = performance.now() < late; late = 0; clearTimeout(since); if (slow && !a && was && behind) { history.pushState(null, '', was.hash); return; }
+  }
+  if (a) {
+    if (!ours) used = null;       // reached by address or history: closing goes to its own tile, not one tapped earlier
+    behind = ours && (!was || behind !== false); open = a; const f = document.createElement('iframe'); f.name = nameOf(id(a)); f.src = a.dataset.page;
+    $('name').textContent = f.title = name(a); document.title = `${name(a)}: ${TITLE}`; $('bench').replaceChildren(f); page.add('open'); if (e) $('back').focus(); keep(q => { q.last = id(a); });       // a new frame each time, so a closed one frees its graphics
+  } else if (was) {
+    open = null; behind = false; page.remove('open'); $('bench').replaceChildren(); document.title = TITLE; if (!used) was.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); (used || was).focus({ preventScroll: true }); used = null;
+  }
+};
+const leave = () => {
+  if (behind) { behind = null; late = performance.now() + 5000; history.back(); since = setTimeout(() => { if (behind === null) { behind = false; asked = '#all-devices'; leave(); } }, 600); }       // null: on the way, so a double tap does not go back twice. If Back is slow or not allowed, the other way
+  else if (behind === false) location.replace('#all-devices');
+};
+document.querySelector('main').addEventListener('click', e => { const a = e.target.closest('a'); if (a && device(id(a)) && !e.ctrlKey && !e.metaKey && !e.shiftKey) { used = a; asked = a.hash; } });
+$('back').addEventListener('click', e => { e.preventDefault(); leave(); });
+addEventListener('message', e => {       // from learning.js: { handsOn: 'tour' | 'alone' | 'next' }, and from sound.js 'sound', which asks how the sound stands
+  const f = $('bench').firstElementChild, what = e.data?.handsOn; if (!f || e.source !== f.contentWindow) return;
+  if (what === 'tour' || what === 'alone') keep(q => { const did = q.done[id(open)] ||= []; if (!did.includes(what)) did.push(what); });
+  else if (what === 'sound') tell(f);
+  else if (what === 'next') { const a = following(open); page.toggle('tapped', !f.contentDocument?.activeElement?.matches(':focus-visible')); a ? location.replace(asked = a.hash) : leave(); }
+});
+addEventListener('keydown', () => page.remove('tapped'));       // "next" was tapped inside the frame, which the browser does not count here: no focus marker, until a key is used
+addEventListener('popstate', () => { if (!open && !asked) late = 0; });       // the slow Back has come to a landing page with the same address: no hashchange follows, and the next Back is the student's own
+addEventListener('hashchange', show); hush(!!read().quiet); draw(); mark(); show();
+</script>
+</body>
+</html>

@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood pressure monitor</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+  .step{ display:grid; grid-template-columns:1fr 44px 72px 44px; gap:4px; align-items:center; font-size:14px; line-height:1.2 } .step b{ text-align:center } .step button{ width:44px; padding:0; font-size:21px }
+  .view{ display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:center } .view canvas{ display:block; width:clamp(104px,20cqh,150px); height:auto; border:1px solid var(--line); border-radius:8px }
+  @media (max-width:499px) and (max-height:599px){ .bubble:has(.view){ width:226px } .view{ gap:10px; font-size:13px } .view canvas{ width:96px } }       /* on a short phone the card stands beside the monitor */
+</style>
+<img class="poster" src="poster.webp" alt="A white blood pressure monitor, a dark cuff on a grey tube, and a plain grey arm.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+// A blood pressure monitor on the shared bench (../learning.js). This file has the words, the cuff, tube and arm, and what each thing does.
+import * as THREE from 'three';
+import { openBench, lies, play, calm, el, clamp } from '../learning.js';
+import { loadModel } from '../device-model.js';
+
+// ---- the words. The source behind each one is in the private device notes ----
+const W = {
+  heading: "Blood pressure monitor",
+  alt: "A white blood pressure monitor and a dark rolled cuff, joined by a grey tube with an air plug. Beside them, a plain grey arm rests on a table, and a small red heart marks heart height.",
+  about: ["The arm is a plain stand-in, not a person, and the reading is an example.", "On a real monitor, open only the battery cover. Do not take the monitor apart."],
+  groups: {"monitor": "Monitor", "cuff": "Cuff", "plug": "Air plug", "arm": "Arm", "heart": "Heart height"},
+  parts: {
+    monitor: {"name": "Monitor", "job": "Shows the two pressures and the pulse. Press START/STOP to begin."},
+    cuff: {"name": "Cuff", "job": "Goes on the bare upper arm and fills with air during a measurement."},
+    tube: {"name": "Air tube", "job": "Carries air between the monitor and the cuff. Do not fold or kink it."},
+    plug: {"name": "Air plug", "job": "Joins the tube to the monitor. To take it out, pull the plug and not the tube."},
+    batteries: {"name": "Batteries", "job": "Four AA batteries run the monitor."},
+    arm: {"name": "Stand-in arm", "job": "A plain model that stands in for a person's arm."},
+    heart: {"name": "Heart height", "job": "Marks the height of the heart. Keep the cuff level with it."},
+    sleeve: {"name": "Thick sleeve", "job": "Take tight or thick clothing off the arm before you measure."} },
+  do: {"plugIn": "Plug in the tube", "unplug": "Unplug the tube", "putOn": "Put cuff on arm", "wrapSnug": "Wrap it snugly", "wrapLoose": "Wrap it loosely", "tighten": "Tighten the cuff", "loosen": "Loosen the cuff", "takeOff": "Take cuff off", "start": "Press START/STOP", "stop": "Press again to stop", "off": "Press to turn off", "talk": "Say something", "hang": "Let arm hang down", "rest": "Rest arm on table", "sleeveOn": "Put sleeve on", "sleeveOff": "Take sleeve off", "higher": "Move cuff higher", "lower": "Move cuff lower", "turnOne": "Turn cuff one way", "turnOther": "Turn cuff other way", "thinner": "Make arm thinner", "thicker": "Make arm thicker"},
+  set: {"gap": "Above the elbow", "gapValue": "{n} fingers", "gapOne": "1 finger", "turn": "Cuff mark", "turnOn": "Lined up", "turnOff": "Turned", "size": "Arm size", "sizeValue": "{n} cm"},
+  said: {"plugged": "The air plug is in.", "unplugged": "The air plug is out.", "onArm": "The cuff is on the arm, still open.", "snug": "The cuff is wrapped snugly, so it cannot slip round.", "loose": "The cuff is wrapped loosely.", "off": "The cuff is back on the table.", "running": "The cuff is filling and the screen counts the pressure. Stay still and do not talk.", "letting": "The cuff is letting the air out and a heart flashes. Stay still and do not talk.", "result": "The screen shows {s} over {d}, pulse {p}. This is an example.", "again": "Ideally, take two readings 1 minute apart. Here, go again straight away.", "stopped": "The measurement has stopped.", "monitorOff": "The monitor is off.", "resting": "The arm is resting on the table.", "hanging": "The arm is hanging down.", "tidied": "Everything is back where it started."},
+  why: {"cuffOffFirst": "Take the cuff off before you change the sleeve.", "stopFirst": "Wait for the measurement to finish, or stop it first.", "wrapFirst": "The cuff is still open. Wrap it first."},
+  wrong: {
+    e1Plug: "The cuff does not fill. Turn the monitor off, then push the plug in.",
+    e1Off: "START/STOP was pressed too soon. Press it again to turn the monitor off, then put the cuff on.",
+    e1Open: "The cuff is on the arm but still open. Turn the monitor off, wrap the cuff, then measure again.",
+    loose: "The reading comes up with a symbol beside it. Put the cuff on again, more tightly.",
+    e4Talk: "E4 can show if you move or talk. Talking can make the reading too high. Stay still and do not talk.",
+    sleeve: "Take tight or thick clothing off the arm.",
+    hang: "Keep the cuff level with your heart. The reading goes up when the arm is lower.",
+    small: "This arm is {n} cm. The cuff is marked 22 to 42 cm. A cuff that is too small gives a reading that is too high.",
+    large: "This arm is {n} cm. The cuff is marked 22 to 42 cm. A cuff that is too large gives a reading that is too low.",
+    gap: "Slide the cuff down to two fingers above the bend of the elbow.",
+    turn: "Turn the cuff until its mark is above the artery, with the air tube on the inside of the arm.",
+    sameNumber: "The example number here does not change." },
+  phases: ["get ready", "plug in the tube", "put the cuff on", "take a reading"],
+  steps: {
+    before: {"do": "Get ready first.", "why": "For 30 minutes before: no exercise, smoking, alcohol or caffeinated drinks. Empty your bladder. Use the correct cuff size. Rest at least 5 minutes: upright chair, back supported, legs uncrossed, both feet flat on the floor."},
+    plugIn: {"do": "Plug the tube into the monitor.", "why": "The cuff cannot fill until the air plug is in."},
+    putOn: {"do": "Put the cuff on the bare upper arm.", "why": ""},
+    turn: {"do": "Turn the cuff until its mark meets the red artery line.", "why": "Keep the air tube on the inside of the arm."},
+    gap: {"do": "Slide the cuff to two fingers above the bend of the elbow.", "why": ""},
+    wrap: {"do": "Wrap the cuff snugly.", "why": "It should not slip round the arm."},
+    rest: {"do": "Rest the arm on the table.", "why": "Keep the cuff level with the heart."},
+    sleeve: {"do": "Take the sleeve off.", "why": "Tight or thick clothing should be off the arm."},
+    start: {"do": "Press START/STOP. Stay still and do not talk.", "why": "Moving or talking can bring up the E4 error."},
+    read: {"do": "Read the screen from the top: SYS, then DIA, then PULSE.", "why": "The numbers here are an example."},
+    off: {"do": "Press START/STOP to turn the monitor off.", "why": ""} },
+  hints: ["Drag the plug to the monitor, and the cuff to the arm.", "Drag the cuff along the arm or across it to place it.", "Drag the arm down to let it hang, and up to rest it.", "Try a sleeve, a hanging arm, another arm size or talking, then measure again."],
+  what: {"e1Plug": "E1: the plug is out", "e1Off": "E1: no cuff on the arm", "e1Open": "E1: the cuff is not wrapped", "e4Talk": "E4: talking during the measurement", "loose": "The cuff is loose", "sleeve": "Cuff over a thick sleeve", "hang": "Arm too low: reads too high", "small": "Cuff too small: reads too high", "large": "Cuff too large: reads too low", "gap": "Cuff too far up the arm", "turn": "Cuff mark off the artery line", "many": "More than one thing to fix"},
+  info: {"running": "Measuring", "result": "{s} over {d}, pulse {p}. This is an example."},
+  run: {"task": "Take a blood pressure reading.", "notYet": "That can't be done yet.", "after": "Before a real reading", "why": {"putOn": "The cuff does not fill until it is on the arm.", "gap": "Keep the air tube on the inside of the arm."}},       // "Try it without help": approved wording
+  cut: {"said": {"onArm": "The cuff is on the arm.", "snug": "The cuff is wrapped snugly.", "running": "The cuff is filling and the screen counts the pressure.", "letting": "The cuff is letting the air out and a heart flashes."}, "jobs": {"monitor": "Shows the two pressures and the pulse.", "cuff": "", "plug": "To take it out, pull the plug and not the tube.", "heart": "Marks the height of the heart."}} };       // what a run leaves of the page's own words, so that they do not give a step away
+
+// ---- the numbers build.py bends things by. `build.py check` stops if these two lists differ ----
+const RULE = { BEND: 30.0, Z0: 15.78, ARM: [[235, 47.7, 47.7], [45, 47.7, 47.7], [0, 46, 45], [-60, 43.5, 41.5], [-130, 36, 32], [-215, 28, 20.5], [-275, 40, 17], [-330, 41, 14.5]], L: 532.0, H: 5.0, UM: 118.0, DU: 2.0, N: 266, SOFT: 60.0, OPEN_IN: 90.0, OPEN_OUT: 220.0, CLIMB: 0.9, AIR: 0.3, W: 145.0, BLADDER: 230.0, SWELL: 9.0, BASE: 47.7, ROLL: 30.26, ROLL_D: 87.0, UPPER: 235.0, RAISE: 35.0, ARTERY: 50.0, FINGER: 18.0, SLEEVE: 3.0, LOOSE: 11.0, TUBE_L: 750.0, TUBE_D: 5.6, TUBE_U: 134.0, THIN: 190.0, LARGE: 460.0, PLUG_OUT: 17.0, PLUG_D: 23.0, JACK_Y: 25.0, JACK_Z: 41.0, SLOPE: 28.0 };
+const { L, H, UM, DU, N, BASE, BEND, ARM } = RULE, IM = Math.round(UM / DU), SIZES = [RULE.THIN, 300, RULE.LARGE], RANGE = [220, 420];
+const READINGS = [['118', '78', '70'], ['120', '80', '70']];       // example figures: the first is in the maker's picture; the second is drawn in the Heart Foundation NZ leaflet, with the same pulse
+const V = (x, y, z) => new THREE.Vector3(x, y, z), smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); }, rad = d => d * Math.PI / 180, { sin, cos, hypot, PI, abs, max, min } = Math, fill = (t, q) => t.replace(/\{(\w+)\}/g, (_, k) => q[k]), dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
+
+// ---- the rules that bend things: the same as in build.py -----------------------------------------------------
+function curve(R, wrap) {       // the cuff's middle line round an arm of radius R: points, directions, and the angle travelled
+  const r1 = R + H / 2 + RULE.AIR, C = RULE.CLIMB, at = q => { let s = 0; for (let k = 1; k < 6; k++) s += smooth((q - 2 * PI * k + C) / C); return r1 + (H + RULE.AIR) * s; }, phi = [0]; let p = [], psi = [];
+  for (let i = 0; i < N; i++) { const q = phi[i] + DU / at(phi[i]) / 2; phi.push(phi[i] + DU / hypot(at(q), (at(q + .01) - at(q - .01)) / .02)); }
+  for (const q of phi) p.push([at(q) * cos(q - phi[IM]), at(q) * sin(q - phi[IM])]);
+  for (let i = 0; i < N; i++) { let t = Math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0]); while (i && t < psi[i - 1] - PI) t += 2 * PI; while (i && t > psi[i - 1] + PI) t -= 2 * PI; psi.push(t); }
+  if (wrap < 1) {
+    const S_ = RULE.SOFT, f1 = (UM + S_) * min(1, wrap / .3), f2 = (L - UM + S_) * clamp((wrap - .2) / .8), ks = [0], q = [], P = [];
+    for (let i = 1; i < N; i++) { const u = i * DU, k = psi[i] - psi[i - 1]; let [o, m] = u < UM ? [DU / RULE.OPEN_IN, (f1 - UM + u) / S_] : [DU / RULE.OPEN_OUT, (f2 - u + UM) / S_]; o = min(o, k); ks.push(o + (k - o) * smooth(m)); }
+    q[IM] = psi[IM]; for (let i = IM + 1; i < N; i++) q[i] = q[i - 1] + ks[i]; for (let i = IM; i > 0; i--) q[i - 1] = q[i] - ks[i];
+    P[IM] = p[IM]; for (let i = IM; i < N; i++) P[i + 1] = [P[i][0] + DU * cos(q[i]), P[i][1] + DU * sin(q[i])]; for (let i = IM; i > 0; i--) P[i - 1] = [P[i][0] - DU * cos(q[i - 1]), P[i][1] - DU * sin(q[i - 1])];
+    p = P; psi = q;
+  }
+  return { p, psi, phi };
+}
+const swell = (u, v) => smooth(u / 45) * smooth((RULE.BLADDER - u) / 45) * smooth((v - 7) / 34) * smooth((RULE.W - 7 - v) / 34);
+function bender(R, wrap, air) {       // gives a function: flat cuff point (u, v, w) to (artery direction, round the arm, along it)
+  const { p, psi, phi } = curve(R, wrap), below = []; if (air) for (let i = 0, j = 0; i <= N; i++) { const q = phi[i] - 2 * PI; if (q <= 0) { below.push(-1); continue; } while (phi[j + 1] < q) j++; below.push((j + (q - phi[j]) / (phi[j + 1] - phi[j])) * DU); }
+  const push = (u, v, w) => { let s = w > H / 2 ? swell(u, v) : 0; for (let k = 0, x = u; k < 4; k++) { x = below[min(N, Math.round(x / DU))]; if (!(x > 0)) break; s += swell(x, v); } return s * air * RULE.SWELL; };
+  const f = (u, v, w, out) => {
+    const k = clamp(u / DU, 0, N - 1e-6), i = Math.floor(k), t = k - i; let a = psi[i]; if (i > 0 && i < N - 1) a += (t - .5) * (t > .5 ? psi[i + 1] - a : a - psi[i - 1]);
+    const d = w - H / 2 + (air ? push(u, v, w) : 0); out[0] = p[i][0] + t * (p[i + 1][0] - p[i][0]) + d * sin(a); out[1] = p[i][1] + t * (p[i + 1][1] - p[i][1]) - d * cos(a); out[2] = v; out[3] = a; return out; };
+  f.push = push; return f;
+}
+function section(s) {       // half width, half depth and offset of the arm at s
+  let i = ARM.findIndex((_, k) => k < ARM.length - 1 && s >= ARM[k + 1][0]); if (i < 0) i = ARM.length - 2; const n = ARM.length, q = [ARM[max(0, i - 1)], ARM[i], ARM[i + 1], ARM[min(n - 1, i + 2)]], t = clamp((q[1][0] - s) / (q[1][0] - q[2][0])), out = [];
+  for (const k of [1, 2]) { const m0 = i === 0 || q[0][k] === q[1][k] || q[1][k] === q[2][k] ? 0 : (q[2][k] - q[0][k]) / (q[2][0] - q[0][0]) * (q[2][0] - q[1][0]), m1 = i === n - 2 || q[1][k] === q[2][k] ? 0 : (q[3][k] - q[1][k]) / (q[3][0] - q[1][0]) * (q[2][0] - q[1][0]); out.push((2 * t ** 3 - 3 * t * t + 1) * q[1][k] + (t ** 3 - 2 * t * t + t) * m0 + (3 * t * t - 2 * t ** 3) * q[2][k] + (t ** 3 - t * t) * m1); }
+  return [out[0], out[1], s < 0 ? out[1] - 45 : 0];
+}
+const girthScale = (s, g) => { const k = g / 300; return s >= 0 ? k : 1 + (k - 1) * (1 - .8 * min(1, -s / 230)); }, armDrop = (s, g) => s < 0 ? 45 * (girthScale(s, g) - girthScale(0, g)) : 0;
+function armLine(s, flex) {       // a point on the arm's middle line (along the upper arm, out of its front), and the direction there
+  const B = BEND, bend = x => flex * (1 - smooth((x + B) / (2 * B))); if (s >= B) return [s, 0, 0]; let a = B, n = 0; const step = (B - max(s, -B)) / 24;
+  for (let i = 0; i < 24; i++) { const q = bend(B - (i + .5) * step); a -= step * cos(q); n += step * sin(q); } if (s < -B) { a -= (-B - s) * cos(flex); n += (-B - s) * sin(flex); } return [a, n, bend(s)];
+}
+function armAxes(hang, g) {       // 0 rests on the table; it lifts, swings out, then drops to hang
+  const k = girthScale(0, g), up0 = rad(RULE.RAISE), [a, n] = armLine(-100, up0), low = a * sin(up0) + n * cos(up0), sh = V(0, 0, 45 * k + .4 - low).add(V(-cos(up0), 0, sin(up0)).multiplyScalar(RULE.UPPER));
+  const lift = smooth(hang / .25), out = smooth((hang - .2) / .4), drop = smooth((hang - .5) / .5), tilt = up0 - rad(30) * lift * (1 - drop) + (PI / 2 - up0) * drop, yaw = rad(-100) * out * (1 - smooth((hang - .85) / .15)), flex = up0 * (1 - lift) + rad(6) * lift, Z = V(0, 0, 1);
+  const along = V(-cos(tilt), 0, sin(tilt)).applyAxisAngle(Z, -yaw), front = V(sin(tilt), 0, cos(tilt)).applyAxisAngle(Z, -yaw), inner = V(0, -1, 0).applyAxisAngle(Z, -yaw); return { o: sh.clone().addScaledVector(along, -RULE.UPPER), along, front, inner, flex, g };
+}
+const basis3 = (x, y, z, at) => new THREE.Matrix4().makeBasis(x, y, z).setPosition(at);
+const armPoint = (ax, s, side = 0, up = 0) => { const [a, n, q] = armLine(s, ax.flex), k = girthScale(s, ax.g), [w, h, c] = section(s), e = (c + h * up) * k + armDrop(s, ax.g); return ax.o.clone().addScaledVector(ax.along, a + e * sin(q)).addScaledVector(ax.front, n + e * cos(q)).addScaledVector(ax.inner, w * side * k); };
+
+
+// ---- the page ----
+const LINKS = [{ name: 'Heart Foundation: using a home blood pressure monitor', url: 'https://www.heartfoundation.org.nz/wellbeing/managing-risk/blood-pressure-and-your-heart/using-a-home-blood-pressure-monitor' }, { name: 'Healthify: blood pressure measurement', url: 'https://healthify.nz/health-a-z/b/blood-pressure-measurement' }];       // New Zealand pages for patients
+const B = openBench({ heading: W.heading, links: LINKS, alt: W.alt, phases: W.phases, hints: W.hints, about: W.about, least: { long: 760, wide: 460 }, turns: false, comfort: .285, floor: 0 }), { table, bench, stage } = B;
+stage.sun.position.multiplyScalar(4); stage.sun.shadow.camera.far = 4200; stage.sun.shadow.mapSize.set(2048, 2048); stage.sun.shadow.bias = -.0012; stage.sun.shadow.normalBias = .8;       // this kit covers more of a table than a pen does
+const model = await loadModel('blood-pressure'), node = n => model.getObjectByName(n), meshes = g => { const a = []; g.traverse(m => m.isMesh && a.push(m)); return a; };
+model.traverse(m => { if (m.isMesh) { m.castShadow = m.material.name !== 'glass'; m.receiveShadow = true; m.frustumCulled = false; if (['case', 'key'].includes(m.material.name)) m.material.emissive.set('#fff').multiplyScalar(.12); } });       // the light comes from above the page, and the monitor's face leans away from it
+const kit = { monitor: node('monitor').clone(true), plug: node('plug').clone(true) };       // an untouched set for the take-apart view
+const G = {}, own = new THREE.Group(); B.rig.add(own); const group = (id, name, ...kids) => { const g = new THREE.Group(); g.userData.id = id; g.add(...kids); (name === 'monitor' ? B.rig : own).add(g); if (name !== 'monitor') g.matrixAutoUpdate = false; return G[name] = g; };
+group('monitor', 'monitor', node('monitor')); group('plug', 'plug', node('plug')); group('cuff', 'cuff', node('cuff')); group('tube', 'tube', node('tube')); group('arm', 'arm', node('arm'), node('arm_crease'), node('arm_artery')); group('arm', 'sleeve', node('sleeve')); group('heart', 'heart', node('heart'));
+const board = new THREE.Mesh(new THREE.BoxGeometry(325, 128, 14).translate(167.5, 0, -7.2), new THREE.MeshStandardMaterial({ color: '#cfc6b7', roughness: .8 })); board.castShadow = board.receiveShadow = true; group('arm', 'board', board);       // the tabletop the forearm rests on
+for (const g of [G.cuff, G.arm, G.sleeve, G.tube]) for (const m of meshes(g)) { m.geometry = m.geometry.clone(); m.userData = { p: m.geometry.attributes.position.array.slice(), n: m.geometry.attributes.normal.array.slice() }; for (const k of ['position', 'normal']) m.geometry.setAttribute(k, new THREE.BufferAttribute(new Float32Array(m.userData.p.length), 3).setUsage(THREE.DynamicDrawUsage)); }
+let cloth; G.cuff.traverse(m => { if (m.material?.name === 'nylon') cloth = m.material; }); const screenMesh = G.monitor.getObjectByName('screen'), startKey = G.monitor.getObjectByName('key_start'), startRest = startKey.position.clone(), at = { cuff: new THREE.Object3D(), plug: new THREE.Object3D(), arm: new THREE.Object3D() }; own.add(at.cuff, at.plug, at.arm);
+const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(9, 1.8, 1.8), new THREE.MeshBasicMaterial({ color: '#c4473c', depthTest: false, toneMapped: false }), 20); dash.renderOrder = 5; dash.frustumCulled = false; dash.userData.ghost = true; own.add(dash);
+let s = {}, goes = 0, turnNo = 0; const v = {}, dirty = { arm: true, cuff: true };
+
+// The screen, drawn as in the maker's second booklet: the cuff's pressure counts while it measures, with a flashing heart, then the three figures.
+const face = el('canvas', null, { width: 450, height: 462 }), pen = face.getContext('2d'), faceMap = new THREE.CanvasTexture(face); faceMap.colorSpace = THREE.SRGBColorSpace; faceMap.flipY = false; faceMap.anisotropy = 8;
+screenMesh.material = new THREE.MeshBasicMaterial({ map: faceMap, toneMapped: false }); screenMesh.castShadow = false;
+const SEGS = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abcf', 8: 'abcdefg', 9: 'abfgcd', E: 'afged' };
+function digits(text, right, y, w, h) {
+  [...text].reverse().forEach((ch, i) => {
+    const x = right - w - i * w * 1.28, t = w * .19, g = 2, bar = (cx, cy, l, up) => { const a = l / 2 - g, b = t / 2; pen.beginPath(); for (const [u, v] of up ? [[0, -a], [b, -a + b], [b, a - b], [0, a], [-b, a - b], [-b, -a + b]] : [[-a, 0], [-a + b, -b], [a - b, -b], [a, 0], [a - b, b], [-a + b, b]]) pen.lineTo(cx + u, cy + v); pen.fill(); };
+    const l = x + t / 2, R = x + w - t / 2, T = y + t / 2, M = y + h / 2, B = y + h - t / 2, at = { a: [(l + R) / 2, T, R - l], g: [(l + R) / 2, M, R - l], d: [(l + R) / 2, B, R - l], f: [l, (T + M) / 2, M - T, 1], b: [R, (T + M) / 2, M - T, 1], e: [l, (M + B) / 2, B - M, 1], c: [R, (M + B) / 2, B - M, 1] }; for (const s of SEGS[ch]) bar(...at[s]);
+  });
+}
+const ring_ = (x, y, q) => { pen.lineWidth = 4; pen.strokeStyle = pen.fillStyle; pen.beginPath(); pen.arc(x, y, q, 0, 7); pen.stroke(); }, arcs = (x, y, q, n) => { for (let i = 1; i <= n; i++) { pen.beginPath(); pen.arc(x, y, q + 7 * i, -1.1, 1); pen.stroke(); } };
+let copy = null;       // the same drawing in the monitor's card
+const mirror = () => { const g = copy?.getContext('2d'); g?.drawImage(face, 0, 0); };
+function show(...a) { drawFace(...a); mirror(); }
+function drawFace(what, data, more) {       // off | count: the cuff's pressure, and a heart that flashes | error | result, with the cuff symbol. Three rows fill the glass; the real one also has a clock and small pictures, left out here
+  s.screen = what; const glass = '#b4c1c2', ink = '#17191c'; pen.fillStyle = glass; pen.fillRect(0, 0, 450, 462); pen.fillStyle = ink; faceMap.needsUpdate = true; B.redraw(); if (what === 'off') return;
+  const f = (t, x, y, s) => { pen.font = `600 ${s}px system-ui,sans-serif`; pen.fillText(t, x, y); }, big = (t, y) => digits(t, 434, y, 78, 140), low = 332;
+  if (what === 'count') { f('mmHg', 16, 86, 26); big(String(data), 18); if (more) { pen.save(); pen.translate(225, 330); pen.scale(.62, .62); pen.beginPath(); pen.moveTo(0, 60); pen.bezierCurveTo(-95, -5, -60, -75, 0, -32); pen.bezierCurveTo(60, -75, 95, -5, 0, 60); pen.fill(); pen.restore(); } return; }
+  if (what === 'error') { big(data, 18); return; }
+  f('SYS', 16, 58, 44); f('mmHg', 16, 88, 26); f('DIA', 16, 215, 44); f('mmHg', 16, 245, 26); f('PULSE', 16, 368, 35); f('/min', 16, 396, 26); big(data[0], 18); big(data[1], 175);
+  if (more === 'loose') { digits(data[2], 326, low, 61, 112); pen.fillRect(342, 358, 94, 60); pen.fillStyle = glass; pen.strokeStyle = glass; ring_(380, 388, 16); arcs(380, 388, 16, 2); pen.fillStyle = ink; } else { digits(data[2], 434, low, 61, 112); ring_(222, 408, 24); arcs(222, 408, 24, 1); f('OK', 206, 416, 22); }
+}
+
+// ---- where things lie ----
+// The arm is one thing on the table, like a picture leaning towards you, so that heart height shows: up the page is up. LEAN is where you look at it from.
+const LEAN = { wide: { spin: .1, tilt: .7, heart: 200 }, tall: { spin: 1.1, tilt: .62, heart: 128 } }, SQUASH = .6, SPOT = {}; let lean = LEAN.wide, relay = false, rot = new THREE.Matrix4(), rotQ = new THREE.Quaternion(), pivot = V(0, 0, 0);
+const FOOT = { monitor: [-56, 56, -78, 78], cuff: [-78, 90, -47, 47], plug: [-28, 16, -26, 14] }, WORDS = { monitor: [-34, 34, -104, -78], cuff: [-24, 24, -74, -47], plug: [-32, 32, 14, 40] };
+function spots() {
+  const up = table.upright, { lo, hi, side, long, wide } = table, spareX = long - (up ? 460 : 760), spareY = wide - (up ? 760 : 460); lean = up ? LEAN.tall : LEAN.wide;
+  const { spin, tilt } = lean, f = V(sin(spin) * cos(tilt), -cos(spin) * cos(tilt), sin(tilt)), x = V(cos(spin), sin(spin), 0), y = f.clone().cross(x); rot.set(x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, f.x, f.y, f.z, 0, 0, 0, 0, 1); rotQ.setFromRotationMatrix(rot); pivot = armPoint(armAxes(0, 300), 2 * RULE.FINGER + RULE.W / 2);
+  if (up) { const X = lo + spareX / 2, T = side - min(40, spareY * .2) - max(0, spareY - 180) * .4, low = min(spareY * .72, 130); SPOT.arm = [X + 175, T - 168]; SPOT.monitor = [X + 70 - spareX * .2, T - 640 - low]; SPOT.cuff = [X + 300 + spareX * .15, T - 575 - low * .4]; SPOT.plug = [X + 186, T - 655 - low];
+    const over = document.querySelector('.slim') || SPOT.monitor[1] - 105 > 200 / table.k - side ? 0 : max(0, lo + 104 / table.k + 95 - SPOT.monitor[0]); SPOT.monitor[0] += over; SPOT.plug[0] += over; }       // clear of the zoom buttons
+  else { const X = lo + spareX * .3, T = side - spareY * .22; SPOT.arm = [X + 222, T - 122]; SPOT.monitor = [X + 400 + spareX * .12, T - 350 - spareY * .24]; SPOT.cuff = [X + 630 + spareX * .24, T - 320 - spareY * .3]; SPOT.plug = [min(X + 290 + spareX * .04, SPOT.monitor[0] - 33 - table.px(46)), T - 330 - spareY * .3]; }       // far enough from the screen for the plug's touch mark
+  dirty.arm = dirty.cuff = true; rope.p = rope.blend = null; relay = true;       // the tube is laid again once everything has found its new place
+}
+let sag = 0, aside = 0, nearer = 0; const inArm = (q, z = 1) => { const w = q.clone().sub(pivot).applyMatrix4(rot); return V(at.arm.position.x + w.x + aside, at.arm.position.y + w.y - sag, at.arm.position.z + nearer + w.z * SQUASH * z); }, armFrame = () => new THREE.Matrix4().makeTranslation(at.arm.position.x + aside, at.arm.position.y - sag, at.arm.position.z + nearer).multiply(new THREE.Matrix4().makeScale(1, 1, SQUASH)).multiply(rot).multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+const lay = () => { B.put(G.monitor, s.monitor.u, s.monitor.v, .5); B.put(at.cuff, s.cuffAt.u, s.cuffAt.v); B.put(at.plug, s.plugAt.u, s.plugAt.v); B.put(at.arm, ...SPOT.arm, table.upright ? 34 + 225 * v.hang : 84 + 40 * v.hang); for (const k in A) B.put(A[k], 0, 0, 0, 0, { hide: true }); };
+
+// ---- putting everything where the numbers in v say ----
+function dressArm(ax) {
+  for (const m of [...meshes(G.arm), ...meshes(G.sleeve)]) {
+    const { p, n } = m.userData, P = m.geometry.attributes.position, Q = m.geometry.attributes.normal, rows = new Map(), sl = m.name === 'sleeve', big = sl ? .6 * v.sleeve : 0;
+    for (let i = 0; i < p.length; i += 3) { const s = sl ? 238 - (238 - p[i]) * max(.02, v.sleeve) : p[i], key = Math.round(s * 100); let t = rows.get(key); if (!t) { const [a, f, q] = armLine(s, ax.flex); rows.set(key, t = [a, f, sin(q), cos(q), girthScale(s, ax.g), armDrop(s, ax.g)]); } const e = p[i + 2] * t[4] + t[5]; P.array[i] = t[0] + e * t[2]; P.array[i + 1] = p[i + 1] * t[4]; P.array[i + 2] = t[1] + e * t[3]; Q.array[i] = n[i] * t[3] + n[i + 2] * t[2]; Q.array[i + 1] = n[i + 1]; Q.array[i + 2] = n[i + 2] * t[3] - n[i] * t[2]; }
+    P.needsUpdate = Q.needsUpdate = true; m.geometry.boundingSphere = m.geometry.boundingBox = null;
+  }
+}
+function dressCuff(group, R, wrap, air) {
+  const f = bender(R, wrap, air), o = [0, 0, 0, 0]; for (const m of meshes(group)) {
+    const { p, n } = m.userData, P = m.geometry.attributes.position, Q = m.geometry.attributes.normal; for (let i = 0; i < p.length; i += 3) {
+      f(p[i], p[i + 1], p[i + 2], o); P.array[i] = o[0]; P.array[i + 1] = o[1]; P.array[i + 2] = o[2]; let nu = n[i], nv = n[i + 1], nw = n[i + 2]; if (air && abs(nw) > .5) { const g = f.push(p[i], p[i + 1], p[i + 2]); nu -= nw * (f.push(p[i] + 2, p[i + 1], p[i + 2]) - g) / 2; nv -= nw * (f.push(p[i], p[i + 1] + 2, p[i + 2]) - g) / 2; const l = hypot(nu, nv, nw); nu /= l; nv /= l; nw /= l; }
+      const c = cos(o[3]), s = sin(o[3]); Q.array[i] = nu * c + nw * s; Q.array[i + 1] = nu * s - nw * c; Q.array[i + 2] = nv; }
+    P.needsUpdate = Q.needsUpdate = true; m.geometry.boundingSphere = m.geometry.boundingBox = null; }
+  return f;
+}
+const ROLLED = (() => { const { p, phi } = curve(RULE.ROLL, 1), a = rad(160)       /* the label faces up, towards you */ - (phi[N] - phi[IM]); return { a, z: .4 + H / 2 - min(...p.map(q => q[0] * sin(a) + q[1] * cos(a))) }; })();
+function rolledAt(x, y, yaw) { const t3 = V(-sin(rad(yaw)), cos(rad(yaw)), 0), Z = V(0, 0, 1), side = Z.clone().cross(t3), t1 = side.multiplyScalar(cos(ROLLED.a)).addScaledVector(Z, sin(ROLLED.a)); return basis3(t1, t3.clone().cross(t1), t3, V(x, y, ROLLED.z).addScaledVector(t3, -RULE.W / 2)); }
+const cuffAxes = ax => { const a = rad(RULE.ARTERY + v.turn); return { c: ax.o.clone().addScaledVector(ax.along, v.gap * RULE.FINGER), e1: ax.inner.clone().multiplyScalar(cos(a)).addScaledVector(ax.front, sin(a)), e2: ax.front.clone().multiplyScalar(cos(a)).addScaledVector(ax.inner, -sin(a)), e3: ax.along }; };
+const move = (g, m) => { g.matrix.copy(m); g.matrixWorldNeedsUpdate = true; };
+let flap = []; const frameNow = new THREE.Matrix4();       // places along the cuff's loose end
+ let spout = [V(0, 0, 0), V(0, 0, 0)], axNow = armAxes(0, 300);
+function settle() {
+  const ax = axNow = armAxes(v.hang, v.girth); sag = aside = nearer = 0; const Fb = armFrame(), level = inArm(armPoint(armAxes(0, v.girth), 2 * RULE.FINGER + RULE.W / 2));
+  if (v.hang) { const low = armAxes(1, v.girth), k = girthScale(0, v.girth), top = max(...[-1, 1].flatMap(a => [-1, 1].map(b => inArm(armPoint(low, 4 * RULE.FINGER + RULE.W).addScaledVector(low.inner, a * 62 * k).addScaledVector(low.front, b * 62 * k)).y))); sag = max(0, top + 24 - level.y) * smooth(v.hang); if (table.upright) { nearer = 210 * smooth(v.hang); aside = 55 * smooth(v.hang); } }       // a hanging arm goes down until heart height is clear above the cuff, wherever the cuff sits
+  const F = armFrame(); if (dirty.arm) dressArm(ax); const own_ = F.clone().multiply(basis3(ax.along, ax.inner, ax.front, ax.o)); move(G.arm, own_); move(G.sleeve, own_); G.sleeve.visible = v.sleeve > .03; move(G.board, Fb);
+  let R = BASE * v.girth / 300 + (RULE.SLEEVE * v.girth / 300 + .6) * v.sleeve, wrap = v.wrap, M; const { c, e1, e2, e3 } = cuffAxes(ax);
+  if (v.on < 1) {       // rolled on the table; on the way it opens, and comes in from the artery's side
+    const P = at.cuff.position, T = rolledAt(P.x, P.y, 90), far = inArm(c.clone().addScaledVector(e1, 240 * (1 - smooth((v.on - .55) / .45)))), f = smooth(v.on / .55), qa = new THREE.Quaternion().setFromRotationMatrix(T), qb = rotQ.clone().multiply(new THREE.Quaternion().setFromRotationMatrix(basis3(e1, e2, e3, V(0, 0, 0)))), p = V(0, 0, 0).setFromMatrixPosition(T).setZ(ROLLED.z + P.z).lerp(far, f); if (v.on < .6) p.z += 150 * sin(PI * min(1, v.on / .6));
+    M = new THREE.Matrix4().makeTranslation(...p).multiply(new THREE.Matrix4().makeScale(1, 1, 1 + (SQUASH - 1) * f)).multiply(new THREE.Matrix4().makeRotationFromQuaternion(qa.slerp(qb, f))); const k = smooth(v.on / .5); R = RULE.ROLL + (R - RULE.ROLL) * k; wrap = v.on < .55 ? 1 - k : 0;
+  } else { if (v.slack && v.hang < .5) c.addScaledVector(V(0, 0, -1).addScaledVector(ax.along, ax.along.z).normalize(), v.slack * RULE.LOOSE * .92); M = F.clone().multiply(basis3(e1, e2, e3, c)); R += v.slack * RULE.LOOSE; }
+  move(G.cuff, M); if (dirty.cuff) { const f = dressCuff(G.cuff, R, wrap, v.air), a = f(RULE.TUBE_U, -7.6, H / 2 + 1.1, []), b = f(RULE.TUBE_U, 0, H / 2 + 1.1, []); spout = [V(...a), V(...b)]; flap = [55, 110, 165, 220].map(u => V(...f(RULE.L - u, 40, 0, []))); } frameNow.copy(M);
+  const Mp = G.monitor.position, mm = new THREE.Matrix4().makeTranslation(Mp.x, Mp.y, Mp.z); startKey.position.copy(startRest).add(V(0, sin(rad(RULE.SLOPE)), -cos(rad(RULE.SLOPE))).multiplyScalar(.7 * v.press));
+  // The plug: on the table, or in the socket. Between, it comes up in line with the socket and then goes straight in.
+  const socket = off => mm.clone().multiply(new THREE.Matrix4().setPosition(-53.5 - off, RULE.JACK_Y, RULE.JACK_Z)).multiply(new THREE.Matrix4().makeRotationX(rad(35))), split = m => { const p = V(0, 0, 0), q = new THREE.Quaternion(); m.decompose(p, q, V(1, 1, 1)); return [p, q]; };
+  let pm; if (v.plug >= .6) pm = socket(24 * (1 - (v.plug - .6) / .4)); else { const [p1, q1] = split(socket(24)), p0 = at.plug.position.clone().add(V(0, 0, RULE.PLUG_D / 2 + .3)), k = smooth(v.plug / .6); pm = new THREE.Matrix4().compose(p0.lerp(p1, k).add(V(0, 0, 18 * sin(PI * k))), new THREE.Quaternion().slerp(q1, k), V(1, 1, 1)); } move(G.plug, pm);
+  const end = spout[0].clone().applyMatrix4(M), dir = spout[0].clone().sub(spout[1]).transformDirection(M).addScaledVector(V(0, 0, 0).setFromMatrixColumn(M, 0).normalize(), .4).normalize(), tip = V(-RULE.PLUG_OUT + 6, -13.4, 0).applyMatrix4(pm), way = V(0, -1, 0).transformDirection(pm); lastEnd = [end.x, end.y];
+  layBest(end, dir, tip, way, ax, Fb, Mp);
+  const hx = level.x - lean.heart; move(G.heart, new THREE.Matrix4().makeTranslation(hx, level.y, level.z).multiply(new THREE.Matrix4().makeRotationX(-PI / 2))); for (let i = 0; i < 20; i++) dash.setMatrixAt(i, new THREE.Matrix4().makeTranslation(hx + 28 + (28 + i * 16 < lean.heart + 70 ? i * 16 : 0), level.y, level.z)); dash.instanceMatrix.needsUpdate = true;
+  dirty.arm = dirty.cuff = false;
+}
+let lastEnd = [0, 0];
+
+// The tube: a chain of points of fixed length, kept out of the table, the board, the arm, the monitor and the rolled cuff, and inside the page.
+const rope = { n: 60, p: null, old: null, blend: null };
+const tubeNow = () => { let t = 0; for (let i = 0; i < 180; i += 3) t += hypot(rope.p[i + 3] - rope.p[i], rope.p[i + 4] - rope.p[i + 1], rope.p[i + 5] - rope.p[i + 2]); return t; };
+const bent = p => { let sharp = 0; for (let i = 9; i <= 171; i += 3) { const a = V(p[i] - p[i - 6], p[i + 1] - p[i - 5], p[i + 2] - p[i - 4]).normalize(), b = V(p[i + 6] - p[i], p[i + 7] - p[i + 1], p[i + 8] - p[i + 2]).normalize(); sharp += max(0, .75 - a.dot(b)); } return sharp; };       // how much of it turns more sharply than soft rubber would: nothing up to 41 degrees in 25 mm
+function layBest(...ends) {       // a tube laid afresh tries other ways round the monitor when the first would stretch or kink it
+  if (rope.p || rope.blend) return hangTube(...ends); let best = null;
+  for (const way of [...(s.hang && !table.upright ? ['swag'] : []), null, ...(s.plugged && s.cuff === 'table' ? ['round'] : []), V(-1, -.3, 0), V(-1, .4, 0), V(1, .2, 0), V(0, 1, 0), V(1, -.6, 0)]) { rope.p = null; rope.way = way?.normalize ? way.normalize() : way; hangTube(...ends); const over = [...Array(61)].filter((_, i) => abs(rope.p[3 * i] - G.monitor.position.x) < 50 && abs(rope.p[3 * i + 1] - G.monitor.position.y) < 74).length, long = tubeNow() + 60 * bent(rope.p) + 8 * over;       // nor lie across the monitor's face
+    if (!best || long < best.long - 4) best = { long, p: rope.p.slice() }; if (best.long < RULE.TUBE_L + 20) break; }
+  if (rope.p.some((x, i) => x !== best.p[i])) { rope.p = best.p; rope.old = best.p.slice(); layTube(meshes(G.tube)[0], i => V(best.p[3 * i], best.p[3 * i + 1], best.p[3 * i + 2]), rope.n); } rope.way = null;
+}
+function hangTube(a, da, b, db, ax, F, Mp) {
+  if (rope.blend) { const { from, to, k } = rope.blend; layTube(meshes(G.tube)[0], i => V(...[0, 1, 2].map(j => from[3 * i + j] + (to[3 * i + j] - from[3 * i + j]) * k)), rope.n); return; }
+  const n = rope.n, seg = RULE.TUBE_L / n, rt = RULE.TUBE_D / 2, down = rope.way?.isVector3 ? rope.way : s.cuff === 'arm' ? (s.hang ? V(.3, -1, 0) : V(.8, -.75, 0)).normalize() : V(0, -1, 0), pins = [[0, a], [1, a.clone().addScaledVector(da, seg)], [n, b], [n - 1, b.clone().addScaledVector(db, seg)]];
+  const key = [a, b, da, db].map(q => q.toArray().map(x => x.toFixed(1))).join(), first = !rope.p; if (key !== rope.key) { rope.quiet = 0; rope.age = 0; } rope.key = key; if (!first && rope.quiet > 25) return;
+  if (first) {       // one smooth bow, as long as the tube
+    const bow = k => { const m = a.clone().add(b).multiplyScalar(.5).addScaledVector(down, k), q = 50 + k * .35, w = b.clone().sub(a).setZ(0).normalize().multiplyScalar(40 + k * .5); return [new THREE.CubicBezierCurve3(a, a.clone().addScaledVector(da, q), m.clone().sub(w), m), new THREE.CubicBezierCurve3(m, m.clone().add(w), b.clone().addScaledVector(db, q), b)].flatMap((c, i) => c.getPoints(150).slice(i)); };
+    const size = q => q.reduce((t, x, i) => i ? t + x.distanceTo(q[i - 1]) : 0, 0); let lo = 0, hi = 1200; for (let i = 0; i < 22; i++) { const k = (lo + hi) / 2; size(bow(k)) < RULE.TUBE_L ? lo = k : hi = k; }
+    // or in front of the monitor and up its far side, as far down as the length allows
+    const round = y => new THREE.CatmullRomCurve3([a, a.clone().add(V(34, 0, 0)), V(a.x + 52, (a.y + y) / 2, 3), V(a.x + 20, y, 3), V((a.x + b.x) / 2, y - 6, 3), V(b.x - 6, y, 3), V(b.x - 34, (y + b.y) / 2, 8), b.clone().add(V(-6, -30, -8)), b], false, 'centripetal').getPoints(300);
+    let top = Mp.y - 92, foot = 14 - table.side; for (let i = 0; i < 22; i++) { const k = (top + foot) / 2; size(round(k)) < RULE.TUBE_L ? top = k : foot = k; }
+    // or in one swag between a hanging arm and the monitor
+    const swag = y => new THREE.CatmullRomCurve3([a, a.clone().addScaledVector(da, 20), V(a.x + 62, a.y - 30, a.z * .9), V(a.x + 88, (a.y + y) / 2, a.z * .5), V(a.x + 88 + (b.x - a.x - 88) * .45, y, 4), V(b.x - 26, (b.y + y) / 2, 14), b.clone().add(V(-4, -30, -6)), b], false, 'centripetal').getPoints(300);
+    let dip = min(a.y, b.y) - 20, deep = 14 - table.side; if (rope.way === 'swag') for (let i = 0; i < 22; i++) { const k = (dip + deep) / 2; size(swag(k)) < RULE.TUBE_L ? dip = k : deep = k; }
+    const q = rope.way === 'swag' ? swag(dip) : rope.way === 'round' ? round(top) : bow(lo), all = size(q); rope.p = new Float64Array(3 * n + 3); let j = 0, run = 0; for (let i = 0; i <= n; i++) { const goal = all * i / n; while (j < q.length - 2 && run + q[j].distanceTo(q[j + 1]) < goal) run += q[j].distanceTo(q[++j]); const d = q[j].distanceTo(q[j + 1]), x = q[j].clone().lerp(q[j + 1], clamp((goal - run) / d)); x.z = max(x.z, rt + 1); x.toArray(rope.p, 3 * i); } rope.old = rope.p.slice();
+  }
+  const p = rope.p, old = rope.old, arm = []; for (let q = 235; q > -331; q -= 8) { const [, , c] = section(q), k = girthScale(q, ax.g), [w, h] = section(q), m = inArm(armPoint(ax, q)); arm.push([m.x, m.y, m.z, max(w, h) * k + rt + .4 + (q > 30 ? RULE.SLEEVE * v.sleeve : 0)]); }
+  const back = F.clone().invert(), e = rt + .4, { lo, hi, side } = table, boxes = [[Mp.x, Mp.y, 52.5, 76]]; if (v.on < .05) boxes.push([at.cuff.position.x, at.cuff.position.y, RULE.W / 2, RULE.ROLL_D / 2]); const q = V(0, 0, 0);
+  const push = (x, y, z) => {
+    q.set(clamp(x, lo + 5, hi - 5), clamp(y, 5 - side, side - 5), max(z, e)); if (q.distanceTo(a) < 34 || q.distanceTo(b) < 34) return q.set(x, y, max(z, e));       // where it leaves the cuff or the plug it goes its own way
+    q.applyMatrix4(back); if (q.x > 5 - e && q.x < 330 + e && abs(q.y) < 64 + e && q.z < e) { const g = [e - q.z, q.x - 5 + e, 330 + e - q.x, q.y + 64 + e, 64 + e - q.y], j = g[0] < 30 ? 0 : g.indexOf(min(...g)); if (j === 0) q.z += g[0]; else if (j === 1) q.x -= g[1]; else if (j === 2) q.x += g[2]; else if (j === 3) q.y -= g[3]; else q.y += g[4]; } q.applyMatrix4(F);
+    let best = 0, hit = null, l = 1; for (const c of arm) { const d = hypot(q.x - c[0], q.y - c[1], q.z - c[2]); if (c[3] - d > best) { best = c[3] - d; hit = c; l = max(d, 1e-6); } } if (hit) q.set(q.x + (q.x - hit[0]) / l * best, q.y + (q.y - hit[1]) / l * best, max(e, q.z + (q.z - hit[2]) / l * best));
+    if (q.z < 90) for (const [cx, cy, w, d] of boxes) { const g = [q.x - cx + w + e, w + e - q.x + cx, q.y - cy + d + e, d + e - q.y + cy], t = min(...g); if (t > 0) { const j = g.indexOf(t); if (j === 0) q.x -= t; else if (j === 1) q.x += t; else if (j === 2) q.y -= t; else q.y += t; } } return q; };
+  const pin = () => { for (const [i, w] of pins) w.toArray(p, 3 * i); }, pull = (i, j, want, k, only) => { const x = p[3 * j] - p[3 * i], y = p[3 * j + 1] - p[3 * i + 1], z = p[3 * j + 2] - p[3 * i + 2], l = max(hypot(x, y, z), 1e-6); if (only && l > want) return; const c = (1 - want / l) * k; p[3 * i] += x * c; p[3 * i + 1] += y * c; p[3 * i + 2] += z * c; p[3 * j] -= x * c; p[3 * j + 1] -= y * c; p[3 * j + 2] -= z * c; };
+  const outOf = () => { for (let i = 0; i <= n; i++) push(p[3 * i], p[3 * i + 1], p[3 * i + 2]).toArray(p, 3 * i); for (let i = 0; i < n; i++) { const h = [0, 1, 2].map(k => (p[3 * i + k] + p[3 * i + 3 + k]) / 2), w = push(...h).toArray(); for (const k of [0, 1, 2]) { const d = w[k] - h[k]; p[3 * i + k] += d; p[3 * i + 3 + k] += d; } } };
+  const iron = w => { const c = p.slice(); for (let i = 6; i < p.length - 6; i++) p[i] += ((c[i - 3] + c[i + 3]) / 2 - c[i]) * w; };       // soft rubber: small waves go, the length stays
+  let moved = 0; for (let round = 0, rounds = first || calm ? 170 : 4; round < rounds; round++) {
+    moved = 0; for (let i = 0; i < p.length; i++) { const d = (p[i] - old[i]) * .85; old[i] = p[i]; p[i] += d; if (i % 3 === 2) p[i] -= .2; }
+    for (let it = 0; it < 14; it++) { for (const c of [0, 1]) for (let i = c; i < n; i += 2) pull(i, i + 1, seg, .5); for (const [k, t] of [[2, .992], [4, .97], [8, .89]]) for (let i = 0; i + k <= n; i++) pull(i, i + k, t * k * seg, .22, true); pin(); }
+    outOf(); pin(); for (let i = 0; i < p.length; i++) moved = max(moved, abs(p[i] - old[i]));
+  }
+  for (let k = first || calm ? 5 : 1; k > 0; k--) { for (let i = 0; i < 8; i++) { iron(.6); iron(-.63); } outOf(); pin(); }
+  rope.quiet = moved < .25 ? (rope.quiet || 0) + 1 : max(0, (rope.quiet || 0) - 1); rope.age = (rope.age || 0) + 1; if (rope.age > 200 || first || calm) rope.quiet = 99; layTube(meshes(G.tube)[0], i => V(p[3 * i], p[3 * i + 1], p[3 * i + 2]), n);
+}
+let tidying = 0;
+const slacken = async () => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (rope.p && tubeNow() > RULE.TUBE_L + 20) await tidyTube(); };       // moving the cuff on the arm can pull the tube: then it is laid again
+async function tidyTube() {       // after a thing has moved, the tube slides to where it would lie if you laid it down with care. A newer call takes over from an older one
+  const mine = ++tidying; B.redraw(); for (let i = 0, was = ''; i < 90; i++) { await new Promise(r => requestAnimationFrame(r)); if (mine !== tidying) return; const now = [at.cuff, at.plug, G.monitor].map(o => o.position.toArray().map(x => x.toFixed(1))).join(); if (now === was && i > 2) break; was = now; }       // once the parts have come to rest
+  const from = rope.p?.slice(); rope.blend = null; if (!from) return; rope.p = null; settle(); const to = rope.p.slice(), blend = rope.blend = { from, to, k: 0 }; await play(420, k => { blend.k = k; B.redraw(); }); if (rope.blend === blend) { rope.blend = null; rope.quiet = 99; } B.redraw();
+}
+function layTube(m, at, n) {       // the straight tube, laid along a row of points
+  const K = 240, pts = []; for (let i = 0; i <= n; i++) pts.push(at(i)); const c = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .5), rows = []; let side = null;
+  for (let i = 0; i <= K; i++) { const t = i / K, d = c.getTangent(t); side ??= abs(d.z) < .9 ? V(0, 0, 1) : V(1, 0, 0); side = side.clone().addScaledVector(d, -side.dot(d)).normalize(); rows.push([c.getPoint(t), side, d.clone().cross(side), d]); }
+  const { p, n: nn } = m.userData, P = m.geometry.attributes.position, Q = m.geometry.attributes.normal; for (let i = 0; i < p.length; i += 3) { const [o, y, z, x] = rows[clamp(Math.round(p[i] / RULE.TUBE_L * K), 0, K)]; for (const [k, f] of [[0, 'x'], [1, 'y'], [2, 'z']]) { P.array[i + k] = o[f] + y[f] * p[i + 1] + z[f] * p[i + 2]; Q.array[i + k] = x[f] * nn[i] + y[f] * nn[i + 1] + z[f] * nn[i + 2]; } } P.needsUpdate = Q.needsUpdate = true; m.geometry.boundingSphere = m.geometry.boundingBox = null;
+}
+
+
+stage.before.push(() => { own.visible = !B.apart; if (B.apart) return false; settle(); if (!bench.busy && !held && (s.hang && v.hang === 1 && outOfTheShade() || relay)) { relay = false; tidyTube(); } return !!rope.blend || rope.quiet <= 25; });
+
+// ---- taken apart: a second, untouched set ----
+const A = {}; {
+  const m = kit.monitor, cells = [1, 2, 3, 4].map(i => m.getObjectByName('battery_' + i)), door = m.getObjectByName('battery_door'), piece = (id, ...kids) => { const g = new THREE.Group(); g.userData.id = id; g.add(...kids); B.rig.add(g); return A[id] = g; }, copy = g => { const c = g.children[0].clone(true); meshes(c).forEach((q, i) => { const from = meshes(g)[i]; q.geometry = from.geometry.clone(); q.userData = from.userData; }); return c; };
+  m.getObjectByName('screen').material = m.getObjectByName('screen_glass').material; piece('monitor', m); piece('batteries', ...cells, door); piece('plug', kit.plug); const c = new THREE.Group(); c.matrixAutoUpdate = false; c.add(copy(G.cuff)); c.matrix.copy(rolledAt(0, 0, 90)); dressCuff(c, RULE.ROLL, 1, 0); piece('cuff', c); const t = copy(G.tube); piece('tube', t);
+  layTube(meshes(t)[0], i => { const k = i / 60, a = .5 + k * 11.2, q = 55 + 24 * k; return V(q * cos(a) * 1.05, q * sin(a), RULE.TUBE_D / 2 + 6 * k * smooth(k * 3) + .3); }, 60);
+}
+const pieces = () => { const up = table.upright, x = table.long / 2, y = table.wide / 2, m = table.mid, at_ = up ? { monitor: [-.42, .52], batteries: [.42, .55], plug: [-.5, -.05], tube: [.3, -.06], cuff: [0, -.62] } : { monitor: [-.78, .05], batteries: [-.4, .1], plug: [-.16, .1], tube: [.2, .05], cuff: [.74, .05] }; for (const k in A) B.put(A[k], m + at_[k][0] * x, at_[k][1] * y, k === 'plug' ? RULE.PLUG_D / 2 : 0); B.put(G.monitor, 0, 0, 0, 0, { hide: true }); };
+
+// ---- what can be done ----
+let life = 0, cut, cleared; const CLEARED = Symbol('cleared'), stopped = e => { if (e !== CLEARED) throw e; }, anew = () => { life++; cut?.(CLEARED); cleared = new Promise((_, no) => { cut = no; }); cleared.catch(() => {}); };       // clearing the table ends whatever is under way
+anew(); const short = () => stage.size()[1] < 560;       // a small screen, where the monitor's card already says what the screen shows
+const ABOUT = { plugged: 'monitor', unplugged: 'plug', onArm: 'cuff', snug: 'monitor', monitorOff: 'monitor', loose: 'cuff', off: 'cuff', running: 'monitor', letting: 'monitor', hanging: 'arm', resting: 'monitor' }, told = k => B.alone.on && W.cut.said[k] || W.said[k], said = k => { bench.note(told(k), k === 'snug' && (s.sleeve || s.turn || s.gap > 2) ? 'cuff' : ABOUT[k] === 'monitor' && !s.plugged ? 'plug' : ABOUT[k]); }, slide = (key, to, ms) => { const a = v[key], mine = life; return Promise.race([cleared, play(ms, k => { if (mine !== life) return; v[key] = a + (to - a) * k; if (['hang', 'girth', 'sleeve'].includes(key)) dirty.arm = true; if (!['plug', 'press'].includes(key)) dirty.cuff = true; B.redraw(); })]); }, glide = (...a) => slide(...a).then(() => true, stopped);
+const spoutAt = c => [c[0] + 80, c[1]], jackAt = m => [m[0] - 70, m[1] + RULE.JACK_Y], REACH = 590, here = q => [q.u, q.v];
+const nearTube = () => { const e = tubeEnd(), h = SPOT.cuff, d = dist(spoutAt(h), e), k = min(1, 430 / d); return [e[0] + (h[0] + 80 - e[0]) * k - 80, e[1] + (h[1] - e[1]) * k]; };       // where the cuff goes when it comes off: its first place, or nearer when the monitor has moved away
+const put = (thing, near) => { B.settle(thing, near); thing.share = table.share(here(thing)); };
+const doing = {
+  async plugIn() { await slide('plug', 1, 750); s.plugged = true; said('plugged'); await tidyTube(); },
+  async unplug() { s.plugged = false; put(s.plugAt, jackAt(here(s.monitor)).map((q, i) => q - (i ? 20 : 34))); await slide('plug', 0, 650); said('unplugged'); await tidyTube(); },
+  async putOn() { if (s.hang) await doing.rest(); Object.assign(s, { cuff: 'arm', wrap: false, slack: false, gap: 3, turn: 30 }); Object.assign(v, { wrap: 0, slack: 0, gap: 3, turn: 30 }); await slide('on', 1, 1700); said('onArm'); await tidyTube(); },
+  async wrapSnug() { s.slack = false; await Promise.all([slide('wrap', 1, 1500 * (1 - v.wrap) + 150), slide('slack', 0, 300)]); s.wrap = true; said('snug'); },
+  async wrapLoose() { s.slack = true; await Promise.all([slide('wrap', 1, 1500 * (1 - v.wrap) + 150), slide('slack', 1, 900)]); s.wrap = true; said('loose'); },
+  async tighten() { s.slack = false; await slide('slack', 0, 500); said('snug'); }, async loosen() { s.slack = true; await slide('slack', 1, 500); said('loose'); },
+  async takeOff() { if (s.hang) await doing.rest(); if (v.slack) await slide('slack', 0, 200); await slide('wrap', 0, 1000 * v.wrap); Object.assign(s, { wrap: false, slack: false, cuff: 'table' }); put(s.cuffAt, nearTube()); await slide('on', 0, 1500); said('off'); await tidyTube(); if (!s.plugged && tubeNow() > RULE.TUBE_L + 30) { put(s.plugAt, SPOT.plug); await tidyTube(); } if (bench.marks) bench.pick(null); },
+  gapTo: async n => { s.gap = clamp(n, 1, 4); await slide('gap', s.gap, 220); await slacken(); }, turnTo: async n => { s.turn = clamp(n, -90, 90); await slide('turn', s.turn, 220); await slacken(); }, sizeTo: async n => { s.size = clamp(n, 0, 2); await slide('girth', SIZES[s.size], 500); },
+  async hang() { s.hang = true; await slide('hang', 1, 1900); settle(); outOfTheShade(); said('hanging'); await tidyTube(); }, async rest() { s.hang = false; shade(); await slide('hang', 0, 1900); said('resting'); await tidyTube(); },
+  async sleeveOn() { s.sleeve = true; await slide('sleeve', 1, 700); }, async sleeveOff() { s.sleeve = false; await slide('sleeve', 0, 700); if (bench.marks) bench.pick(null); },
+  async start() { bench.calmDown(); await slide('press', 1, 90); await slide('press', 0, 130); if (s.screen !== 'off') return doing.off(); s.running = true; measure(++turnNo, !s.plugged ? 'e1Plug' : s.cuff !== 'arm' ? 'e1Off' : !s.wrap ? 'e1Open' : null); },
+  async stop() { turnNo++; s.running = false; show('off'); said('stopped'); await emptied(600); }, async off() { if (s.reading) { s.reads++; s.done = true; } s.reading = null; show('off'); said('monitorOff'); if (bench.marks) bench.pick(null); },
+  async talk() { const t = ++turnNo; await emptied(900); if (t === turnNo) fail('E4', 'e4Talk'); }
+};
+const act = Object.fromEntries(Object.entries(doing).map(([k, f]) => [k, (...a) => f(...a).catch(stopped)]));
+const clock = async (ms, set, t) => { const t0 = performance.now(); const { run } = B.alone; for (let k = 0; k < 1 && t === turnNo;) { if (B.alone.run !== run || B.alone.ending) { halt(); B.changed(); return; } k = clamp((performance.now() - t0) / ms); set(k); B.redraw(); await new Promise(r => setTimeout(r, calm ? 120 : 24)); } };       // by the clock, and with reduced motion too, because the wait is part of the measurement. "I've finished" ends it at once: a run is judged by how things stood when that was pressed, and nothing of it lands in what comes after
+const halt = () => { if (s.running) { turnNo++; s.running = false; v.air = 0; dirty.cuff = true; show('off'); hush(); } };
+const hush = () => { for (const k of ['cuffPump', 'cuffRelease']) B.sound(k, { on: false }); }, heard = async (name, t, done) => { B.sound(name, { on: true }); await done; if (t === turnNo) B.sound(name, { on: false }); }, emptied = ms => { hush(); if (v.air) B.sound('cuffRelease', { seconds: ms / 1000 }); return slide('air', 0, ms); };       // the pump for as long as the cuff fills, and the air for as long as it goes out, however the measurement ends: what ends it early also ends its sound, and the old one leaves alone what is heard after it
+const finish = () => { s.running = false; if (B.alone.on && s.screen === 'error') { if (bench.picked === 'monitor') bench.refresh(); } else B.apart || bench.pick('monitor'); B.changed(); };       // in a run its card does not open by itself on an error, or its button would name the next step
+function fail(code, why) { show('error', code); finish(); bench.clear();
+  if (B.alone.on) { bench.caution(why, W.what[why], W.wrong[why], 'monitor'); if (code === 'E1') bench.note(W.run.notYet, 'monitor', true); return; }       // a run keeps the caution for the end, under a name of its own
+  bench.caution('reading', W.what[why], W.wrong[why], 'monitor'); }
+async function measure(t, bad) {       // runs on whatever else you do
+  const top = 160, air = (to, p0, p1, heart) => { const a = v.air, full = s.slack ? .6 : 1; return k => { v.air = a + (to * full - a) * smooth(k); dirty.cuff = true; const beat = heart && Math.floor(performance.now() / 430) % 2, n = Math.round((p0 + (p1 - p0) * k) / 2) * 2; if (s.beat !== beat || s.count !== n || s.screen !== 'count') { s.beat = beat; s.count = n; show('count', n, beat); } }; };       // 160: the booklet says 30 to 40 above the pressure you expect
+  if (bad) { await clock(1500, air(0, 0, 0), t); if (t === turnNo) fail('E1', bad); return; }
+  if (short() && bench.picked === 'monitor') { const typed = bench.bubble.contains(document.activeElement); bench.pick(null); if (typed) bench.hot.get('monitor')?.focus({ preventScroll: true }); }       // on a short screen its card would hide the cuff filling; a tap on the monitor brings it back
+  said('running'); await heard('cuffPump', t, clock(3400, air(1, 0, top), t)); if (t !== turnNo) return; said('letting'); await heard('cuffRelease', t, clock(4600, air(0, top, 50, true), t)); if (t !== turnNo) return;
+  const g = SIZES[s.size], n = { n: g / 10 }, off = [g > RANGE[1] && 'small', g < RANGE[0] && 'large', s.hang && 'hang', s.slack && 'loose', s.sleeve && 'sleeve', s.gap > 2 && 'gap', s.turn !== 0 && 'turn'].filter(Boolean), unsure = off.filter(k => ['gap', 'turn'].includes(k)), sure = off.filter(k => !unsure.includes(k)), [y, d, p] = s.reading = READINGS[off.length ? max(0, goes - 1) % READINGS.length : goes++ % READINGS.length];       // a mistake keeps the number of the last good reading
+  show('result', [y, d, p], s.slack ? 'loose' : 'ok'); s.got = true; finish();
+  if (B.alone.on) { for (const k of off) bench.caution(k, W.what[k], fill(W.wrong[k], n), 'monitor'); bench.note(short() ? '' : fill(W.said.result, { s: y, d, p }), 'monitor'); return; }       // each by itself, under its own name
+  if (!off.length) { bench.note(short() ? W.said.again : `${fill(W.said.result, { s: y, d, p })} ${W.said.again}`, 'monitor'); return; }
+  const full = k => `${off.length > 1 ? W.what[k] + '. ' : ''}${fill(W.wrong[k], n)}`;
+  bench.clear(); bench.caution('reading', off.length > 1 ? W.what.many : W.what[off[0]], [...unsure.map(full), ...sure.map(full), off.some(k => ['small', 'large', 'hang'].includes(k)) && W.wrong.sameNumber].filter(Boolean).join(' '), 'monitor');
+}
+
+// ---- the cards ----
+const go = (k, why) => ({ key: k, label: W.do[k], run: act[k], why: why || (s.running && !['stop', 'talk'].includes(k) ? W.why.stopFirst : null) });
+const fingers = () => s.gap === 1 ? W.set.gapOne : fill(W.set.gapValue, { n: s.gap }), turned = () => (s.turn ? W.set.turnOff : W.set.turnOn).toLowerCase();
+function step(k) {       // a setting with minus and plus
+  const [val, less, more, a, b, set, now] = { gap: () => [fingers(), s.gap > 1, s.gap < 4, W.do.lower, W.do.higher, act.gapTo, s.gap], turn: () => [s.turn ? W.set.turnOff : W.set.turnOn, s.turn > -90, s.turn < 90, W.do.turnOne, W.do.turnOther, q => act.turnTo(s.turn + (q - s.turn) * 30), s.turn], size: () => [fill(W.set.sizeValue, { n: SIZES[s.size] / 10 }), s.size > 0, s.size < 2, W.do.thinner, W.do.thicker, act.sizeTo, s.size] }[k](), row = el('div', null, { className: 'step' });
+  const mk = (t, by, on, say) => { const q = el('button', t, { type: 'button', disabled: !on, onclick: () => bench.run({ run: () => set(now + by), why: s.running ? W.why.stopFirst : null }, true) }); q.dataset.key = k + by; q.setAttribute('aria-label', say); return q; }; row.append(el('span', W.set[k]), mk('\u2212', -1, less, a), el('b', val), mk('+', 1, more, b)); return row;
+}
+function describe(full) {
+  const id = full.replace('part:', ''), card = { ...W.parts[id], ...B.alone.on && id in W.cut.jobs && { job: W.cut.jobs[id] }, actions: [] }; if (B.apart) return card;
+  if (id === 'monitor') { const says = s.running ? W.info.running : s.reading ? fill(W.info.result, { s: s.reading[0], d: s.reading[1], p: s.reading[2] }) : s.screen === 'off' ? card.job : '', view = el('div', null, { className: 'view' }); card.job = ''; copy = el('canvas', null, { width: face.width, height: face.height }); copy.setAttribute('aria-hidden', 'true'); mirror(); view.append(copy, el('p', says, { className: s.screen === 'off' ? '' : 'info' })); card.extra = [view]; card.actions = s.running ? [go('stop'), go('talk')] : s.screen !== 'off' ? [go('off')] : s.plugged ? [go('start'), go('unplug')] : [go('plugIn'), go('start')]; }
+  if (id === 'plug' || id === 'tube') card.actions = [go(s.plugged ? 'unplug' : 'plugIn')];
+  if (id === 'cuff') { card.actions = s.cuff === 'table' ? [go('putOn')] : !s.wrap ? [go('wrapSnug'), go('wrapLoose'), go('takeOff')] : [go(s.slack ? 'tighten' : 'loosen'), go('takeOff')]; if (s.cuff === 'arm') { card.job = ''; card.extra = [step('turn'), step('gap')]; } }
+  if (id === 'arm') { const on = s.cuff === 'arm'; card.actions = [go(s.hang ? 'rest' : 'hang', on && !s.wrap ? W.why.wrapFirst : null), go(s.sleeve ? 'sleeveOff' : 'sleeveOn', on ? W.why.cuffOffFirst : null)]; card.extra = [step('size')]; if (B.alone.on) { card.actions.pop(); card.extra = []; } }       // a run has no sleeve and no other arm: they are settings, and no mistake a student makes
+  return card;
+}
+
+// ---- hands ----
+const leash = (thing, own_, from, base) => ({ move: (x, y) => { held = thing; base.move(x, y); const [a, b] = own_(here(thing)), d = dist([a, b], from()); if (d > REACH) { const k = 1 - REACH / d; thing.u -= (a - from()[0]) * k; thing.v -= (b - from()[1]) * k; } }, drop: () => { held = null; base.drop(); } });       // only as far as its tube lets it
+const cuffEnd = () => s.cuff === 'arm' ? lastEnd : spoutAt(here(s.cuffAt)), tubeEnd = () => s.plugged ? jackAt(here(s.monitor)) : here(s.plugAt), settled = async thing => { put(thing, here(thing)); await tidyTube(); B.changed(); };
+const upperArm = () => { const q = inArm(armPoint(axNow, 108)); return [q.x, q.y]; };
+const sent = (from, to, target) => { const a = [to[0] - from[0], to[1] - from[1]], b = [target[0] - from[0], target[1] - from[1]], n = hypot(...a), m = hypot(...b) || 1; return n > table.px(16) && n < table.px(80) && (a[0] * b[0] + a[1] * b[1]) / n / m > .87; };       // a short swipe straight at the place a thing belongs sends it there
+const cuffWays = () => { const { c } = cuffAxes(axNow), dir = d => { const p = inArm(c), q = inArm(c.clone().addScaledVector(d, 50)); return [(q.x - p.x) / 50, (q.y - p.y) / 50]; }; return [dir(axNow.along), dir(axNow.inner.clone().negate())]; };       // along the arm, and round it
+const onArm = q => [20, 50, 80, 110, 140, 170, 200].some(k => dist(q, ground(inArm(armPoint(axNow, k)))) < 52), onMonitor = ([x, y]) => abs(x - s.monitor.u) < 56 && abs(y - s.monitor.v) < 78;
+function grab({ id, point }) {
+  const from0 = point ? ground(point) : [1e9, 1e9]; let tip = from0; const led = g => ({ ...g, move: (x, y) => { tip = [from0[0] + x, from0[1] + y]; g.move(x, y); } }), there = ok => B.alone.on && ok(tip), no = () => { if (B.alone.on) bench.note(W.run.notYet, id, true); return null; };       // tip: where the finger is on the table. In a run a part also goes on when the finger is on its place, wherever the part was held; and what will not go says so
+  if (s.running) return id === 'heart' ? {} : { free: () => { bench.note(W.why.stopFirst, null, true); return null; } };
+  if (id === 'monitor') return { free: () => { const c = B.carry(s.monitor, FOOT.monitor, [G.monitor], () => settled(s.monitor)); return s.plugged ? leash(s.monitor, jackAt, cuffEnd, c) : c; } };
+  if (id === 'plug' || id === 'tube' && !s.plugged) return { free: () => { const loose = !s.plugged; if (s.plugged) { s.plugged = false; v.plug = 0; [s.plugAt.u, s.plugAt.v] = jackAt(here(s.monitor)); } const from = here(s.plugAt); return led(leash(s.plugAt, q => q, cuffEnd, B.carry(s.plugAt, FOOT.plug, [at.plug], () => { const [x, y] = here(s.plugAt); abs(x - s.monitor.u + 20) < 90 && abs(y - s.monitor.v) < 85 || there(onMonitor) || loose && sent(from, [x, y], jackAt(here(s.monitor))) ? B.attempt(null, act.plugIn) : settled(s.plugAt).then(() => said('unplugged')); }))); } };
+  if (id === 'tube') return B.alone.on ? { free: no } : {};
+  if (id === 'cuff' && s.cuff === 'table') return { free: () => { const from = here(s.cuffAt); return led(leash(s.cuffAt, spoutAt, tubeEnd, B.carry(s.cuffAt, FOOT.cuff, [at.cuff], () => { const x = here(s.cuffAt), c = [20, 80, 140, 200].map(q => inArm(armPoint(axNow, q))); min(...c.map(q => dist(x, [q.x, q.y]))) < 85 || there(onArm) || sent(from, x, upperArm()) ? B.attempt(null, act.putOn) : settled(s.cuffAt); }))); } };
+  if (id === 'cuff') return { free: (du, dv) => {       // along the arm it slides, round the arm it turns; an open cuff whose mark is right, or that is pulled the other way, wraps
+    const [a, b] = cuffWays(), un = q => hypot(...q) || 1, on = q => (du * q[0] + dv * q[1]) / un(q), along = abs(on(a)) >= abs(on(b)), d = along ? a : b, k = d[0] ** 2 + d[1] ** 2; B.hold([]);
+    if (s.wrap && s.slack && !along && !(s.turn && on(b) * s.turn < 0)) { const from = v.slack; return { move: (x, y) => { v.slack = clamp(from - hypot(x, y) / table.px(60)); dirty.cuff = true; B.redraw(); }, drop: () => { B.letGo(); v.slack < .7 ? B.attempt(null, act.tighten) : glide('slack', 1, 200).then(B.changed); } }; }       // a loose cuff is pulled tight the same way
+    if (!s.wrap && !along && !(s.turn && on(b) * s.turn < 0)) { const from = v.wrap; return { move: (x, y) => { v.wrap = clamp(from + hypot(x, y) / table.px(80)); dirty.cuff = true; B.redraw(); }, drop: () => { B.letGo(); v.wrap > .3 ? B.attempt(null, act.wrapSnug) : glide('wrap', 0, 250).then(B.changed); } }; }
+    const stay = table.px(76) / (BASE * v.girth / 300) * 180 / PI, catchAt0 = q => s.turn && q * s.turn < 0 ? Math.sign(q) * max(0, abs(q) - stay) : q, catchAt2 = q => s.gap > 2 && q < 2 ? 2 - max(0, 2 - q - table.px(76) / RULE.FINGER) : q;       // it stops with the mark on the line, or two fingers above the elbow, and a further pull takes it past
+    return { move: (x, y) => { const mm = (x * d[0] + y * d[1]) / k; if (along) v.gap = clamp(catchAt2(s.gap + mm / RULE.FINGER), 1, 4); else v.turn = clamp(catchAt0(s.turn + mm / (BASE * v.girth / 300) * 180 / PI), -90, 90); dirty.cuff = true; B.redraw(); }, drop: async () => { B.letGo(); s.gap = Math.round(v.gap); s.turn = Math.round(v.turn / 30) * 30; if (!(await Promise.all([glide('gap', s.gap, 150), glide('turn', s.turn, 150)])).every(Boolean)) return; bench.note(along ? `${W.set.gap}: ${fingers()}.` : `${W.set.turn}: ${turned()}.`, 'cuff'); B.changed(); slacken(); } }; } };
+  if (id === 'arm') return { free: (du, dv) => { if (abs(dv) < abs(du) || dv < 0 === s.hang) return no(); const why = s.cuff === 'arm' && !s.wrap ? W.why.wrapFirst : null; B.hold([]); return { move() {}, drop: () => { B.letGo(); B.attempt(why, s.hang ? act.rest : act.hang); } }; } };
+  return {};
+}
+
+// ---- touch marks: what comes next, one or two at a time, and where a dragged part can go ----
+const startSpot = () => new THREE.Box3().setFromObject(startKey).getCenter(V(0, 0, 0));
+function marks() {
+  if (B.alone.on) return [];       // none in a run: they would not be drawn, yet a swipe along one would still do its step
+  const l = [], add = (id, sign, key, at, to) => l.push({ id, sign, key, at, to }), way = (a, b) => [b[0] - a[0], b[1] - a[1]], arm = q => ground(inArm(armPoint(axNow, q))); if (s.running) return l;
+  const button = key => { const [x, y] = ground(startSpot()); add('monitor', 'tap', key, [x, min(y - 3, glassAt()[2] - table.px(21))]); };       // clear of the numbers, and still on the button
+  if (s.screen !== 'off') { button('off'); return l; }
+  if (!s.plugged) add('plug', 'swipe', 'plugIn', here(s.plugAt), way(here(s.plugAt), jackAt(here(s.monitor)))); if (s.sleeve) { s.cuff === 'arm' ? add('cuff', 'tap', 'takeOff', ground(inArm(armPoint(axNow, v.gap * RULE.FINGER + 72, 0, 1)))) : add('arm', 'tap', 'sleeveOff', arm(108)); return l; } if (s.cuff === 'table') { const c = here(s.cuffAt); add('cuff', 'swipe', 'putOn', [c[0], c[1] - 14], way(c, upperArm())); return l; }
+  const [a, b] = cuffWays(), mid = ground(inArm(armPoint(axNow, v.gap * RULE.FINGER + 85, 0, 1)));
+  if (s.gap > 2) add('cuff', 'swipe', 'gap', mid, a.map(q => -q)); else if (s.turn) add('cuff', 'swipe', 'turn', mid, b.map(q => -Math.sign(s.turn) * q));
+  else if (!s.wrap) { const ends = flap.map(q => ground(q.clone().applyMatrix4(frameNow))), e = ends.find(q => q[1] < table.side - table.px(24) && q[0] > table.lo + table.px(20) && q[0] < table.hi - table.px(20)) || ends[3], k = Math.sign((mid[0] - e[0]) * b[0] + (mid[1] - e[1]) * b[1]) || 1; add('cuff', 'swipe', 'wrapSnug', e, b.map(q => k * q)); } else if (s.slack) add('cuff', 'swipe', 'tighten', mid, b); else if (s.hang) add('arm', 'swipe', 'rest', arm(-200), [0, 1]); else if (s.plugged) { button('start'); if (s.reads) add('arm', 'swipe', 'hang', arm(-150), [0, -1]); } return l;
+}
+const crowded = () => (startSpot().y - 3 - G.monitor.position.y + 84) * table.k < 40 && !!bench.marks && marks().some(m => m.id === 'monitor');       // on a small screen the mark on START/STOP needs the ground where the monitor's name stands
+const takes = id => s.running ? [] : (id === 'plug' || id === 'tube') && !s.plugged ? ['monitor'] : id === 'cuff' && s.cuff === 'table' ? [ground(inArm(armPoint(axNow, 108)))] : [];
+const glassAt = () => { const b = new THREE.Box3().setFromObject(screenMesh), [x0, y0] = ground(b.min), [x1, y1] = ground(b.max); return [min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)]; };
+
+// ---- the tour: the next step, worked out from how the table stands ----
+let from = ''; const stand = () => [s.plugged, s.cuff, s.gap, s.turn, s.wrap, s.slack, s.sleeve, s.hang, s.screen].join();       // how things stood when the tour began
+function next() {
+  const q = (id, part, phase, run, key = id) => ({ id, part, key, phase, run, ...W.steps[id], ...B.alone.on && W.run.why[id] && { why: W.run.why[id] } });
+  if (B.alone.on) { if (s.got) return null; s.ready = true; }       // the task is one reading, and getting ready for it is on the end list
+  if (s.screen === 'error') return q('off', 'monitor', 3, act.off); if (s.running) return q('start', 'monitor', 3, async () => { if (B.app) await new Promise(r => setTimeout(r, 250)); });       // Next cannot hurry a measurement; in the app each press waits a moment
+   if (s.screen === 'result') return q('read', 'monitor', 3, act.off, 'off'); if (s.done) return null;
+  if (!s.ready && stand() === from) { s.ready = true; const then = next(); s.ready = false; return q('before', then.part, 0, async () => { s.ready = true; }, then.key); } s.ready = true;       // its mark is the next step's: a student who starts straight away is not held up
+  if (!s.plugged) return q('plugIn', 'plug', 1, act.plugIn); if (s.sleeve) return s.cuff === 'arm' ? q('sleeve', 'cuff', 2, act.takeOff, 'takeOff') : q('sleeve', 'arm', 2, act.sleeveOff, 'sleeveOff'); if (s.cuff !== 'arm') return q('putOn', 'cuff', 2, act.putOn);
+  if (s.gap > 2) return q('gap', 'cuff', 2, () => act.gapTo(2)); if (s.turn) return q('turn', 'cuff', 2, () => act.turnTo(0)); if (!s.wrap || s.slack) return q('wrap', 'cuff', 2, act.wrapSnug, s.wrap ? 'tighten' : 'wrapSnug'); if (s.hang) return q('rest', 'arm', 3, act.rest); return q('start', 'monitor', 3, act.start);
+}
+
+// What the hanging arm hides, seen from above: the drawn arm and cuff in slices, each as ground on the table. Nothing loose may lie there.
+const ground = q => { const high = stage.size()[1] / 2 / Math.tan(rad(stage.cam.fov / 2)) / table.k, mid = stage.whole, k = high / (high - q.z); return [mid.x + (q.x - mid.x) * k, mid.y + (q.y - mid.y) * k]; };       // the place on the table that a raised point is seen over
+let hidden = [], hiddenFor = '', held = null;
+function shade() {
+  if (!s.hang || v.hang < 1 || B.apart) { hidden = []; hiddenFor = ''; return false; }
+  const key = [table.k, table.long, table.wide, s.size, s.cuff, s.gap, s.wrap, s.sleeve, ...SPOT.arm, sag].join(); if (key === hiddenFor) return true; hiddenFor = key;
+  const rows = new Map(), q = V(0, 0, 0), rim = table.px(12);
+  for (const m of [...meshes(G.arm), ...(s.cuff === 'arm' ? meshes(G.cuff) : [])]) { m.updateWorldMatrix(true, false); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { q.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); const [x, y] = ground(q), n = Math.floor(y / 30), r = rows.get(n) || [1e9, -1e9]; rows.set(n, [min(r[0], x), max(r[1], x)]); } }
+  hidden = [...rows].map(([n, [a, b]]) => [a - rim, b + rim, n * 30 - rim, n * 30 + 30 + rim]); return true;
+}
+function outOfTheShade() {       // whatever the arm came down over moves to the nearest free place; true when something moved
+  if (held || !shade()) return false; let any = false;
+  const under = (it, f) => hidden.some(h => it.u + f[0] < h[1] && it.u + f[1] > h[0] && it.v + f[2] < h[3] && it.v + f[3] > h[2]);
+  const shift = (it, f) => { if (!under(it, f)) return; const [a, b] = here(it); put(it, [a, b]); if (dist([a, b], here(it)) > 1) any = true; };
+  shift(s.monitor, [-8, 8, -8, 8]); if (s.cuff === 'table') shift(s.cuffAt, FOOT.cuff); if (!s.plugged) shift(s.plugAt, FOOT.plug); return any;
+}
+const armLies = () => { const [x, y] = SPOT.arm; return table.upright ? [[x - 150, x + 20, y - 230, y + 165], [x - 20, x + 250, y - 345, y + 60], ...hidden] : [[x - 225, x + 480, y - 145, y + 115], ...hidden]; };
+const reset = () => { hush(); turnNo++; tidying++; anew(); relay = true; const w = k => ({ u: SPOT[k][0], v: SPOT[k][1] }); s = { plugged: false, cuff: 'table', wrap: false, slack: false, gap: 3, turn: 30, size: 1, hang: false, sleeve: false, running: false, screen: 'off', reading: null, reads: 0, done: false, got: false, monitor: w('monitor'), cuffAt: w('cuff'), plugAt: w('plug') }; Object.assign(v, { on: 0, wrap: 0, slack: 0, gap: 3, turn: 30, girth: 300, hang: 0, sleeve: 0, air: 0, plug: 0, press: 0 }); dirty.arm = dirty.cuff = true; rope.p = rope.blend = null; show('off'); };
+// ---- "Try it without help": what counts, and why, is in the private device notes ----
+// The bench just before a step, for "Show me this step"
+const BEFORE = [['plugIn', { plugged: true }, { plug: 1 }], ['putOn', { cuff: 'arm' }, { on: 1 }], ['place', { gap: 2, turn: 0 }, { gap: 2, turn: 0 }], ['wrap', { wrap: true }, { wrap: 1 }], ['rest', {}, {}]];
+const before = id => () => { s.ready = true; for (const [k, how, drawn] of BEFORE) { if (k === id) break; Object.assign(s, how); Object.assign(v, drawn); } if (id === 'rest') s.hang = !!(v.hang = 1); dirty.arm = dirty.cuff = true; };
+const counts = (id, tour, missed, q = W.steps[id]) => ({ id, tour, do: q.do, why: W.run.why[id] || q.why, missed: () => !s.got && missed(), before: before(id) });       // once a reading has come up, only its yellow notes say what was wrong with it
+const SAYS = [...['plugged', 'unplugged', 'loose', 'off', 'stopped', 'monitorOff', 'resting', 'hanging', 'result'].map(k => W.said[k].split('{')[0]), ...Object.values(W.cut.said)];       // the notes a run shows, by how they begin
+// For the tests: a button on a part's card, with the card open as a student has it; a wait for the page's own clock; and a real drag (B.finger in learning.js) from a place on a part, by so many px
+const frame = () => new Promise(requestAnimationFrame), until = async ok => { while (!ok()) await frame(); }, over = () => until(() => !s.running), note = () => document.querySelector('.note')?.textContent || '', must = (what, ok) => () => { if (!ok()) throw new Error(`${what}. It says: ${note()}`); };
+const tap = (id, key) => async () => { bench.pick(id); const a = describe(id).actions.find(q => q.key === key); if (!a) throw new Error(`the card of ${id} has no ${key}`); await bench.run(a, false, id); if (bench.picked && bench.picked !== id) throw new Error(`${key}: the card of ${bench.picked} opened by itself`); }, set = key => async () => { bench.pick('cuff'); const q = bench.bubble.querySelector(`[data-key="${key}"]`); if (!q || q.disabled) throw new Error(`the cuff's card has no ${key}`); q.click(); await until(() => !bench.busy); };
+const drag = (id, at, way) => () => { bench.pick(null); return B.finger(id, () => stage.spot(at()), way ? [() => way()] : []); }, mm = ([x, y]) => [x * stage.scale(), -y * stage.scale()], along = (q, n) => { const [x, y] = q(), l = hypot(x, y); return [x / l * n, -y / l * n]; }, to = (a, b) => mm([b[0] - a[0], b[1] - a[1]]);
+const onCuff = () => inArm(armPoint(axNow, v.gap * RULE.FINGER + 72, 0, 1)), plugMid = () => new THREE.Box3().setFromObject(G.plug).getCenter(V(0, 0, 0)), cuffMid = () => at.cuff.position.clone().setZ(60), onTube = () => { const b = stage.canvas.getBoundingClientRect(); for (let i = 20; i < 50; i++) { const q = V(rope.p[3 * i], rope.p[3 * i + 1], rope.p[3 * i + 2]), [x, y] = stage.spot(q); if (stage.hit(x + b.left, y + b.top)?.id === 'tube') return q; } throw new Error('no place on the tube is free'); }, onForearm = () => { const b = stage.canvas.getBoundingClientRect(); for (let k = -60; k > -260; k -= 10) { const q = inArm(armPoint(axNow, k)), [x, y] = stage.spot(q); if (stage.hit(x + b.left, y + b.top)?.id === 'arm') return q; } throw new Error('no place on the forearm is free'); };
+const HOLD = 60, edge = () => { const mids = [20, 80, 140, 200].map(q => inArm(armPoint(axNow, q))); let best = null; for (const k of [50, 80, 110, 140, 170]) { const m = ground(inArm(armPoint(axNow, k))); for (let a = 0; a < 2 * PI; a += .2) { const f = [m[0] + 46 * cos(a), m[1] + 46 * sin(a)], c = [f[0] - HOLD, f[1]], d = min(...mids.map(q => dist(c, [q.x, q.y]))); if (!best || d > best.d) best = { d, c }; } } return best; };       // the cuff held by its right end, with the finger just on the arm and the cuff's own middle beside it
+const RUN = { plugIn: tap('plug', 'plugIn'), unplug: tap('plug', 'unplug'), putOn: tap('cuff', 'putOn'), wrapSnug: tap('cuff', 'wrapSnug'), wrapLoose: tap('cuff', 'wrapLoose'), tighten: tap('cuff', 'tighten'), takeOff: tap('cuff', 'takeOff'), hang: tap('arm', 'hang'), rest: tap('arm', 'rest'), startOnly: tap('monitor', 'start'), stop: tap('monitor', 'stop'), talk: tap('monitor', 'talk'), off: tap('monitor', 'off'), gap: set('gap-1'), gapOne: set('gap-1'), turn: set('turn-1') };
+
+B.start({
+  spots, lay, pieces, describe, grab, next, marks, takes, read: () => B.apart ? [] : [glassAt()], begin: () => { if (s.done) { bench.calmDown(); reset(); } if (s.screen === 'result') { s.reading = null; show('off'); bench.calmDown(); } s.done = s.ready = false; from = stand(); if (s.size !== 1) { s.size = 1; glide('girth', SIZES[1], 500); } },       // the arm goes back to the size that fits: no step of the tour puts it right
+  reset,
+  alone: {
+    task: W.run.task, given: () => s.got, shows: text => SAYS.some(k => text.startsWith(k)),
+    steps: [
+      counts('plugIn', 'plugIn', () => !s.plugged),
+      counts('putOn', 'putOn', () => s.cuff !== 'arm'),
+      counts('place', ['gap', 'turn'], () => s.cuff !== 'arm' || s.gap > 2 || !!s.turn, { do: `${W.steps.gap.do} ${W.steps.turn.do}`, why: W.steps.turn.why }),
+      counts('wrap', 'wrap', () => s.cuff !== 'arm' || !s.wrap || s.slack),
+      counts('rest', 'rest', () => s.hang),
+      counts('start', 'start', () => true)
+    ],
+    slips: { e1Plug: 'plugIn', e1Off: 'putOn', gap: 'place', turn: 'place', e1Open: 'wrap', loose: 'wrap', hang: 'rest', e4Talk: 'start' }, tries: {},
+    afterHeading: W.run.after, after: [W.steps.before],
+    act: {
+      ...RUN, start: async () => { await RUN.startOnly(); await over(); }, startByHand: async () => { await drag('monitor', startSpot)(); await until(() => s.running); await over(); },
+      plugByHand: drag('plug', plugMid, () => to(here(s.plugAt), jackAt(here(s.monitor)))), cuffByHand: drag('cuff', cuffMid, () => to(here(s.cuffAt), upperArm())), cuffByEdge: async () => { const { d, c } = edge(); if (d < 86) throw new Error(`the cuff itself is on the arm: ${d}`); await drag('cuff', () => cuffMid().add(V(HOLD, 0, 0)), () => to(here(s.cuffAt), c))(); if (s.cuff !== 'arm') throw new Error('the cuff did not go on'); },
+      gapByHand: drag('cuff', onCuff, () => along(() => cuffWays()[0], -45)), turnByHand: drag('cuff', onCuff, () => along(() => cuffWays()[1], -45 * Math.sign(s.turn))), wrapByHand: drag('cuff', onCuff, () => along(() => cuffWays()[1], 70)), armDown: drag('arm', onForearm, () => [0, 60]), hangByHand: drag('arm', onForearm, () => [12, 60]), restByHand: drag('arm', onForearm, () => [-12, -60]), armAcross: drag('arm', onForearm, () => [60, 20]), pullTube: drag('tube', onTube, () => [20, 30]),
+      moveMonitor: drag('monitor', () => G.monitor.position.clone().add(V(0, 55, 40)), () => [14, 10]), movePlug: drag('plug', plugMid, () => [-12, 12]), moveCuff: drag('cuff', cuffMid, () => [10, 14]),
+      sixSeconds: () => new Promise(q => setTimeout(q, 6000)), untilLetting: () => until(() => note() === told('letting') || !s.running), untilDone: over, shut: () => bench.pick(null), noCard: must('a card opened by itself', () => !bench.picked), tidy: () => document.querySelector('#tidy').click(), finishTidy: async () => { B.alone.done.click(); document.querySelector('#tidy').click(); await until(() => !B.alone.ending); }, help: () => B.alone.stuck(),
+      refused: must('nothing is refused', () => note() === W.run.notYet), silent: must('something is said', () => !note()), reading: must('the reading is not told', () => /^The screen shows \d+ over \d+, pulse \d+\. This is an example\.$/.test(note()) && bench.picked === 'monitor'), saysDone: must('it does not say that nothing is left', () => /^Press I've finished/.test(document.querySelector('.strip .run .why').textContent)),
+      ...Object.fromEntries(['plugged', 'onArm', 'snug', 'running', 'letting'].map(k => [`says ${k}`, must(`it does not say ${told(k)}`, () => note() === told(k))])),
+      cards: () => { for (const id of ['monitor', 'plug', 'tube', 'cuff', 'arm', 'heart']) { bench.pick(id); const got = bench.bubble.textContent, bad = got.match(/bare upper arm|Joins the tube|level with it|to begin|leeve|Arm size|cannot slip|do not talk/); if (!got || bad) throw new Error(`the card of ${id} says ${bad || 'nothing'}`); } bench.pick(null); }
+    }
+  },
+  nodes: id => B.apart ? [A[id.replace('part:', '')]] : id === 'tube' ? [G.tube] : id === 'arm' ? [G.arm] : [G[id]],
+  parts: () => (B.apart ? ['monitor', 'batteries', 'plug', 'tube', 'cuff'] : ['monitor', 'plug', 'tube', 'cuff', 'arm', 'heart']).map(k => [B.apart ? `part:${k}` : k, W.parts[k].name]),
+  tapped: hit => { if (B.apart) return `part:${hit.id}`; if (hit.id === 'monitor' && (/^(key_start|start_words)/.test(hit.mesh.name) || hit.point.distanceTo(startSpot()) < table.px(13))) setTimeout(() => bench.busy || B.attempt(null, s.running ? act.stop : act.start)); return hit.id; },
+  loose: () => [{ it: s.monitor, foot: FOOT.monitor, home: SPOT.monitor, words: WORDS.monitor }, ...(s.cuff === 'table' ? [{ it: s.cuffAt, foot: FOOT.cuff, home: SPOT.cuff, words: WORDS.cuff }] : []), ...(s.plugged ? [] : [{ it: s.plugAt, foot: FOOT.plug, home: SPOT.plug, words: WORDS.plug }])],
+  ground: armLies, stop: () => { hush(); halt(); }, keep: id => id === 'monitor' ? ['cuff'] : id === 'arm' ? ['cuff', 'heart'] : ['arm'],
+  labels: () => B.apart ? Object.entries(A).map(([k, g]) => ({ id: k, text: W.parts[k].name, at: [g.position.x, g.position.y - { monitor: 84, batteries: 44, plug: 24, tube: 88, cuff: 52 }[k]], side: [0, 1] })) : [...(crowded() ? [] : [['monitor', G.monitor.position, -84]]), ...(s.cuff === 'table' ? [['cuff', at.cuff.position, -52]] : []), ...(s.plugged ? [] : [['plug', at.plug.position, max(26, table.px(20))]])].map(([k, p, dy]) => ({ id: k, text: W.groups[k], at: [p.x, p.y + dy], side: [0, dy < 0 ? 1 : -1] })).concat([{ id: 'heart', text: W.groups.heart, at: [G.heart.matrix.elements[12], G.heart.matrix.elements[13] - 20], side: [0, 1] }]),
+  hint: () => [0, table.upright ? max(SPOT.monitor[1] + 105, SPOT.cuff[1] + 76) : -table.side + 20], colours: [{ name: 'Cuff colour', value: '#252729', paint: [cloth] }]
+});
+Object.assign(window, { __state: () => ({ ...s, v: { ...v }, busy: bench.busy, picked: bench.picked, k: table.k, tube: rope.p && tubeNow() }), __at: k => { const p = k === 'start' ? new THREE.Box3().setFromObject(startKey).getCenter(V(0, 0, 0)) : k === 'upper' ? inArm(armPoint(axNow, 100)) : k === 'arm' ? inArm(armPoint(axNow, -110)) : k === 'plug' ? new THREE.Box3().setFromObject(G.plug).getCenter(V(0, 0, 0)) : k === 'cuff' && s.cuff === 'arm' ? inArm(armPoint(axNow, v.gap * RULE.FINGER + 72)) : k === 'cuff' ? at.cuff.position.clone() : G.monitor.position.clone(), b = stage.canvas.getBoundingClientRect(), [x, y] = stage.spot(p); if (k === 'arm') for (const dx of [0, 10, -10, 16, -16]) if (stage.hit(x + dx + b.left, y + b.top, 0)?.id === 'arm') return [x + dx + b.left, y + b.top]; return [x + b.left, y + b.top]; }, __line: () => { const cv = stage.canvas, box = new THREE.Box3(), px = q => stage.spot(q)[1]; let top = 1e9; for (const m of meshes(G.cuff)) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 7) top = min(top, px(V(a.getX(i), a.getY(i), a.getZ(i)).applyMatrix4(m.matrixWorld))); } const h = G.heart.getWorldPosition(V(0, 0, 0)); return { cuff: top, line: px(h), gap: top - px(h) }; }, __seen: () => { const b = stage.canvas.getBoundingClientRect(); let on = 0, all = 0; for (const m of meshes(G.plug)) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += max(1, Math.floor(a.count / 60))) { const [x, y] = stage.spot(V(a.getX(i), a.getY(i), a.getZ(i)).applyMatrix4(m.matrixWorld)), h = stage.hit(x + b.left, y + b.top, 0); all++; if (!h || ['plug', 'tube'].includes(h.id)) on++; } } return on / all; }, __screenBox: () => { const b = stage.canvas.getBoundingClientRect(), box = (g, only) => { const r = { left: 1e9, top: 1e9, right: -1e9, bottom: -1e9 }; for (const m of only ? [g] : meshes(g)) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const [x, y] = stage.spot(V(a.getX(i), a.getY(i), a.getZ(i)).applyMatrix4(m.matrixWorld)); r.left = min(r.left, x + b.left); r.right = max(r.right, x + b.left); r.top = min(r.top, y + b.top); r.bottom = max(r.bottom, y + b.top); } } return r; }; return { all: box(G.monitor), glass: box(screenMesh, true) }; }, __curve: curve, __bare: (x, y) => stage.hit(x, y, 24) });       // for tests: how things stand, and where they are on the screen
+</script>
+</html>

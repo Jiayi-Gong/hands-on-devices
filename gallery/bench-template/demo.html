@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bench template</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="A plain box with its lid on.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+// The smallest page on the shared bench: copy this folder to start a device. "Starting a page" at the top of learning.js says what each part is for.
+import * as THREE from 'three';
+import { openBench, lies, play } from '../learning.js';
+
+// ---- the words ----
+const W = {
+  heading: 'How the box works', alt: 'A plain box with a lid. Take the lid off, and put it back on.',
+  phases: ['open the box', 'close the box'], hints: ['Drag the lid to take it off or put it back.'], about: ['This box is only an example.'], links: [{ name: 'Healthify: medicines', url: 'https://healthify.nz/medicines-a-z' }],
+  parts: { box: { name: 'Box', job: 'Holds things. Take the lid off to look inside.' }, lid: { name: 'Lid', job: 'Closes the box.' } },
+  off: 'Take lid off', on: 'Put lid on', caution: ['You closed an empty box.', 'A caution note says what happened, and why it matters.'],
+  steps: { off: { do: 'Take the lid off the box.', why: 'It lifts straight off.' }, on: { do: 'Put the lid back on.', why: '' } }
+};
+const B = openBench({ ...W, least: { long: 210, wide: 130 }, turns: false, floor: -9 }), { table, bench } = B;       // leave turns out for a long device, which then stands up on a phone
+
+// ---- the model, made here; a real device loads its own: const model = await loadModel('my-device') from ../device-model.js ----
+const card = new THREE.MeshStandardMaterial({ color: '#b9ab94', roughness: .7 }), paint = new THREE.MeshStandardMaterial({ roughness: .45 }), dark = new THREE.MeshStandardMaterial({ color: '#4a443c', roughness: .9 });
+const part = (id, ...boxes) => { const g = new THREE.Group(); g.userData.id = id; for (const [x, y, z, at, m] of boxes) { const o = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), m); o.position.set(...at); o.castShadow = o.receiveShadow = true; g.add(o); } B.rig.add(g); return g; };
+const box = part('box', [80, 50, 2, [0, 0, -8], dark], [80, 3, 14, [0, 23.5, -2], card], [80, 3, 14, [0, -23.5, -2], card], [3, 44, 14, [38.5, 0, -2], card], [3, 44, 14, [-38.5, 0, -2], card]), lid = part('lid', [84, 54, 4, [0, 0, 7], paint]);
+
+// ---- where things lie, and how it stands ----
+const FOOT = [-42, 42, -27, 27], SPOT = {}; let s;
+function spots() { const up = table.upright; SPOT.box = up ? [0, 36] : [-50, 0]; SPOT.lid = up ? [0, -46] : [50, 0]; }
+const lay = () => { B.put(box, ...SPOT.box); s.on ? B.put(lid, ...SPOT.box) : B.put(lid, s.lid.u, s.lid.v, -13); };
+const pieces = () => { B.put(box, ...SPOT.box); B.put(lid, ...SPOT.lid, -13); };
+
+// ---- what can be done ----
+const act = {
+  async off() { await play(260, k => { s.on = false; s.lid.u = SPOT.box[0]; s.lid.v = SPOT.box[1] - 20 * k; B.redraw(); }); B.home(s.lid, SPOT.lid); },
+  async on() { s.on = true; bench.caution('empty', ...W.caution, 'box'); }
+};
+const action = k => ({ key: k, label: W[k], run: act[k] });
+const describe = id => { const k = id.replace('part:', ''); return { ...W.parts[k], actions: B.apart ? [] : [action(s.on ? 'off' : 'on')] }; };
+const over = () => Math.abs(s.lid.u - SPOT.box[0]) < FOOT[1] - FOOT[0] && Math.abs(s.lid.v - SPOT.box[1]) < FOOT[3] - FOOT[2];
+function grab({ id }) {       // drag the lid off; let it go over the box to close it. Let go only part of the way off, it goes on to its own place: it never stays in the box's walls
+  if (id !== 'lid') return {}; return { free: () => { const fresh = s.on; if (s.on) { s.on = false; [s.lid.u, s.lid.v] = SPOT.box; } return B.carry(s.lid, FOOT, [lid], () => Math.hypot(s.lid.u - SPOT.box[0], s.lid.v - SPOT.box[1]) < (fresh ? 6 : 25) ? B.attempt(null, act.on) : (over() && B.home(s.lid, SPOT.lid), B.changed())); } };
+}
+const step = (id, phase) => ({ id, part: 'lid', key: id, phase, run: act[id], ...W.steps[id] });
+
+B.start({
+  spots, lay, pieces, describe, grab, reset: () => { s = { on: true, lid: { u: 0, v: 0 }, opened: false }; }, nodes: id => [id.endsWith('lid') ? lid : box],
+  parts: () => ['box', 'lid'].map(k => [B.apart ? `part:${k}` : k, W.parts[k].name]), tapped: hit => B.apart ? `part:${hit.id}` : hit.id,
+  loose: () => s.on ? [] : [{ it: s.lid, foot: FOOT, home: SPOT.lid }], ground: () => [lies(SPOT.box, FOOT)],
+  labels: () => [['box', SPOT.box], ...(s.on && !B.apart ? [] : [['lid', B.apart ? SPOT.lid : [s.lid.u, s.lid.v]]])].map(([id, [u, v]]) => ({ id, text: W.parts[id].name, at: [u, v - 28], side: [0, 1] })),
+  hint: () => [0, SPOT.lid[1]],
+  marks: () => s.on ? [{ id: 'lid', sign: 'swipe', at: SPOT.box, to: table.upright ? [0, -1] : [1, 0], key: 'off' }] : [], takes: id => id === 'lid' && !s.on ? ['box'] : [],       // touch marks: leave both out and there are none
+  begin: () => { s.opened = false; }, next: () => { if (!s.on) s.opened = true; return s.on ? s.opened ? null : step('off', 0) : step('on', 1); },
+  colours: [{ name: 'Lid colour', value: '#8f969c', paint: [paint] }]
+});
+</script>
+</html>

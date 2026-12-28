@@ -1,0 +1,182 @@
+{
+  "heading": "1. Syringe driver",
+  "right": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+  "early": ["check", "attach", "prime", "battery", "on", "level"],
+  "fixed": { "step": "brand", "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brandB", "armUp", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"] },
+  "leaveOut": {
+    "line": {
+      "run": ["check", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes"],
+      "list": [["line", "Attach the line to the syringe. Prime the line by hand."], ["site", "Drag the needle into the skin."], ["clampOpen", "Open the line clamp."], ["start", "Press YES to start."]]
+    },
+    "fit": {
+      "run": ["check", "attach", "prime", "battery", "on", "level"],
+      "list": [["fit", "Fit the syringe: collar in its slot, plunger in the actuator."], ["brand", "Check the size and brand, then press YES."], ["site", "Drag the needle into the skin."], ["clampOpen", "Open the line clamp."], ["start", "Press YES to start."]]
+    },
+    "brand": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree"],
+      "list": [["brand", "Check the size and brand, then press YES."], ["site", "Drag the needle into the skin."], ["clampOpen", "Open the line clamp."], ["start", "Press YES to start."]]
+    },
+    "site": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes"],
+      "list": [["site", "Drag the needle into the skin."], ["clampOpen", "Open the line clamp."], ["start", "Press YES to start."]]
+    },
+    "clampOpen": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "yes"],
+      "list": [["clampOpen", "Open the line clamp."]]
+    },
+    "start": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen"],
+      "list": [["start", "Press YES to start."]]
+    },
+    "looked": {
+      "run": ["attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": [["looked", "Check the syringe.", "advice"]]
+    },
+    "level": {
+      "run": ["check", "attach", "prime", "battery", "on", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": [["level", "Press INFO, then YES, to see the battery level.", "advice"]]
+    }
+  },
+  "extra": {
+    "nothing done": {
+      "run": [],
+      "list": [["line", "Attach the line to the syringe. Prime the line by hand."], ["fit", "Fit the syringe: collar in its slot, plunger in the actuator."], ["brand", "Check the size and brand, then press YES."], ["site", "Drag the needle into the skin."], ["clampOpen", "Open the line clamp."], ["start", "Press YES to start."], ["looked", "Check the syringe.", "advice"], ["level", "Press INFO, then YES, to see the battery level.", "advice"]]
+    },
+    "all by hand, with ordinary moves on the way": {
+      "run": ["check", "needleAbout", "syringeAbout", "attachByHand", "prime", "battery", "on", "level", "room", "armUpByHand", "syringeByHand", "armNudge", "armDownByHand", "agree", "brand", "yes", "needleByHand", "clampOpen", "yes"],
+      "list": []
+    },
+    "the line primed first, taken off and put on again": {
+      "run": ["check", "attach", "prime", "detach", "attach", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": []
+    },
+    "started with no line, then put right": {
+      "run": ["check", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "yes", "refused", "armUp", "takeOut", "attach", "prime", "fit", "armDown", "room", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": [["line", "You tried to start the pump with no line on the syringe."]]
+    },
+    "started with a line never primed, then put right": {
+      "run": ["check", "attach", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "yes", "refused", "armUp", "takeOut", "prime", "fit", "armDown", "room", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": [["line", "You tried to start the pump before priming the line."]]
+    },
+    "started with no line, and left at that": {
+      "run": ["check", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "yes"],
+      "list": [["line", "Attach the line to the syringe. Prime the line by hand."], ["site", "Drag the needle into the skin."], ["clampOpen", "Open the line clamp."], ["start", "Press YES to start."]]
+    },
+    "started after a primed line was taken off again": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "detach", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "yes", "refused", "attach", "needle", "clampOpen", "yes"],
+      "list": [["line", "You tried to start the pump with no line on the syringe."]]
+    },
+    "needle tried with no line, then put right": {
+      "run": ["check", "needleByHand", "refused", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": [["line", "You tried to put the needle in before priming the line."]]
+    },
+    "needle tried with a line never primed": {
+      "run": ["check", "attach", "needle", "refused", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": [["line", "You tried to put the needle in before priming the line."]]
+    },
+    "needle tried once the line is primed, with the pump off": {
+      "run": ["check", "attach", "prime", "needle", "refused", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": []
+    },
+    "needle tried with a primed line that was taken off": {
+      "run": ["check", "attach", "prime", "detach", "needle", "refused", "attach", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": []
+    },
+    "started before the needle went in, then put right": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "yes", "refused", "needle", "clampOpen", "yes"],
+      "list": [["site", "You tried to start the pump before putting the needle in."]]
+    },
+    "started before the needle went in, and left at that": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "yes"],
+      "list": [["site", "Drag the needle into the skin."], ["clampOpen", "Open the line clamp."], ["start", "Press YES to start."]]
+    },
+    "the clamp left closed until the alarm, then opened": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "yes", "alarm", "clampOpen", "yes"],
+      "list": [["clampOpen", "Alarm: the line is blocked, so the pump has stopped."]]
+    },
+    "the clamp left closed, and left at the alarm": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "yes", "alarm"],
+      "list": [["clampOpen", "Alarm: the line is blocked, so the pump has stopped."]]
+    },
+    "the clamp opened within 5 seconds": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "yes", "clampOpen"],
+      "list": []
+    },
+    "the clamp closed at the start, the pump stopped, then only the clamp opened": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "yes", "no", "clampOpen"],
+      "list": [["start", "Press YES to start."]]
+    },
+    "the clamp closed again while it runs": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes", "clampClose"],
+      "list": [["clampOpen", "Open the line clamp."]]
+    },
+    "stopped, clamped and turned off afterwards": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes", "waits", "no", "waits", "clampClose", "power", "waits"],
+      "list": []
+    },
+    "a wrong brand accepted as the page shows it on a first run": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "newVisit", "room", "armUp", "fit", "armDown", "agree", "yes", "yes", "needle", "clampOpen", "yes"],
+      "list": [["brand", "You chose Brand B, but this is Brand A."]]
+    },
+    "Brand C chosen": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brandC", "yes", "needle", "clampOpen", "yes"],
+      "list": [["brand", "You chose Brand C, but this is Brand A."]]
+    },
+    "the barrel clamp lifted while it runs, then put right": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes", "armUp", "armDown", "yes"],
+      "list": [["fit", "Alarm: syringe displaced. The pump has stopped."]]
+    },
+    "the barrel clamp lifted while it runs, and left at that": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes", "armUpByHand"],
+      "list": [["fit", "Alarm: syringe displaced. The pump has stopped."]]
+    },
+    "the battery taken out while it runs, then resumed": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes", "batteryOut", "batteryBack", "on", "agree", "brand", "yes", "yes", "yes"],
+      "list": [["start", "Taking the battery out stopped the infusion."]]
+    },
+    "the battery taken out while it runs, and left at that": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes", "batteryOut"],
+      "list": [["start", "Taking the battery out stopped the infusion."]]
+    },
+    "NO in place of YES when resuming": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes", "no", "power", "on", "agree", "brand", "no", "yes", "yes"],
+      "list": [["start", "NO starts a new 24 hour infusion with what is left, so the rate has changed."]]
+    },
+    "the syringe loaded with the actuator in the way, taken out and loaded again": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "roomTooSmall", "armUp", "fit", "silent", "armDown", "refused", "takeOut", "armDown", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": []
+    },
+    "the syringe loaded before the actuator was moved": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "roomTooWide", "armUp", "fit", "silent", "armDown", "room", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": []
+    },
+    "the battery the wrong way round, then turned": {
+      "run": ["check", "attach", "prime", "batteryWrong", "power", "refused", "batteryRight", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": []
+    },
+    "the battery level seen with INFO twice while it runs": {
+      "run": ["check", "attach", "prime", "battery", "on", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes", "info", "info"],
+      "list": []
+    },
+    "YES before the syringe is loaded, and the numbers left alone": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "yes", "refused", "room", "armUp", "fit", "armDown", "agree", "brand", "no", "yes", "needle", "clampOpen", "yes"],
+      "list": []
+    },
+    "the clamp left closed, alarm, stopped and turned off: help still has a next step": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "yes", "alarm", "no", "power", "goesOn"],
+      "list": [["clampOpen", "Alarm: the line is blocked, so the pump has stopped."]]
+    },
+    "help with the line, then all done well": {
+      "run": ["check", "stuck", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": [["line", "Attach the line to the syringe."]]
+    },
+    "help with priming, then all done well": {
+      "run": ["check", "attach", "stuck", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes"],
+      "list": [["line", "Prime the line by hand."]]
+    },
+    "help after the task says there is nothing left": {
+      "run": ["check", "attach", "prime", "battery", "on", "level", "room", "armUp", "fit", "armDown", "agree", "brand", "yes", "needle", "clampOpen", "yes", "stuck"],
+      "list": []
+    }
+  }
+}

@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Infusion lines compared</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="A plain see-through body with its large veins and heart, and an infusion line ending just above the heart.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+// The table, buttons, cards, caution notes, tour and hints all come from learning.js. This page adds the body, the five lines and where each one ends, the bags, the pumps and the magnified view.
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, lies, play, wait, clamp, calm } from '../learning.js';
+
+// ---- the words. The source behind each one is in the private device notes ----
+const W = {
+  heading: 'Infusion lines compared',
+  alt: 'A see-through grey body shows its large veins and heart. Beside it on a table lie five lines: a cannula, a line for under the skin, a PICC, a central line and a port.',
+  start: 'First, drag the cannula onto the forearm.',
+  phases: ['cannula', 'line under the skin', 'PICC', 'central line', 'port'],
+  finished: 'Where the tip ends decides how much blood thins the infusion. Now try the strong potassium bag with the cannula here, to see why it must not go into a small arm vein.',
+  hints: [
+    'You can put any of the five lines on the body.',
+    'To take a line out, drag it off the body. To swap it, use its card.',
+    'Try both potassium bags in the cannula, then in the PICC. One of them must not go into a small arm vein.',
+    'You can change the bag and keep the same line in.',
+  ],
+  about: [
+    'Arm veins and lines are drawn thicker on the body than in life. Compare widths only in the magnified view.',
+    'The magnified view shows both veins at one scale, with the blood slowed down. The colour and specks show the idea and are not a measurement.',
+    '250 mL an hour is an example, not a rate to use. Blood flow, about 20 mL a minute in the small vein and 2 L in the large one, is from a few healthy adults. People vary.',
+    'The lines on the table are not to the body’s scale. A real port makes a bump under the skin, which the body here does not show.',
+  ],
+  parts: {
+    cannula: ['Cannula', 'A short tube that goes into a small arm vein. Its tip stays in that same vein, a few centimetres on.'],
+    picc: ['PICC', 'Peripherally inserted central catheter: a long tube, put in on the inside of the upper arm. Its tip ends in the large vein just above the heart.'],
+    cvc: ['Central line', 'Goes in through a large neck vein and ends just above the heart. An X-ray checks the tip before use. It is for a short time, up to two weeks.'],
+    port: ['Port', 'A chamber under the chest skin, with a tube to the large vein above the heart. It needs its special (Huber) needle. It can stay for months to years.'],
+    sub: ['Line under the skin', 'A soft tube that sits in the fat under the skin (subcutaneous). Its tip is not in a vein.'],
+    body: ['Body', 'See-through, so you can follow each line to its tip. Drag a line onto it.'],
+    veins: ['Veins', 'They join up on the way to the heart. A small arm vein is about 3 mm wide. The large vein above the heart is about 20 mm.'],
+    heart: ['Heart', 'The large vein just above it, the superior vena cava, empties into it. Three of the five lines end in that vein.'],
+    pump: ['Pump', 'Moves the infusion from the bag, through the line and into the vein.'],
+    driver: ['Syringe driver', 'A small pump that pushes a syringe slowly. Here it runs the line under the skin.'],
+    cut: ['Piece of skin', 'Cut open to show what lies under the spot where the line goes in.'],
+    view: ['Magnified view', 'Shows the tip of the line close up. Watch how much the blood thins the infusion. In the fat, there is no vein to thin it.'],
+    sal: ['Sodium chloride 0.9%', 'Salt in water, with 154 mmol/L of sodium. It is about as strong as blood. Strength here means how much is dissolved in each litre.'],
+    k1000: ['Potassium in 1000 mL', 'Potassium chloride, 40 mmol in 1000 mL: 40 mmol/L of potassium. The bag also holds salt, so in all it is a little stronger than blood. It may go into a large arm vein or a central vein.'],
+    k100: ['Potassium in 100 mL', 'The same 40 mmol of potassium chloride in a tenth of the volume: 400 mmol/L of potassium. The bag also holds salt, so in all it is nearly 4 times as strong as blood. It must go into a central vein.'],
+    nlow: ['Low-strength nutrition', 'Food given into a vein. It is about 2½ times as strong as blood. It may go into a large arm vein or a central vein.'],
+    nfull: ['Full-strength nutrition', 'Food given into a vein. It is about 5 times as strong as blood. It must go into a central vein.'],
+  },
+  tip: { cannula: 'Tip: small arm vein', picc: 'Tip: above the heart', cvc: 'Tip: above the heart', port: 'Tip: above the heart', sub: 'Tip: in fat, not a vein' },
+  cut: { cannula: 'Small arm vein', picc: 'Deeper arm vein', cvc: 'Large neck vein', port: 'Port under the skin', sub: 'Only fat, no vein' },
+  bagText: {
+    sal: ['Sodium', 'chloride', '0.9%'],
+    k1000: ['Potassium', 'chloride', '40 mmol', '1000 mL'],
+    k100: ['Potassium', 'chloride', '40 mmol', '100 mL'],
+    nlow: ['Nutrition', 'Low', 'strength'],
+    nfull: ['Nutrition', 'Full', 'strength'],
+  },
+  placed: {
+    cannula: 'The tip is still in the small arm vein. Little blood passes here, so a strong solution is thinned only a little.',
+    picc: 'The tip is in a central vein, a large vein near the heart. Far more blood passes here than in a small arm vein.',
+    cvc: 'It went in at the neck, but the tip is in the large vein above the heart. That is where a PICC ends too.',
+    port: 'The port and its tube are all under the skin. The tip is in the large vein above the heart, as with a PICC.',
+    sub: 'The tip is in the fat under the skin, not in a vein. No stream of blood passes it.',
+  },
+  ran: {
+    arm: 'At the example rate, the infusion meets about 5 times its own volume of blood. It thins out only a little.',
+    large: 'At the example rate, the infusion meets about 400 times its own volume of blood. It thins out fast.',
+    sub: 'The tip is not in a vein, so there is no blood flow to thin the medicine. It soaks in slowly.',
+  },
+  view: {
+    arm: 'Small arm vein, about 3 mm',
+    large: 'Large vein, about 20 mm',
+    idle: 'The infusion has not started',
+    armRun: 'Meets about 5 times its volume of blood',
+    largeRun: 'Meets about 400 times its volume of blood',
+    fat: 'Fat under the skin, no vein here',
+    fatRun: 'The medicine soaks in slowly',
+    sore: 'The vein wall is irritated',
+  },
+  caution: {
+    strongK: ['Strong potassium is going into a small arm vein.', 'It can irritate and inflame the vein. If it leaks out, it can damage tissue, sometimes severely. It must go into a central vein, like the one above the heart.'],
+    strongN: ['Full-strength nutrition is going into a small arm vein.', 'It is strong enough to irritate and inflame the vein. It must go into a central vein, like the one above the heart.'],
+    underK: ['Potassium bags do not go on the line under the skin.', 'This bag is made for a vein. Outside a vein, potassium can damage tissue, sometimes severely.'],
+    underN: ['Nutrition bags do not go on the line under the skin.', 'This bag is made for a vein, and the tip of this line is in fat.'],
+  },
+  say: {
+    underSal: 'Here, the line under the skin runs from the syringe driver. The bags are for a vein.',
+    kArm: 'In 1000 mL, 40 mmol of potassium may go into an arm vein, if it is a large one. In 100 mL, it must not.',
+    nArm: 'Low-strength nutrition may go into an arm vein, if it is a large one. At full strength, it must not.',
+    out: 'The line is out.',
+    needBag: 'Hang a bag first, then press Start.',
+    needLine: 'Put a line in the body first.',
+    needle: 'The port’s special needle has gone through the skin and into the port.',
+    stopped: 'The infusion has stopped.',
+    kLarge: 'At the example rate, the infusion meets about 400 times its own volume of blood. A real potassium drip runs far more slowly.',
+  },
+  screen: { on: 'Running', off: 'Stopped' }, colour: 'Body outline',
+  act: { in: 'Put it in', out: 'Take it out', hang: 'Hang this bag', off: 'Take the bag down', run: 'Start', stop: 'Stop', swap: 'Swap for: ' },
+  steps: {
+    inCannula: ['Drag the cannula onto the forearm.', 'It goes into a small vein. See where its tip stops.'],
+    hangSal: ['Hang the sodium chloride 0.9% bag.', 'It is about as strong as blood.'],
+    runArm: ['Press Start.', 'Watch the infusion meet the blood in the small arm vein.'],
+    outCannula: ['Take the cannula out.', 'The next line does not go into a vein.'],
+    inSub: ['Drag the line under the skin onto the tummy.', 'Look at the cut piece of skin: the tip is in the fat.'],
+    runSub: ['Press Start on the syringe driver.', 'With no blood flow at the tip, the medicine soaks in slowly.'],
+    outSub: ['Take the line under the skin out.', 'The next three lines all end in the same large vein.'],
+    inPicc: ['Drag the PICC onto the inside of the upper arm.', 'Follow it along the veins to its tip, above the heart.'],
+    hangK: ['Hang the 40 mmol in 100 mL potassium bag.', 'In 1000 mL, this 40 mmol may go into a large arm vein. In 100 mL, it must go into a central vein.'],
+    runLarge: ['Press Start.', 'Compare how fast it thins out here with the small arm vein.'],
+    outPicc: ['Take the PICC out.', 'The next line takes a shorter way to the same vein.'],
+    inCvc: ['Drag the central line onto the neck.', 'It goes in at a large neck vein. See where its tip ends.'],
+    runCvc: ['Press Start.', 'The tip is in the same large vein, so the infusion thins out just as fast.'],
+    outCvc: ['Take the central line out.', 'The last line lies wholly under the skin.'],
+    inPort: ['Drag the port onto the upper chest.', 'Its tube runs under the skin and into the same large vein.'],
+    offBag: ['Take the strong bag down.', 'It must go into a central vein.'],
+    outPort: ['Take the port out.', 'Then the next line can go in.'],
+    runPort: ['Press Start.', 'The infusion goes in through the special needle, then along the tube to the large vein.'],
+  },
+};
+const LINES = ['cannula', 'sub', 'picc', 'cvc', 'port'], BAGS = ['sal', 'k1000', 'k100', 'nlow', 'nfull'], STRONG = { k100: 'strongK', nfull: 'strongN' }, ARM = { k1000: 'kArm', nlow: 'nArm' }, CENTRAL = ['picc', 'cvc', 'port'];       // LINES: the tour's order
+const B = openBench({ heading: W.heading, alt: W.alt, start: W.start, phases: W.phases, finished: W.finished, hints: W.hints, about: W.about, links: [{ name: 'Healthify: PICC lines', url: 'https://healthify.nz/picc-lines' }, { name: 'Healthify: syringe drivers', url: 'https://healthify.nz/syringe-drivers' }, { name: 'KidsHealth: port', url: 'https://www.kidshealth.org.nz/childhood-cancer/port-portacath' }], least: { long: 240, wide: 150 }, turns: false, floor: -17 }), { table, bench, stage, rig } = B, FLOOR = -17, BZ = -2;
+const model = await loadModel('infusion-lines'), all = {}, N = n => all[n], V = (x, y, z) => new THREE.Vector3(x, y, z), tint = {}; model.traverse(o => { all[o.name] ||= o; if (o.isMesh) { tint[o.material.name] = o.material; o.castShadow = o.receiveShadow = true; } });
+
+// ---- the parts. own(): a group with one id. centred(): a thing for the table, its middle at its zero and its foot on the table ----
+const own = (id, ...names) => { const g = new THREE.Group(); g.userData.id = id; for (const n of names) { const o = N(n); if (!o) throw Error(`no ${n} in the model`); g.add(o); } rig.add(g); return g; };
+const centred = (id, ...names) => { const g = own(id, ...names), b = new THREE.Box3().setFromObject(g), c = b.getCenter(V(0, 0, 0)); for (const o of g.children) o.position.sub(V(c.x, c.y, b.min.z)); g.userData.size = [b.max.x - b.min.x, b.max.y - b.min.y]; return g; };
+const flatOff = g => g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = false; });
+const shell = own('body', 'body'), back = new THREE.Group(), veins = own('veins', 'veins'), heart = own('heart', 'heart', 'arteries', 'pulmonary'); { const o = shell.children[0].clone(); o.traverse(m => { if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ color: '#dde1e3', roughness: .9 }); }); o.scale.z = .1; o.position.z = -12; back.add(o); back.userData.id = 'body'; rig.add(back); }
+shell.traverse(o => { o.userData.ghost = true; o.castShadow = o.receiveShadow = false; if (o.isMesh) o.renderOrder = 6; }); flatOff(veins); flatOff(heart); veins.traverse(o => { if (o.isMesh) o.renderOrder = 7; });       // on the pieces only: a group's own order would put all of it after everything else
+const glass = (m, low, high, power, color) => { Object.assign(m, { transparent: true, depthWrite: false, metalness: 0, roughness: .4 }); if (color) m.color.set(color); m.customProgramCacheKey = () => `${low} ${high} ${power}`; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\n gl_FragColor.a = mix(${low.toFixed(2)}, ${high.toFixed(2)}, pow(1. - abs(dot(normal, normalize(vViewPosition))), ${power.toFixed(1)}));`); }; };
+glass(tint.skin, .03, .96, 4.2); glass(tint.vein, .7, 1, 1.4, '#5b9ee8'); Object.assign(tint.metal, { metalness: .3, roughness: .35 }); tint.metal.color.set('#b4bac0');       // firmer towards the edge, so that the outline and the veins stand out
+const tube = {}, fit = {}, extra = {}, ways = {}, joins = {}, table_ = {}, piece = {}, SITE = {}, TIP = {};
+for (const k of LINES) {
+  const o = N(`in_${k}`); ways[k] = o.userData.way; joins[k] = o.userData.join; const w = ways[k]; SITE[k] = k === 'port' ? [-17.2, 16.4] : [w[0], w[1]]; TIP[k] = w.slice(-3);
+  tube[k] = own(k, `in_${k}`); tube[k].traverse(m => { if (m.isMesh) { m.material = m.material.clone(); Object.assign(m.material, { transparent: true, roughness: .6 }); m.renderOrder = 8; m.castShadow = m.receiveShadow = false; m.userData.all = m.geometry.index.count; } });       // the veins are drawn after the body's clear front, and the line after them, so that a line is seen plainly inside them
+  fit[k] = own(k, `out_${k}`); if (k === 'port') { extra.huber = own(k, 'out_huber'); flatOff(extra.huber); } flatOff(fit[k]); if (k === 'port') fit[k].traverse(m => { if (m.isMesh && m.material.name === 'metal') { m.material = m.material.clone(); m.material.color.set('#5c6670'); m.material.metalness = 0; } }); table_[k] = centred(k, `table_${k}`);
+  piece[k] = own('cut', `cut_${k}`, `cutline_${k}`, ...(k === 'port' ? ['cutline_huber'] : []));
+}
+for (const k of LINES) piece[k].traverse(m => { if (m.isMesh) { m.receiveShadow = false; if (m.material.name === 'blood') { m.material.color.set('#b23340'); m.material.emissive.set('#4a1018'); } if (m.material.name === 'wall') m.material.emissive.set('#1c3550'); } });
+const sorewall = []; piece.cannula.traverse(m => { if (m.isMesh && m.material.name === 'wall') { m.material = m.material.clone(); sorewall.push(m.material); } }); const WALL = new THREE.Color('#5f93c9'), SORE = new THREE.Color('#d8232a');
+// the bags, with their labels written here. BAGOF: which of the three shapes each one has
+const BAGOF = { sal: 'bag_large', k1000: 'bag_large', k100: 'bag_small', nlow: 'bag_food', nfull: 'bag_food' }, bag = {}, PAPER = { bag_large: [22.2, 34.7], bag_small: [16.2, 18.5], bag_food: [32.2, 37] };
+for (const k of BAGS) {
+  const n = BAGOF[k], g = bag[k] = new THREE.Group(), a = N(n).clone(), l = N(`${n}_label`); g.userData.id = k; g.add(a); rig.add(g); const box = new THREE.Box3().setFromObject(l), [w, h] = [box.max.x - box.min.x, box.max.y - box.min.y], c = document.createElement('canvas'), q = 16; c.width = w * q; c.height = h * q; const t = c.getContext('2d'), rows = W.bagText[k]; t.fillStyle = '#fff'; t.fillRect(0, 0, c.width, c.height); t.fillStyle = '#1f2326'; t.textAlign = 'center'; t.textBaseline = 'middle';
+  let size = h * q / rows.length * .82; for (const r of rows) { t.font = `700 ${size}px system-ui,sans-serif`; size = Math.min(size, size * (c.width - 12) / t.measureText(r).width); } t.font = `700 ${size}px system-ui,sans-serif`; rows.forEach((r, i) => t.fillText(r, c.width / 2, c.height / 2 + (i - (rows.length - 1) / 2) * Math.min(h * q / rows.length, size * 1.25)));
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, toneMapped: false })); p.position.set((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, box.max.z + .2); g.add(p); const f = new THREE.Box3().setFromObject(a); g.userData.size = [f.max.x - f.min.x, f.max.y - f.min.y]; g.userData.mid = (f.max.y + f.min.y) / 2;
+}
+const stand = own('pump', 'stand'), pump = own('pump', 'pump', 'pump_screen', 'pump_run', 'pump_halt', 'pump_tube'), drip = own('pump', 'drip'), driver = own('driver', 'driver', 'driver_screen', 'driver_syringe'), lit = {};
+for (const [k, n, w, h] of [['pump', 'pump_screen', 20, 9.4], ['driver', 'driver_screen', 17.8, 5]]) { const o = N(n), b = new THREE.Box3().setFromObject(o), c = document.createElement('canvas'); c.width = w * 24; c.height = h * 24; const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, toneMapped: false })), q = b.getCenter(V(0, 0, 0)); m.position.set(q.x, q.y, b.max.z + .05); o.parent.add(m); lit[k] = { c, map }; }
+const screenSays = () => { for (const k in lit) { const { c, map } = lit[k], g = c.getContext('2d'), on = s.run && (k === 'driver') === (s.line === 'sub'); g.fillStyle = on ? '#c9f0c0' : '#59636b'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = on ? '#12301a' : '#e8ecee'; g.font = `700 ${c.height * (k === 'driver' ? .62 : .44)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(on ? W.screen.on : W.screen.off, c.width / 2, c.height * .53, c.width - 10); map.needsUpdate = true; } };
+// the tubing from the bag, through the pump, to the line
+const hose = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#4f7f8c', roughness: .4 })), hose2 = new THREE.Mesh(new THREE.BufferGeometry(), hose.material); for (const h of [hose, hose2]) { h.userData.ghost = true; rig.add(h); } let hosed = '';
+// the ring round the tip, and the fine line to its name
+const ring = new THREE.Group(), leader = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#16282c', depthTest: false, transparent: true, toneMapped: false })); for (const [r, w, c] of [[3.9, 1.5, '#ffffff'], [3.9, .8, '#16282c']]) { const m = new THREE.Mesh(new THREE.RingGeometry(r - w, r + w, 40), new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, toneMapped: false })); m.renderOrder = 11; m.userData.ghost = true; ring.add(m); } leader.renderOrder = 10; leader.userData.ghost = true; rig.add(ring, leader);
+const TAG = { cannula: [-50, -50, 1], sub: [12, -30, 0], picc: [0, -26, 0], cvc: [0, -26, 0], port: [0, -26, 0] };       // where the tip's name stands, on the body's own places; the last number: 1 when the name goes off to the right
+
+// ---- how it stands ----
+let s; const SPOT = {}, SC = {}, DIM = {}, HOLD = { k: null };
+const fresh = () => ({ line: null, in: 1, bag: null, run: false, done: [], sore: 0, pool: 0, at: Object.fromEntries([...LINES, ...BAGS].map(k => [k, { u: 0, v: 0 }])) });
+const bagsOut = () => !!s.line && (shelf || s.line !== 'sub' && !s.bag), viewOn = () => !!s.line && (shelf || !bagsOut()), vein = () => CENTRAL.includes(s.line) ? 'large' : s.line === 'sub' ? 'fat' : 'arm', loud = k => STRONG[k] && s.line === 'cannula';
+const tell = (t, part) => bench.note(t, part || next()?.part), warn = (k, part) => bench.caution(k, ...W.caution[k], part), calmed = () => { for (const k in W.caution) bench.notes.querySelector(`[data-key="${k}"]`)?.remove(); };
+
+// ---- where things lie: the body with the stand at its side, and the rest beside it on a wide table, or under it on a tall one ----
+let shelf = false, wideway = false, bs = 1, bu = 0, bv = 0;
+const at = (x, z) => [bu + x * bs, bv + z * bs], word = () => table.px(20);
+// Lay things in rows inside [left, right, bottom, top] at one size, as large as will fit; every row and gap gets its share.
+function rows(list, [x0, x1, y0, y1], most, least = .3) {
+  const pad = table.px(8), w = x1 - x0, h = y1 - y0; for (let z = most; ; z -= .03) {
+    const out = [[]]; let x = 0; for (const k of list) { const a = DIM[k][0] * z + pad; if (x + a > w && out.at(-1).length) { out.push([]); x = 0; } out.at(-1).push(k); x += a; } const tall = out.map(r => Math.max(...r.map(k => DIM[k][1] * z)) + (DIM[r[0]][2] ?? word())), sum = tall.reduce((a, b) => a + b, 0) + pad * (out.length - 1); if (sum > h && z > least || out.some(r => r.length === 1 && DIM[r[0]][0] * z > w) && z > least) continue;
+    const gap = Math.max(0, (h - tall.reduce((a, b) => a + b, 0)) / (out.length + 1)); let y = y1; out.forEach((r, i) => { y -= gap; const free = (w - r.reduce((n, k) => n + DIM[k][0] * z, 0)) / (r.length + 1); let u = x0; for (const k of r) { u += free; SPOT[k] = [u + DIM[k][0] * z / 2, y - (tall[i] - (DIM[k][2] ?? word())) / 2 - (OVER.includes(k) ? word() : 0)]; SC[k] = z; u += DIM[k][0] * z; } y -= tall[i]; }); return z;
+  }
+}
+let OVER = [];       // the lines whose names stand above them, clear of the way down to the arm
+const VIEW = { w: 90, h: 60 };
+function spots() {
+  const { lo, hi, side } = table, w = hi - lo, h = 2 * side, tall = Math.min(1.12, (h - 3) / 195), left = w - 134 * tall; wideway = h < 1.35 * w && (left * table.k >= 215 || w > 1.25 * h);       // low and wide, as on a small phone with the tour open: the body stays large, at the side
+  bs = wideway ? tall : Math.min(1.12, (w - 4) / 133, (h - Math.max(table.px(170), 78)) / 194); const short = !wideway && h < 1.35 * w; bu = wideway ? hi - 41 * bs - Math.min(14, Math.max(0, left - 150) * .1) : short ? lo + 94 * bs : (lo + hi) / 2 + 26 * bs; bv = side - 87.5 * bs; if (wideway) bv = side - 87.5 * bs - Math.max(0, h - 195 * bs) / 2;
+  SPOT.stand = at(-66, 35.4); SC.stand = .69 * bs; SPOT.pump = at(-65, 4); SC.pump = .72 * bs; SPOT.hook = at(-65.5, 81); SPOT.drip = at(-65, 27.5); SPOT.driver = at(-70, 4); SC.driver = .62 * bs; SC.hung = .72 * bs;
+  const past = Math.max(lo, ...table.buttons.filter(b => b[0] < lo + w * .3 && b[2] < -side * .4).map(b => b[1])), under = [past + 1, hi - 1, -side + 1, bv - 107 * bs - table.px(5)], notch = [bu - 34 * bs, hi - 1, bv - 105 * bs, bv - 62 * bs], corner = [lo + 1, bu - 20 * bs, bv + 26 * bs, side - 1], L = [lo + 1, bu - 93 * bs - 2, -side + 1, side - 1]; shelf = false;
+  OVER = short ? ['picc'] : ['cannula', 'picc']; if (wideway) {
+    const W_ = L[1] - L[0], H_ = L[3] - L[2]; rows(['cannula', 'sub', 'picc', 'cvc', 'port'], [L[0], L[1] + 14 * bs, L[2] + word() * .5, L[3]], 1); shelf = W_ > 185 && H_ > 175; let top = L; if (shelf) { rows(BAGS, [L[0], L[1], L[2], L[2] + 62], .8); top = [L[0], L[1], L[2] + 64, L[3]]; } else rows(BAGS, [L[0], L[1], L[2], L[3] - H_ * .42], .8);
+    const Y = top[3] - top[2]; if (!shelf && W_ > 1.25 * H_) { rows(['cut'], [L[0], L[0] + W_ * .4, top[2], top[3]], 1.5); frame([L[0] + W_ * .41, L[1], top[2], top[3]]); rows(BAGS, [L[0] + W_ * .4, L[1], L[2], L[3]], .8); } else { rows(['cut'], [top[0], top[1], top[3] - Y * .42, top[3]], 1.6); frame([top[0], top[1], top[2], top[3] - Y * .43]); }
+  } else if (short) { const col = [bu + 43 * bs, hi - 1, bv - 62 * bs, side - 1], z = rows(['picc', 'cvc', 'port'], col, .8); rows(['cannula', 'sub'], [under[0], hi - 1, under[2], under[3] - table.px(24)], z); rows(['cut'], col, 1.6); frame([lo + 1, hi - 1, -side + 1, under[3]]); rows(BAGS, [lo + 1, hi - 1, -side + 1, under[3]], .9);
+  } else { rows(['picc', 'cannula'], corner, .8); const z = SC.cannula; rows(['port'], notch, z); rows(['sub', 'cvc'], [under[0], under[1], under[2], under[3] - table.px(26)], z); rows(['cut'], notch, 1.1); frame(under); rows(BAGS, under, .8); }
+  drawView();
+}
+function frame([x0, x1, y0, y1]) { const w = VIEW.w = Math.min(x1 - x0, 170), h = VIEW.h = Math.min(y1 - y0, Math.max(w * .72, table.px(170))); SPOT.view = [(x0 + x1) / 2, y1 - (y1 - y0 - h) / 2 - h / 2]; }
+
+// ---- the magnified view: a drawing. Both vessels are at one scale; the specks run at the two vessels' own speeds, slowed down alike ----
+const LIFE = { arm: 3, large: 19.5 }, SPEED = { arm: 4.7, large: 9.8 }, SLOW = .28, pane = document.createElement('canvas'), paneMap = new THREE.CanvasTexture(pane), view = new THREE.Group(), sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: paneMap, toneMapped: false })), rim = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#30373c', roughness: .5 }));
+paneMap.colorSpace = THREE.SRGBColorSpace; paneMap.generateMipmaps = false; paneMap.minFilter = THREE.LinearFilter; view.userData.id = 'view'; rim.castShadow = true; view.add(rim, sheet); rig.add(view);
+const seed = (i, n) => { const q = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return q - Math.floor(q); }, SPECKS = { arm: 26, large: 150 }, COLOUR = { cannula: '#e9eef0', picc: '#7a45a4', cvc: '#eec34c', port: '#3a4751' }, WIDE = { cannula: 1.1, picc: 1.33, cvc: 2.33, port: 2 };
+let clock = 0;
+function drawView() {
+  if (!s) return; const q = table.k * Math.min(2, devicePixelRatio || 1), w = Math.max(8, Math.round(VIEW.w * q)), h = Math.max(8, Math.round(VIEW.h * q)); if (pane.width !== w || pane.height !== h) { pane.width = w; pane.height = h; paneMap.dispose(); } sheet.scale.set(VIEW.w, VIEW.h, 1); sheet.position.z = 1.3; rim.scale.set(VIEW.w + 2.4, VIEW.h + 2.4, 2.4);
+  const g = pane.getContext('2d'), px = Math.min(2, devicePixelRatio || 1), size = clamp(VIEW.w * table.k / 21, 11, 15) * px, row = size * 1.45, k = vein(), strong = loud(s.bag); g.fillStyle = '#f6f3ee'; g.fillRect(0, 0, w, h); const say = (t, y, bold, colour = '#22282c') => { g.fillStyle = colour; g.font = `${bold ? 700 : 600} ${size}px system-ui,sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; const m = g.measureText(t).width, z = Math.min(1, (w - size) / m); if (z < 1) g.font = `${bold ? 700 : 600} ${size * z}px system-ui,sans-serif`; g.fillText(t, size * .5, y); };
+  if (k === 'fat') {
+    g.fillStyle = '#f2dc9c'; g.fillRect(0, row, w, h - 2 * row); const c = h / 11; g.strokeStyle = '#dcbf72'; g.lineWidth = c * .1; for (let j = 0; j < 14; j++) for (let i = -1; i < w / c; i++) { g.beginPath(); g.ellipse((i + (j % 2) / 2) * c * 1.02, row + j * c * .86, c * .52, c * .47, 0, 0, 7); g.stroke(); }
+    const R = h * .27 * Math.sqrt(s.pool), X = w * .46, Y = h * .54; if (R > 1) { const f = g.createRadialGradient(X, Y, 0, X, Y, R); f.addColorStop(0, '#1d9db3e6'); f.addColorStop(.55, '#1d9db399'); f.addColorStop(1, '#1d9db300'); g.fillStyle = f; g.fillRect(0, row, w, h - 2 * row); }
+    g.strokeStyle = '#3a4751'; g.lineWidth = h * .045; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + (Y - row) * 1.7, row); g.stroke(); g.fillStyle = '#f6f3ee'; g.fillRect(0, 0, w, row); g.fillRect(0, h - row, w, row); say(W.view.fat, row / 2); say(s.run ? W.view.fatRun : W.view.idle, h - row / 2, true); paneMap.needsUpdate = true; return;
+  }
+  const mm = (h - row * 3 - size * .5) / (LIFE.arm + LIFE.large + .8), tops = { arm: row, large: row * 2 + size * .25 + LIFE.arm * mm + .4 * mm }, long = w / mm;
+  for (const n of ['arm', 'large']) {
+    const y0 = tops[n], d = LIFE[n] * mm, mid = y0 + d / 2, here = n === k, wall = Math.max(1.5 * px, .35 * mm), hurt = n === 'arm' ? s.sore : 0; g.save(); g.beginPath(); g.rect(0, y0, w, d); g.clip(); g.fillStyle = here ? '#a8323f' : '#b98a8c'; g.fillRect(0, y0, w, d);
+    const tip = w * .62; if (here && s.run) {       // the infusion: strong at the tip, then as thin as the blood makes it
+      const a = n === 'arm' ? strong ? .92 : .62 : .035, reach = (n === 'arm' ? 5 : 11) * mm, r0 = WIDE[s.line] * mm / 2, f = g.createLinearGradient(tip, 0, tip - reach, 0); f.addColorStop(0, 'rgba(120,226,240,1)'); if (n === 'large') f.addColorStop(.35, 'rgba(120,226,240,.42)'); f.addColorStop(1, `rgba(120,226,240,${a})`); g.fillStyle = f; g.beginPath(); g.moveTo(tip, mid - r0); g.bezierCurveTo(tip - reach * .3, mid - r0, tip - reach * .4, y0, tip - reach, y0); g.lineTo(0, y0); g.lineTo(0, y0 + d); g.lineTo(tip - reach, y0 + d); g.bezierCurveTo(tip - reach * .4, y0 + d, tip - reach * .3, mid + r0, tip, mid + r0); g.fill();
+    }
+    g.fillStyle = here ? '#f0a0a0' : '#dcbcbc'; for (let i = 0; i < SPECKS[n]; i++) { const x = ((seed(i, 1) * long - clock * SPEED[n] * 10 * SLOW * (.75 + .5 * (1 - Math.abs(seed(i, 2) * 2 - 1)))) % long + long) % long * mm, y = y0 + d * (.08 + .84 * seed(i, 2)); g.beginPath(); g.ellipse(x, y, Math.max(1.6 * px, .34 * mm), Math.max(1.1 * px, .22 * mm), 0, 0, 7); g.fill(); }
+    if (here) { const r = WIDE[s.line] * mm / 2; g.fillStyle = COLOUR[s.line]; g.strokeStyle = '#16282c'; g.lineWidth = Math.max(1, .12 * mm); g.beginPath(); g.rect(tip, mid - r, w, 2 * r); g.fill(); g.stroke(); } g.restore();
+    g.fillStyle = hurt ? `rgb(${95 + 121 * hurt},${147 - 112 * hurt},${201 - 159 * hurt})` : '#3f78b5'; const t = wall * (1 + 1.3 * hurt); g.fillRect(0, y0 - t / 2, w, t); g.fillRect(0, y0 + d - t / 2, w, t); if (hurt) { g.fillStyle = '#fff'; for (let x = 0; x < tip; x += 3 * mm) for (const y of [y0, y0 + d]) { g.beginPath(); g.moveTo(x, y - t / 2); g.lineTo(x + t, y + t / 2); g.lineTo(x + t * 1.5, y + t / 2); g.lineTo(x + t * .5, y - t / 2); g.fill(); } }
+  }
+  say(W.view.arm, row / 2, k === 'arm'); say(W.view.large, tops.large - row / 2 - size * .1, k === 'large'); say(s.run ? k === 'large' ? W.view.largeRun : s.sore > .5 ? W.view.sore : W.view.armRun : W.view.idle, h - row / 2, true, s.sore > .5 && k === 'arm' ? '#a01018' : '#22282c'); paneMap.needsUpdate = true;
+}
+let last = 0; const tick = t => { requestAnimationFrame(tick); if (!s || calm || document.hidden || B.apart || !viewOn() || vein() === 'fat' && !(s.run && s.pool < 1) || t - last < 32) return; const d = Math.min(.1, (t - last) / 1000); last = t; clock += d; if (s.run && s.line === 'sub') s.pool = Math.min(1, s.pool + d / 9); drawView(); stage.draw(); }; requestAnimationFrame(tick);
+
+// ---- how it looks: lay() says where the state puts every part ----
+const HIDE = { hide: true }, front = () => HOLD.k ? 30 : 0;
+const whole = (m, k) => tube[k].traverse(o => { if (o.isMesh) o.geometry.setDrawRange(0, Math.ceil(o.userData.all / 3 * m) * 3); });
+function lay() {
+  const b = [bu, bv, BZ, 0, { s: bs }], off = [bu, bv, BZ, 0, { s: bs, hide: true }]; for (const o of [back, shell, veins, heart]) B.put(o, ...b);
+  for (const k of LINES) { const on = s.line === k; B.put(tube[k], ...(on ? b : off)); B.put(fit[k], ...(on ? b : off)); whole(on ? s.in : 0, k); B.put(table_[k], s.at[k].u, s.at[k].v, HOLD.k === k ? 26 : FLOOR + .5, 0, { s: SC[k], hide: !!s.line }); B.put(piece[k], SPOT.cut[0], SPOT.cut[1] + 5 * SC.cut, FLOOR + 14, .3, { s: SC.cut, hide: !on }); }
+  const joined = s.line === 'port' && !!s.bag; B.put(extra.huber, ...(joined ? b : off)); piece.port.children[2].visible = joined;
+  const vis = !!s.line && s.line !== 'sub', o = { hide: !vis }; B.put(stand, ...SPOT.stand, FLOOR + 4, 0, { s: SC.stand, ...o }); B.put(pump, ...SPOT.pump, FLOOR + 5, 0, { s: SC.pump, ...o }); B.put(drip, ...SPOT.drip, FLOOR + 8, 0, { s: .66 * bs, hide: !vis || !s.bag }); B.put(driver, ...SPOT.driver, FLOOR + 2, 0, { s: SC.driver, hide: s.line !== 'sub' });
+  for (const k of BAGS) { const m = bag[k].userData.mid; if (s.bag === k) B.put(bag[k], SPOT.hook[0], SPOT.hook[1] - 31 * SC.hung + (31 - bag[k].userData.size[1] / 2 - m) * SC.hung, FLOOR + 9, 0, { s: SC.hung, ...o }); else B.put(bag[k], s.at[k].u, s.at[k].v - m * SC[k], HOLD.k === k ? 30 : FLOOR + 4, 0, { s: SC[k] * (HOLD.k === k ? 1.8 : 1), hide: !bagsOut() }); }
+  B.put(view, ...SPOT.view, FLOOR + 5, 0, { hide: !viewOn() }); for (const m of sorewall) m.color.copy(WALL).lerp(SORE, s.sore);
+  const show = !!s.line && s.in > .98; ring.visible = leader.visible = show; if (show) { const [x, y, z] = TIP[s.line], [u, v] = at(x, y), t = TAG[s.line], e = at(t[2] ? t[0] : clamp(x, t[0] - 11, t[0] + 11) - (CENTRAL.includes(s.line) ? 10 : 0), t[1] + (t[2] ? 0 : t[1] > y ? -3 : 3)), a = Math.atan2(e[1] - v, e[0] - u), r = 5.2 * bs, L = Math.max(.1, Math.hypot(e[0] - u, e[1] - v) - r); ring.position.set(u, v, BZ + z * bs); ring.scale.setScalar(bs); leader.position.set(u + Math.cos(a) * (r + L / 2), v + Math.sin(a) * (r + L / 2), 20); leader.rotation.z = a; leader.scale.set(L, .55, 1); }
+  pipes(); return false;
+}
+function pipes() {
+  const sub = s.line === 'sub', on = !!s.line && s.in > .98 && (sub || !!s.bag); hose.visible = on; hose2.visible = on && !sub; if (!on) { hosed = ''; return; } const key = [s.line, bu, bv, bs, s.bag].join(); if (key === hosed) return; hosed = key; const j = joins[s.line], [u, v] = at(j[0], j[1]), z = BZ + j[2] * bs, p = SC.pump, r = .62 * bs;
+  const from = sub ? V(SPOT.driver[0] - 32.4 * SC.driver, SPOT.driver[1] + 18 * SC.driver, FLOOR + 5) : V(SPOT.pump[0] + 11.8 * p, SPOT.pump[1] - 15.4 * p, FLOOR + 10.6), d = V(u, v, z).sub(from), pts = [from];
+  if (sub) pts.push(V(from.x - 5 * bs, from.y - 4 * bs, FLOOR + 6), V(from.x - 2 * bs, from.y - 26 * bs, FLOOR + 6), V(bu - 40 * bs, bv - 38 * bs, 14), V(bu + 4 * bs, bv - 54 * bs, 16), V(u + 8 * bs, v - 6 * bs, 15)); else { pts.push(V(from.x, from.y - 6 * bs, FLOOR + 10)); if (s.line === 'cvc') pts.push(V(from.x + 14 * bs, from.y + 4 * bs, 12), V(bu - 40 * bs, bv + 36 * bs, 14), V(u - 7 * bs, v + 3 * bs, z)); else if (s.line === 'port') pts.push(V(from.x + 16 * bs, from.y - 6 * bs, 12), V(u - 6 * bs, v - 9 * bs, 17)); else if (s.line === 'picc') pts.push(V(from.x + 1 * bs, from.y - 34 * bs, 4), V(u + 2 * bs, v - 9 * bs, z)); else pts.push(V(from.x - 9 * bs, from.y - 30 * bs, FLOOR + 6), V(from.x - 10 * bs, v - 1 * bs, 0)); }
+  pts.push(V(u, v, z)); const make = (h, q) => { h.geometry.dispose(); h.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q), 60, r, 8); }; make(hose, pts); if (!sub) make(hose2, [V(SPOT.drip[0], SPOT.drip[1] - 6 * bs, FLOOR + 8.5), V(SPOT.drip[0] + 3 * bs, SPOT.drip[1] - 8.4 * bs, FLOOR + 10), V(SPOT.pump[0] + 11.8 * p, SPOT.pump[1] + 15.4 * p, FLOOR + 10.6)]);
+}
+// Taken apart: the body's outline, its veins and its heart, side by side
+function pieces() {
+  for (const o of [...LINES.flatMap(k => [tube[k], fit[k], table_[k], piece[k]]), extra.huber, stand, pump, drip, driver, ...BAGS.map(k => bag[k]), view]) B.put(o, o.position.x, o.position.y, o.position.z, 0, HIDE); ring.visible = leader.visible = hose.visible = hose2.visible = false; const { lo, hi, side } = table, w = hi - lo, h = 2 * side, [a, c, d] = APART();
+  for (const [o, [u, v, z], cx, cy] of [[back, a, -26, -10], [shell, a, -26, -10], [veins, c, -31, -26], [heart, d, 3.4, 4]]) B.put(o, u - cx * z, v - cy * z, BZ, 0, { s: z });
+}
+const APART = () => { const { lo, hi, side } = table, w = hi - lo, h = 2 * side, g = word(); if (h > w) { const z = Math.min((w - 4) / 125, h * .56 / 165), y = h - 165 * z - g; return [[lo + w * .3, -side + g + y / 2, Math.min(y / 200, w * .5 / 132)], [(lo + hi) / 2, side - 83 * z, z], [lo + w * .78, -side + g + y / 2, Math.min(y / 38, w * .36 / 28)]]; } const z = Math.min((h - g) / 200, w * .36 / 132); return [[lo + w * .19, g / 2, z], [lo + w * .53, g / 2, Math.min((h - g) / 165, w * .36 / 125)], [lo + w * .86, g / 2, Math.min(h * .6 / 38, w * .24 / 28)]]; };
+
+// ---- what can be done ----
+const park = () => { for (const k of [...LINES, ...BAGS]) if (!s.at[k].share) B.home(s.at[k], SPOT[k]); };       // whatever the student has not put somewhere else lies in its own place
+const act = {
+  async in(k) { const had = s.line; if (had) await act.out(true); if (k === 'sub' && s.bag) act.down(); Object.assign(s, { line: k, in: 0 }); s.at[k].share = null; park(); B.redraw(); await wait(250); await play(k === 'cannula' || k === 'sub' ? 700 : 1700, q => { s.in = q; B.redraw(); }); s.in = 1; screenSays(); drawView(); tell(W.placed[k], k); },
+  async out(quiet) { const k = s.line; Object.assign(s, { run: false, sore: 0, pool: 0 }); calmed(); screenSays(); drawView(); await play(quiet ? 300 : 600, q => { s.in = 1 - q; B.redraw(); }); s.line = null; s.in = 1; B.home(s.at[k], SPOT[k]); if (!quiet) tell(W.say.out); },
+  down() { if (!s.bag) return; const k = s.bag; Object.assign(s, { bag: null, run: false, sore: 0 }); calmed(); B.home(s.at[k], SPOT[k]); screenSays(); drawView(); },
+  async hang(k) {
+    if (s.line === 'sub') { B.home(s.at[k], SPOT[k]); if (k === 'sal') tell(W.say.underSal, 'driver'); else warn(k[0] === 'k' ? 'underK' : 'underN', 'driver'); return; } act.down(); s.bag = k; s.at[k].share = null; B.redraw(); await wait(450); drawView(); if (s.line === 'port') tell(W.say.needle, 'port'); },
+  async run() {
+    bench.pick(null);       // the card steps aside for good: what happens next is in the magnified view
+    if (s.line === 'sub') { s.run = true; if (calm) s.pool = 1; } else s.run = true; if (!s.done.includes(s.line)) s.done.push(s.line); screenSays(); drawView(); B.redraw(); await wait(700);
+    if (s.line === 'sub') tell(W.ran.sub, 'view'); else if (loud(s.bag)) { await play(900, q => { s.sore = q; drawView(); B.redraw(); }); warn(STRONG[s.bag], 'view'); } else if (s.line === 'cannula' && ARM[s.bag]) tell(W.say[ARM[s.bag]], 'view'); else if (s.bag[0] === 'k' && s.line !== 'sub') tell(W.say.kLarge, 'view'); else tell(W.ran[vein()], 'view'); },
+  async stop() { Object.assign(s, { run: false, sore: 0 }); calmed(); screenSays(); drawView(); await wait(100); tell(W.say.stopped); }
+};
+const why = { in: () => null, hang: () => s.line ? null : W.say.needLine, run: () => !s.line ? W.say.needLine : s.line !== 'sub' && !s.bag ? W.say.needBag : null };
+const does = (key, label, run, no) => ({ key, label, run, why: no || null }), title = k => W.parts[k][0];
+function choices(k) {
+  if (LINES.includes(k)) return s.line === k ? [does('out', W.act.out, () => act.out()), ...LINES.filter(q => q !== k).map(q => does(`to_${q}`, W.act.swap + title(q), () => { bench.pick(null); return act.in(q); }))] : [does('in', W.act.in, () => act.in(k))];
+  if (BAGS.includes(k)) return s.bag === k ? [does('off', W.act.off, async () => { act.down(); B.redraw(); }), ...BAGS.filter(q => q !== k).map(q => does(`bag_${q}`, W.act.swap + title(q), () => { bench.pick(null); return act.hang(q); }))] : [does('hang', W.act.hang, () => act.hang(k), why.hang())];
+  if (k === 'pump' || k === 'driver') return [s.run ? does('stop', W.act.stop, act.stop) : does('run', W.act.run, act.run, why.run())]; return [];
+}
+function describe(id) { const k = id.replace('part:', ''), [name, job] = W.parts[k] || W.parts.body, v = vein(); return { name, job, info: k === 'view' && s.run && s.line ? s.sore > .5 ? W.caution[STRONG[s.bag]][0] : W.ran[v === 'fat' ? 'sub' : v] : k === 'cut' && s.line ? `${W.cut[s.line]}.` : '', actions: B.apart ? [] : choices(k) }; }
+
+// ---- hands ----
+const bodyAt = (u, v) => [(u - bu) / bs, (v - bv) / bs], onBody = ([x, z]) => Math.abs(x) < 44 && z > -66 && z < 32 || Math.abs(x) < 20 && z >= 32 && z < 92 || ((a, c) => { const t = clamp(((x + 31) * a + (z - 20.5) * c) / (a * a + c * c)); return Math.hypot(x + 31 - a * t, z - 20.5 - c * t) < 15; })(-58, -120);
+const onStand = ([x, z]) => Math.abs(x + 66) < 24 && z > -20 && z < 92, footOf = k => { const g = table_[k] || bag[k], [w, h] = g.userData.size, z = SC[k] || 1; return [-w * z / 2, w * z / 2, -h * z / 2, h * z / 2]; };
+const drag = (k, list, drop) => { HOLD.k = k; return B.carry(s.at[k], footOf(k), list, () => { HOLD.k = null; drop(); }); };
+function grab({ id }) {
+  if (LINES.includes(id)) return { free: () => {
+    if (s.line !== id) return drag(id, [table_[id]], () => { const p = s.at[id]; if (onBody(bodyAt(p.u, p.v))) B.attempt(null, () => act.in(id)); else B.changed(); });
+    const [u, v] = at(...SITE[id]); Object.assign(s, { line: null, run: false, sore: 0, pool: 0 }); calmed(); screenSays(); drawView(); s.at[id].u = u; s.at[id].v = v;
+    let gone = 0; const d = drag(id, [table_[id]], () => { if (gone < table.px(18)) B.attempt(null, () => act.in(id)); else { B.home(s.at[id], SPOT[id]); tell(W.say.out); B.changed(); } });
+    return { ...d, move: (x, y) => { gone = Math.hypot(x, y); d.move(x, y); } }; } };       // gone: how far the finger is from its start. On a phone the edge of the table stops the line itself sooner
+  if (BAGS.includes(id)) return { free: () => { const was = s.bag === id; if (was) { act.down(); s.at[id].u = SPOT.hook[0]; s.at[id].v = SPOT.hook[1] - 31 * SC.hung; } return drag(id, [bag[id]], () => { const p = s.at[id]; if (onStand(bodyAt(p.u, p.v))) B.attempt(why.hang(), () => act.hang(id), () => B.home(p, SPOT[id])); else { B.home(p, SPOT[id]); B.changed(); } }); } };
+  return { look: true };
+}
+const nodes = id => { const k = id.replace('part:', ''); if (LINES.includes(k)) return s.line === k ? [tube[k], fit[k], ...(k === 'port' && s.bag ? [extra.huber] : [])] : [table_[k]]; if (BAGS.includes(k)) return [bag[k]]; return { body: [back], veins: [veins], heart: [heart], pump: [pump, stand], driver: [driver], cut: [piece[s.line || 'cannula']], view: [view] }[k]; };
+const shown = () => B.apart ? ['body', 'veins', 'heart'] : [...(s.line ? [s.line, s.line === 'sub' ? 'driver' : 'pump', ...(bagsOut() ? BAGS : s.bag ? [s.bag] : []), 'cut', ...(viewOn() ? ['view'] : [])] : LINES), 'body', 'veins', 'heart'];
+const wordsUnder = (k, t) => { const f = footOf(k), p = table.px(t.length * 3.4 + 6); return [Math.min(f[0], -p), Math.max(f[1], p), ...(OVER.includes(k) ? [f[3], f[3] + word()] : [f[2] - word(), f[2]])]; };
+const loose = () => [...(s.line ? [] : LINES.map(k => ({ it: s.at[k], foot: footOf(k), home: SPOT[k], words: wordsUnder(k, title(k)) }))), ...(bagsOut() ? BAGS.filter(k => k !== s.bag).map(k => ({ it: s.at[k], foot: footOf(k), home: SPOT[k] })) : [])];
+const ground = () => [lies([bu, bv], [-40 * bs, 40 * bs, -62 * bs, 87 * bs])];
+function labels() {
+  if (B.apart) { const q = APART(); return ['body', 'veins', 'heart'].map((k, i) => ({ id: k, text: title(k), at: [q[i][0] + [0, 26, 0][i] * q[i][2], q[i][1] - [98, 12, 19][i] * q[i][2] - 1], side: [0, 1] })); }
+  const l = []; if (!s.line) for (const k of LINES) l.push({ id: k, text: title(k), at: [s.at[k].u, s.at[k].v + (OVER.includes(k) ? footOf(k)[3] + .6 : footOf(k)[2] - .6)], side: [0, OVER.includes(k) ? -1 : 1] }); else { const t = TAG[s.line]; if (s.in > .98) l.push({ id: 'tip', text: W.tip[s.line], at: at(t[0], t[1]), side: [t[2], 0] }); l.push({ id: 'cut', text: W.cut[s.line], at: [SPOT.cut[0], SPOT.cut[1] - DIM.cut[1] * SC.cut / 2 - .6], side: [0, 1] }); }
+  return l;
+}
+
+// ---- the tour, and the touch marks: the next step, worked out from how things stand ----
+const Cap = k => k[0].toUpperCase() + k.slice(1);
+// The lines can go in in any order by hand, so what is said when one comes out names the next only when that is the one that follows it in the tour
+function next() {
+  const step = (id, part, key, phase, run) => ({ id, part, key, phase, do: W.steps[id][0], why: W.steps[id][1], run }), want = LINES.find(k => !s.done.includes(k)), k = s.line; if (!want) return null; const phase = LINES.indexOf(want);
+  if (k && k !== want) { const q = step(`out${Cap(k)}`, k, 'out', Math.min(phase, LINES.indexOf(k)), () => act.out()); if (LINES[LINES.indexOf(k) + 1] !== want || k === 'sub' && CENTRAL.some(z => s.done.includes(z))) q.why = W.steps.outPort[1]; return q; } if (!k) return step(`in${Cap(want)}`, want, 'in', phase, () => act.in(want));
+  if (k === 'sub') return step('runSub', 'driver', 'run', phase, act.run); if (k === 'cannula' && loud(s.bag)) return step('offBag', s.bag, 'off', phase, async () => { act.down(); B.redraw(); }); if (!s.bag) { const q = k === 'cannula' ? 'sal' : 'k100'; return step(q === 'sal' ? 'hangSal' : 'hangK', q, 'hang', phase, () => act.hang(q)); }
+  return step({ cannula: 'runArm', picc: 'runLarge', cvc: 'runCvc', port: 'runPort' }[k], 'pump', 'run', phase, act.run);
+}
+const handle = k => { const [x, z] = SITE[k], j = joins[k]; if (k === 'port') return at(-17.2, 16.4); const L = Math.hypot(j[0] - x, j[1] - z); return at(x + (j[0] - x) / L * 3.4, z + (j[1] - z) / L * 3.4); };
+function marks() {
+  const q = next(); if (!q) return []; const { part, key } = q, go = (a, b) => [{ id: part, key, sign: 'swipe', at: a, to: [b[0] - a[0], b[1] - a[1]] }];
+  if (key === 'in') return go(seenAt([s.at[part].u + GRIP[part][0] * SC[part], s.at[part].v + GRIP[part][1] * SC[part]], FLOOR + GRIP[part][2] * SC[part]), at(...SITE[part])); if (key === 'hang') return go(seenAt([s.at[part].u, s.at[part].v + DIM[part][1] * SC[part] * .4], FLOOR + 6), at(-65, 60)); if (key === 'off') return go([SPOT.hook[0], SPOT.hook[1] - 31 * SC.hung], [SPOT.hook[0] + 60, SPOT.hook[1] - 60]); if (key === 'out') { const h = seenAt(handle(part), BZ + joins[part][2] * bs), to = OUTWARD[part]; return go(h, [h[0] + to[0], h[1] + to[1]]); }
+  return bench.picked === part ? [] : [{ id: part, key, sign: 'tap', at: part === 'pump' ? seenAt([SPOT.pump[0] - 10.4 * SC.pump, SPOT.pump[1] - 7.8 * SC.pump], FLOOR + 12) : seenAt([SPOT.driver[0] + 9 * SC.driver, SPOT.driver[1] + 2 * SC.driver], FLOOR + 7) }];
+}
+const OUTWARD = { cannula: [-10, 30], sub: [-4, -30], picc: [-30, -6], cvc: [-40, 6], port: [-34, 12] }, GRIP = { cannula: [6, 0], sub: [-17, 0], picc: [31, -19.5], cvc: [-38, -14], port: [-9, -5] };
+// The dot always lies on the part: the piece of its surface nearest to the place asked for, seen from where the camera is
+for (const k of LINES) { let best = [1e9]; const v = V(0, 0, 0), g = table_[k]; g.updateMatrixWorld(true); const back_ = g.matrixWorld.clone().invert(); g.traverse(m => { if (!m.isMesh) return; const p = m.geometry.attributes.position, i = m.geometry.index, M = back_.clone().multiply(m.matrixWorld); for (let t = 0; t < i.count; t += 3) { const c = V(0, 0, 0); for (let q = 0; q < 3; q++) c.add(v.fromBufferAttribute(p, i.getX(t + q)).applyMatrix4(M)); c.divideScalar(3); const d = Math.hypot(c.x - GRIP[k][0], c.y - GRIP[k][1]) - c.z * .1; if (d < best[0]) best = [d, c.x, c.y, c.z]; } }); GRIP[k] = best.slice(1); }
+const seenAt = ([u, v], z) => stage.now ? B.where(...stage.spot(B.world(u, v, z))) : [u, v];
+const takes = id => LINES.includes(id) ? s.line ? [] : [at(...SITE[id])] : BAGS.includes(id) && s.line && s.line !== 'sub' && s.bag !== id ? ['pump'] : [];
+
+for (const k of LINES) DIM[k] = table_[k].userData.size; for (const k of BAGS) DIM[k] = [...bag[k].userData.size, 0]; DIM.cut = [60, 44];
+B.start({
+  spots, lay, pieces, describe, grab, nodes, labels, loose, ground, next, marks, takes, leads: true, parts: () => shown().map(k => [B.apart ? `part:${k}` : k, title(k)]), reset: () => { s = fresh(); clock = 0; screenSays(); drawView(); }, moved: () => { hosed = ''; park(); drawView(); },
+  tapped: ({ id }) => B.apart ? `part:${id}` : id, keep: () => s.line ? [s.line] : [], read: () => viewOn() ? [lies(SPOT.view, [-VIEW.w / 2, VIEW.w / 2, -VIEW.h / 2, VIEW.h / 2])] : [], hint: () => wideway ? [0, -table.side + table.px(16)] : [0, bv - 108 * bs - table.px(14)], begin: () => { s.done = s.run && s.line === LINES[0] && !loud(s.bag) ? [s.line] : []; }, stop: () => { HOLD.k = null; },
+  // begin: a cannula already running a bag that suits it has done its step. Any other line comes out first, and a strong bag comes down
+  colours: [{ name: W.colour, value: '#6c757b', paint: [tint.skin] }]
+});
+if (location.hash === '#test') window.__place = n => ({ '@tummy': at(8, -40), '@stand': at(-65, 30), '@away': at(8, -76) })[n], window.__state = () => ({ line: s.line, bag: s.bag, run: s.run, done: [...s.done], sore: s.sore, shelf, wideway, bs, k: table.k });
+</script>
+</html>

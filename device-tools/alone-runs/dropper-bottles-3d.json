@@ -1,0 +1,266 @@
+{
+  "heading": "4. Medicine droppers",
+  "right": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+  "early": ["seal", "shake", "capOff", "over", "hold"],
+  "fixed": { "step": "eyeHold", "run": ["seal", "shake", "capOff", "over", "touchEye", "hold", "squeeze", "corner", "capOn"] },
+  "leaveOut": {
+    "eyeHold": {
+      "run": ["seal", "shake", "capOff", "over"],
+      "list": [["eyeHold", "Hold the tip above the eye without touching it."], ["eyeDrop", "Gently squeeze the sides for 1 drop."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."]]
+    },
+    "eyeDrop": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "corner", "capOn"],
+      "list": [["eyeHold", "Hold the tip above the eye without touching it."], ["eyeDrop", "Gently squeeze the sides for 1 drop."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."]]
+    },
+    "eyeCorner": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "capOn"],
+      "list": [["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."]]
+    },
+    "eyeCapOn": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner"],
+      "list": [["eyeCapOn", "Turn the bottle up and put the cap on."]]
+    },
+    "eyeShake": {
+      "run": ["seal", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": [["eyeShake", "Shake the bottle.", "advice"]]
+    }
+  },
+  "extra": {
+    "nothing done at all": {
+      "run": [],
+      "list": [["eyeHold", "Hold the tip above the eye without touching it."], ["eyeDrop", "Gently squeeze the sides for 1 drop."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "held over the eye, and stopped there": {
+      "run": ["seal", "shake", "capOff", "over", "hold"],
+      "list": [["eyeDrop", "Gently squeeze the sides for 1 drop."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."]]
+    },
+    "every step by hand": {
+      "run": ["sealPull", "shakeBody", "capPull", "turnDown", "carryToEye", "press", "pressCorner", "turnUp", "capDrag"],
+      "list": []
+    },
+    "ear drops in the eye, and stopped there": {
+      "run": ["earFill", "earOut", "earToEye", "earSqueeze"],
+      "list": [["eyeDrop", "You put ear drops in the eye."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "ear drops in the eye, then all done well": {
+      "run": ["earFill", "earOut", "earToEye", "earSqueeze", "seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "You put ear drops in the eye."]]
+    },
+    "all done well, then ear drops in the eye": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn", "earFill", "earOut", "earToEye", "earSqueeze"],
+      "list": [["eyeDrop", "You put ear drops in the eye."]]
+    },
+    "a second drop in the same eye": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "You put a second drop in the same eye."]]
+    },
+    "three drops in the same eye": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "press", "squeeze", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "You put a second drop in the same eye."]]
+    },
+    "a second drop after the corner was pressed": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "You put 2 drops in the eye."]]
+    },
+    "a second drop after the corner was pressed, and the corner not pressed again": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "squeeze", "capOn"],
+      "list": [["eyeDrop", "You put 2 drops in the eye."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."]]
+    },
+    "all done well three times": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn", "capOff", "over", "hold", "squeeze", "corner", "capOn", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "You put 3 drops in the eye."]]
+    },
+    "a drop from a single-use unit, with the eye bottle never opened": {
+      "run": ["unitOpen", "unitHold", "unitSqueeze", "corner", "unitBin"],
+      "list": [["eyeDrop", "You put a drop in the eye from a single-use unit."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "a drop from a single-use unit, then one from the eye bottle in the same eye": {
+      "run": ["unitOpen", "unitHold", "unitSqueeze", "seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "You put a second drop in the same eye."]]
+    },
+    "a drop from a single-use unit, binned, then one from the eye bottle, with no press on the corner between": {
+      "run": ["unitOpen", "unitHold", "unitSqueeze", "unitBin", "seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "You put a second drop in the same eye."]]
+    },
+    "all done well, then a drop from a single-use unit": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn", "unitOpen", "unitHold", "unitSqueeze", "corner", "unitBin"],
+      "list": [["eyeDrop", "You put a drop in the eye from a single-use unit."]]
+    },
+    "two drops from the eye bottle and one from a single-use unit, with the corner pressed after each": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "squeeze", "corner", "capOn", "unitOpen", "unitHold", "unitSqueeze", "corner", "unitBin"],
+      "list": [["eyeDrop", "You put a drop in the eye from a single-use unit."]]
+    },
+    "eye drops in the ear, then all done well": {
+      "run": ["seal", "shake", "capOff", "over", "eyeToEar", "squeeze", "hold", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "These drops are for somewhere else."]]
+    },
+    "mouth drops in the eye, then all done well": {
+      "run": ["mouthFill", "mouthToEye", "mouthSqueeze", "seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "These drops are for somewhere else."]]
+    },
+    "the tip touches the ear on the way, then all done well": {
+      "run": ["seal", "shake", "capOff", "over", "touchEar", "hold", "squeeze", "corner", "capOn"],
+      "list": [["eyeHold", "The tip touched the ear."]]
+    },
+    "the tip touches the ear and the eye, the drop is given there, and it is left at that": {
+      "run": ["seal", "shake", "capOff", "over", "touchEar", "touchEye", "squeeze"],
+      "list": [["eyeHold", "The tip touched the ear."], ["eyeHold", "The tip touched the eye."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."]]
+    },
+    "a drop on the table before the shake, then all done well": {
+      "run": ["seal", "capOff", "over", "squeeze", "shake", "hold", "squeeze", "corner", "capOn"],
+      "list": []
+    },
+    "shaken only after the first drop, and a second one given": {
+      "run": ["seal", "capOff", "over", "hold", "squeeze", "corner", "shake", "squeeze", "corner", "capOn"],
+      "list": [["eyeDrop", "You put 2 drops in the eye."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "shaken with the seal still on, then all done well": {
+      "run": ["shake", "seal", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": []
+    },
+    "shaken by hand in small, even strokes, then all done well": {
+      "run": ["seal", "shakeSmall", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": []
+    },
+    "shaken by hand with the seal on, by its cap, then all done well": {
+      "run": ["shakeCap", "seal", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": []
+    },
+    "shaken by hand by its cap once the seal is off, then all done well": {
+      "run": ["seal", "shakeCap", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": []
+    },
+    "shaken by hand with the cap off, down first, then all done well": {
+      "run": ["seal", "capOff", "shakeBody", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": []
+    },
+    "shaken by hand upside down, let go on the way to the eye, and left at that": {
+      "run": ["seal", "capOff", "over", "shakeTowards"],
+      "list": [["eyeHold", "Hold the tip above the eye without touching it."], ["eyeDrop", "Gently squeeze the sides for 1 drop."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."]]
+    },
+    "one ordinary drag, and one that turns back twice, in place of the shake": {
+      "run": ["seal", "moveBottle", "moveUpDown", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": [["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "everything let go part way, and refused with the seal on, the cap on and the bottle upright, then all done well": {
+      "run": ["capOff", "capPull", "squeeze", "press", "sealPart", "seal", "capPart", "squeeze", "shake", "capOff", "turnPart", "squeeze", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": []
+    },
+    "the bottle moved about the table at every stage, then all done well": {
+      "run": ["moveBottle", "seal", "shake", "moveBottle", "capOff", "moveCap", "over", "moveBottle", "hold", "squeeze", "corner", "capOn", "moveBottle"],
+      "list": []
+    },
+    "the mouth dropper put out of the way, on the ear, then all done well": {
+      "run": ["moveMouth", "seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn"],
+      "list": []
+    },
+    "a drop on the table, away from the eye, then all done well": {
+      "run": ["seal", "shake", "capOff", "over", "squeeze", "hold", "squeeze", "corner", "capOn"],
+      "list": []
+    },
+    "the corner pressed before the drop, and not after it": {
+      "run": ["seal", "shake", "capOff", "over", "corner", "hold", "squeeze", "capOn"],
+      "list": [["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."]]
+    },
+    "the cap back on before the corner is pressed, and the eye opened again": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "capOn", "corner", "shake"],
+      "list": []
+    },
+    "all done well, then the cap taken off again and left off": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn", "capOff"],
+      "list": [["eyeCapOn", "Turn the bottle up and put the cap on."]]
+    },
+    "opened and closed again with no drop given": {
+      "run": ["seal", "shake", "capOff", "capOn"],
+      "list": [["eyeHold", "Hold the tip above the eye without touching it."], ["eyeDrop", "Gently squeeze the sides for 1 drop."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."]]
+    },
+    "I've finished pressed while the drop falls": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeezeAndFinish"],
+      "list": [["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."]]
+    },
+    "two drops, a touched eye, then Try again and nothing done": {
+      "run": ["seal", "capOff", "over", "touchEye", "squeeze", "squeeze", "again"],
+      "list": [["eyeHold", "Hold the tip above the eye without touching it."], ["eyeDrop", "Gently squeeze the sides for 1 drop."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "Stuck? Show me before each step, and once more when all is done": {
+      "run": ["seal", "stuck", "shake", "capOff", "over", "stuck", "hold", "stuck", "squeeze", "stuck", "corner", "stuck", "capOn", "stuck"],
+      "list": [["eyeShake", "Shake the bottle."], ["eyeHold", "Hold the tip above the eye without touching it."], ["eyeDrop", "Gently squeeze the sides for 1 drop."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."]]
+    },
+    "all done well, the cap taken off again, and Stuck? Show me": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "squeeze", "corner", "capOn", "capOff", "stuck", "capOn", "stuck"],
+      "list": [["eyeCapOn", "Turn the bottle up and put the cap on."]]
+    },
+    "a drop from a single-use unit, then Stuck? Show me, which leads to no second drop": {
+      "run": ["unitOpen", "unitHold", "unitSqueeze", "stuck", "corner", "stuck"],
+      "list": [["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeDrop", "You put a drop in the eye from a single-use unit."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "a finger that rests 230 ms before it carries the bottle away from its drop": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "press", "restAway", "corner", "capOn"],
+      "list": []
+    },
+    "a finger that rests 300 ms before it carries the bottle away from its drop": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "press", "restLongAway", "corner", "capOn"],
+      "list": []
+    },
+    "a finger that sets off slowly to carry the bottle away from its drop": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "press", "creepAway", "corner", "capOn"],
+      "list": []
+    },
+    "a finger that rests before it turns the bottle up, after the corner": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "press", "pressCorner", "restTurnUp", "capOn"],
+      "list": []
+    },
+    "a finger that rests before it shakes the bottle, with the seal on": {
+      "run": ["restShake", "seal", "capOff", "over", "hold", "press", "corner", "capOn"],
+      "list": []
+    },
+    "a finger that rests before it shakes the bottle, turned over": {
+      "run": ["seal", "capOff", "over", "restShake", "hold", "press", "corner", "capOn"],
+      "list": []
+    },
+    "a press held for two seconds gives one drop": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "pressLong", "corner", "capOn"],
+      "list": []
+    },
+    "a finger that rests for most of a second, then carries the bottle away from its drop": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "press", "pressThenAway", "corner", "capOn"],
+      "list": []
+    },
+    "a press on the bottle that has given its drop opens its card, and gives no second one": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "press", "cardOpens", "cardOpens", "corner", "capOn"],
+      "list": []
+    },
+    "a drop from a single-use unit, binned by a finger that rests first, then the corner by hand": {
+      "run": ["unitOpen", "unitHold", "unitSqueeze", "restUnitBin", "pressCorner"],
+      "list": [["eyeDrop", "You put a drop in the eye from a single-use unit."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "a drop from a single-use unit, binned, then the corner by hand": {
+      "run": ["unitOpen", "unitHold", "unitSqueeze", "unitBin", "pressCorner"],
+      "list": [["eyeDrop", "You put a drop in the eye from a single-use unit."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "a drop from a single-use unit, binned, then the corner by hand as Stuck? Show me asks": {
+      "run": ["unitOpen", "unitHold", "unitSqueeze", "unitBin", "stuck", "pressCorner", "stuck"],
+      "list": [["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeDrop", "You put a drop in the eye from a single-use unit."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "ear drops in the eye, then the corner by hand": {
+      "run": ["earFill", "earOut", "earToEye", "earSqueeze", "pressCorner"],
+      "list": [["eyeDrop", "You put ear drops in the eye."], ["eyeCapOn", "Turn the bottle up and put the cap on."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "a finger that rests before it pulls the ear dropper out, which then is empty": {
+      "run": ["restEarOut", "earToEye", "earSqueeze"],
+      "list": [["eyeDrop", "Gently squeeze the sides for 1 drop."], ["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."], ["eyeCapOn", "Turn the bottle up and put the cap on."], ["eyeShake", "Shake the bottle.", "advice"]]
+    },
+    "a finger that slides at once on the corner is refused before the drop, and presses it after, then all done well": {
+      "run": ["cornerSlid", "seal", "shake", "capOff", "over", "hold", "press", "cornerSlides", "capOn"],
+      "list": []
+    },
+    "a finger that goes from the corner far off the eye is refused, and has not pressed it": {
+      "run": ["seal", "shake", "capOff", "over", "hold", "press", "cornerFar", "capOn"],
+      "list": [["eyeCorner", "Close the eye and gently press the inner corner for 1 to 2 minutes."]]
+    },
+    "the corner pressed by hand before any drop is refused, then all done well": {
+      "run": ["cornerRefused", "seal", "shake", "capOff", "over", "hold", "cornerRefused", "press", "pressCorner", "capOn"],
+      "list": []
+    }
+  }
+}

@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elastomeric pump</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+  .close-up{ width:100%; height:96px; border:1px solid var(--line); border-radius:8px; display:block }
+</style>
+<img class="poster" src="poster.webp" alt="An elastomeric pump in its pouch beside a patient’s arm, with a thin line from it to the arm.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+// The table, buttons, cards, caution notes, tour and hints all come from learning.js. This page adds the pump, its filling, the arm it is joined to, and what makes it run fast or slow.
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, play, wait, clamp, calm, el } from '../learning.js';
+
+// ---- the words. The source behind each one is in the private device notes ----
+const W = {
+  heading: "How an elastomeric pump works",
+  alt: "A clear pump with a balloon inside is upside down, with its thin line. Under it is a filled syringe with no needle.",
+  start: "First, take the cap off the fill port.",
+  finished: "That was the last step. Now drag the pump up and down, or try two changes at once.",
+  phases: [
+    "fill the pump",
+    "fill the line",
+    "connect it",
+    "let the day pass",
+    "change the speed"
+  ],
+  hints: [
+    "Drag the pump in its pouch up or down.",
+    "Drag the tape off the skin.",
+    "Tap the line, the pump or the connector for more to try.",
+    "Tap See inside to look inside the parts."
+  ],
+  about: [
+    "One syringe stands for the several that a real fill takes. Time runs fast here.",
+    "The marks and sizes are this page’s own. Real pumps differ, and the inside is simplified.",
+    "The pump and line are drawn larger than the body. Heights are drawn smaller.",
+    "The hours are worked out from “about” figures. Real pumps vary by about 10% either way.",
+    "Cleaning and flushing the patient’s line is not taught here."
+  ],
+  parts: {
+    pump: { name: "Elastomeric pump", job: "A stretched balloon squeezes out medicine for a whole day, with no battery, screen or alarm." },
+    shell: { name: "Clear shell", job: "Hard plastic around the balloon. Its marks show how far the balloon has shrunk." },
+    top: { name: "Coloured top", job: "Holds the fill port, where the syringe locks on. The port only lets liquid in." },
+    balloon: { name: "Balloon", job: "Filling stretches it. It then squeezes the medicine out, and shrinks as it empties." },
+    portcap: { name: "Port cap", job: "Covers the fill port before and after filling." },
+    line: { name: "Line", job: "Carries the medicine from the balloon to the connector. If it is bent shut, the medicine stops." },
+    end: { name: "Flow restrictor", job: "A very thin tube that sets the speed. It sits in the connector, and is made for about 31 °C, the warmth of the skin on an arm." },
+    wing: { name: "Winged cap", job: "Closes the end of the line until it is time to connect." },
+    syringe: { name: "Syringe", job: "Fills the pump with an antibiotic. It locks onto the fill port with no needle." },
+    plunger: { name: "Plunger", job: "Stands on the table. Push the syringe onto it to fill the balloon." },
+    tape: { name: "Tape", job: "Holds the connector on the skin, so the flow restrictor stays warm." },
+    pouch: { name: "Pouch", job: "Carries the pump, level with the connector." },
+    clock: { name: "Clock", job: "This page’s own, to show the hours and the speed. A real pump has none." },
+    body: { name: "The patient", job: "Has a PICC in the upper arm. The pump connects to it." },
+    picc: { name: "PICC", job: "Peripherally inserted central catheter: a long line that goes in at the upper arm and ends in the large vein just above the heart." },
+    bottle: { name: "Hot-water bottle", job: "Warms whatever it touches. Try it on the connector." },
+    needle: { name: "Needle", job: "Not needed to fill this pump. The syringe locks straight onto the port." }
+  },
+  do: {
+    portOff: "Take port cap off",
+    attach: "Turn syringe on",
+    push: "Push syringe",
+    detach: "Take syringe off",
+    portOn: "Put port cap on",
+    wingOff: "Take winged cap off",
+    wingOn: "Put winged cap on",
+    go: "Take to patient",
+    warm: "Let it warm up",
+    connect: "Connect to patient",
+    tapeOn: "Tape to skin",
+    tapeOff: "Take tape off",
+    pouch: "Put in pouch",
+    bed: "Wait until bedtime",
+    morn: "Wait until morning",
+    empty: "Wait until empty",
+    renew: "Connect new pump",
+    low: "Lower to floor",
+    high: "Lift 30 cm",
+    level: "Put level again",
+    hot: "Add hot-water bottle",
+    cool: "Take bottle away",
+    kink: "Bend the line",
+    straight: "Straighten the line",
+    salt: "Try sodium chloride 0.9%",
+    little: "Try only 150 mL",
+    needleOn: "Put needle on",
+    needleOff: "Take needle off",
+    covers: "Under the covers?",
+    shower: "In the shower?",
+    off: "Line comes off?",
+    leak: "If it leaks?"
+  },
+  steps: {
+    portOff: { do: "Take the cap off the fill port.", why: "Leave the winged cap on the end of the line." },
+    attach: { do: "Turn the syringe clockwise onto the fill port.", why: "Turn it gently. It needs no needle." },
+    push: { do: "Push the syringe slowly onto its plunger.", why: "Hold the syringe, not the pump’s shell. Here, one syringe stands for several." },
+    detach: { do: "Take the syringe off the fill port.", why: "" },
+    portOn: { do: "Put the cap back on the fill port.", why: "" },
+    wingOff: { do: "Take the winged cap off. Wait for three drops.", why: "The liquid pushes the air out of the line." },
+    wingOn: { do: "Put the winged cap back on the line.", why: "" },
+    go: { do: "Take the pump to the patient.", why: "" },
+    warm: { do: "Let the pump reach room temperature.", why: "It comes from the fridge, and a cold pump runs slower." },
+    wingOff2: { do: "Take the winged cap off to connect the line.", why: "" },
+    connect: { do: "Lock the connector onto the patient’s line.", why: "This line is a PICC. It ends in the large vein just above the heart." },
+    tapeOn: { do: "Tape the connector to the skin.", why: "Skin warmth keeps the flow restrictor at the right temperature." },
+    pouch: { do: "Put the pump in its pouch, level with the connector.", why: "Height changes the speed." },
+    bed: { do: "Let time pass until bedtime.", why: "Then check how far the balloon has shrunk." },
+    morn: { do: "Let time pass until morning.", why: "Then check the balloon again. It is the only sign." },
+    empty: { do: "Let time pass until the pump is empty.", why: "If it empties a little before the nurse comes, that is nothing to worry about." },
+    renew: { do: "Connect a new pump.", why: "A nurse does this. Each pump is used once only." },
+    straight: { do: "Straighten the line.", why: "This lets the medicine run again." },
+    cool: { do: "Take the hot-water bottle away.", why: "The flow restrictor then goes back to skin warmth." },
+    level: { do: "Put the pump level with the connector again.", why: "This brings back the normal speed." },
+    needleOff: { do: "Take the needle off the syringe.", why: "" },
+    wingOnFirst: { do: "Put the winged cap back on the line.", why: "It stays on while you fill the pump." },
+    refill: { do: "Put the syringe back on the fill port.", why: "The pump is not full yet." },
+    low: { do: "Lower the pump to the floor, 60 cm down.", why: "Will the pump last longer, or not as long?" },
+    tapeOff: { do: "Take the tape off the connector.", why: "Watch what happens to the speed." },
+    hot: { do: "Put a hot-water bottle on the connector.", why: "Watch the hours on the clock." },
+    kink: { do: "Bend the line.", why: "Does anything on the pump warn you?" },
+    salt: { do: "Try a new pump filled with sodium chloride 0.9%.", why: "It takes the place of glucose 5%. Watch the clock." },
+    little: { do: "Try a new pump with only 150 mL in it.", why: "The label is for 240 mL. Watch the speed." }
+  },
+  why: {
+    capOn: "The cap is still on the fill port. Take it off first.",
+    full: "The pump is full.",
+    empty: "There is nothing in the pump yet. Fill it first.",
+    syringeOn: "The syringe is still on the fill port. Take it off first.",
+    air: "There is still air in the line. Wait for three drops first.",
+    wingStillOn: "The winged cap is still on the line. Take it off first.",
+    needConnect: "The pump is not connected yet. Connect it to the patient’s line first.",
+    needPouch: "Put the pump in its pouch first.",
+    stopped: "Nothing moves while the line is bent."
+  },
+  caution: {
+    needle: { what: "There is a needle on the syringe.", why: "It damages the fill port." },
+    under: { what: "The pump has less than 81% of the right amount in it.", why: "It would run faster than the label says." },
+    cold: { what: "You connected the pump while it was cold.", why: "The medicine runs slower until the pump warms up." },
+    tapeOff: { what: "The connector is off the skin.", why: "The flow restrictor is colder. On its own, this slows the medicine down." },
+    hot: { what: "The hot-water bottle is on the connector.", why: "The flow restrictor is warmer. On its own, this speeds the medicine up." },
+    low: { what: "The pump is lower than the connector.", why: "On its own, this slows the medicine down." },
+    high: { what: "The pump is higher than the connector.", why: "On its own, this speeds the medicine up." },
+    kink: { what: "The line is bent and the medicine has stopped.", why: "No alarm sounds, so the patient may not know." },
+    notShrunk: { what: "Time has passed, but the balloon has not shrunk.", why: "The line is bent, so the patient is not getting the medicine." },
+    early: { what: "The pump emptied much sooner than expected.", why: "Tell the care team." }
+  },
+  said: {
+    drops: "Three drops have come out, so the air is out of the line.",
+    filled: "The pump is full: 240 mL, to give over 24 hours.",
+    bedtime: "The balloon is about half its size, as it should be.",
+    morning: "The balloon is nearly empty, as it should be.",
+    done: "The pump is empty after about 24 hours. About 3 mL stays behind.",
+    doneLate: "The pump is empty. It took {h} hours.",
+    low: "Being lower slows it to about {rate} mL an hour, so it lasts about {h} hours.",
+    high: "Being higher speeds it up to about {rate} mL an hour, so it lasts about {h} hours.",
+    tapeOff: "In a room at {room} °C it slows to about {rate} mL an hour, so it lasts about {h} hours.",
+    hot: "About {deg} degrees warmer, it runs at about {rate} mL an hour, so it lasts about {h} hours.",
+    salt: "It runs faster than glucose 5%: about {rate} mL an hour, so it lasts about {h} hours.",
+    kink: "The medicine has stopped. Only the balloon can tell you, because it no longer shrinks.",
+    little: "At the labelled speed it would last {h} hours. It runs faster, so it empties before then.",
+    back: "Back to the normal speed. It lasts about {h} hours.",
+    together: "Together, these changes give about {rate} mL an hour, so it lasts about {h} hours.",
+    lowOnly: "Being lower slows it down.",
+    highOnly: "Being higher speeds it up.",
+    tapeOffOnly: "Off the skin, the flow restrictor is cooler, which slows the medicine down.",
+    hotOnly: "The heat speeds it up.",
+    unsure: "With these changes together, the exact speed is not known.",
+    shrunkLess: "The balloon has shrunk less than expected by now.",
+    shrunkMore: "The balloon has shrunk more than expected by now.",
+    smaller: "This balloon started smaller, because less went into the pump.",
+    covers: "It gets too warm there. Keep it on top of the covers, beside the pillow, level with the line.",
+    shower: "Keep the pump out of the water, on a chair or bench.",
+    off: "If the line comes off the pump, do not join it again. Keep it clean and get help straight away.",
+    leak: "Put the pump in a clean plastic bag. Call the number your nurse gave you."
+  },
+  clock: {
+    hour: "Hour {h}",
+    lasts: "Lasts about {h} hours",
+    under: "Lasts under {h} hours",
+    stopped: "Stopped",
+    empty: "Empty",
+    normal: "Normal: 24 h",
+    same: "As labelled",
+    slower: "Slower",
+    faster: "Faster",
+    rate: "{r} mL an hour",
+    cold: "Slow until it warms up",
+    unsure: "Speed not known"
+  },
+  view: {
+    wide: "Line",
+    thin: "Restrictor: a thin tube",
+    skin: "Warm skin",
+    room: "Cool room air",
+    heat: "Hot-water bottle",
+    still: "Nothing moves"
+  },
+  labels: {
+    coldPump: "Pump, cold from fridge",
+    level: "Level with connector",
+    above: "{cm} cm higher",
+    below: "{cm} cm lower",
+    syringe: "Syringe"
+  },
+  // run and cut: for "Try it without help". Approved wording: do not change it here alone. cut: what is left of a card's words in a run
+  run: { task: "Fill the elastomeric pump, then connect it to the patient and make sure it runs at the right speed.", fill: "A pump with too little in it runs faster than the label says.", tried: { empty: "You tried to take the pump to the patient before filling it.", air: "You tried to take the pump to the patient with air in the line." } },
+  cut: { syringe: "Fills the pump with an antibiotic.", end: "A very thin tube that sets the speed.", tape: "Holds the connector on the skin.", pouch: "Carries the pump.", needle: "" },
+  colour: "Coloured top",
+  holds: "{ml} mL in the balloon"
+};
+
+const B = openBench({ heading: W.heading, alt: W.alt, start: W.start, phases: W.phases, finished: W.finished, hints: W.hints, about: W.about, links: [{ name: 'Healthify: IV antibiotics at home', url: 'https://healthify.nz/medicines-a-z/i/intravenous-antibiotics-at-home/' }, { name: 'Healthify: PICC lines', url: 'https://healthify.nz/picc-lines' }], least: { long: 138, wide: 146 }, turns: false, floor: -24 }), { table, bench, stage, rig } = B;
+const model = await loadModel('elastomeric-pump'), all = {}, N = n => all[n], V = (x, y, z) => new THREE.Vector3(x, y, z), paint = {}; model.traverse(o => { all[o.name] ||= o; }); const Q = JSON.parse(N('pump').userData.facts), JOIN = JSON.parse(N('body').userData.join);
+model.traverse(o => { if (o.isMesh) { paint[o.material.name] = o.material; o.castShadow = o.receiveShadow = true; } });
+for (const [n, opacity, color] of [['shell', .17, '#dcebf0'], ['plastic', .26, '#dfe7ea'], ['house', .3, '#cfe0e6'], ['tape', .72, '#d3e6ee']]) Object.assign(paint[n], { transparent: true, opacity, depthWrite: false }).color.set(color);
+paint.wing.color.set('#2f6fae'); Object.assign(paint.steel, { metalness: .3, roughness: .35 });
+
+// ---- the one rate for each thing that changes the speed. Every hour and every mL on the page is worked out from these ----
+const RATE = Q.rate, PER_DEGREE = .023, PER_CM = .005 / 2.5, SALT = 1.10, SKIN = 31.1, ROOM = 21, HOTTER = 10, ENOUGH = .81, NORMAL = Q.fill / RATE, FULL = Q.fill + Q.left, SMALL = 150, LINE = Math.PI * (Q.tube_bore / 2) ** 2 * Q.tube_l / 1000, DROP = .05, LOW = -60, HIGH = 30;       // HOTTER: an example, so many degrees above skin warmth. LINE: mL in the line. DROP: mL in a drop. LOW, HIGH: cm
+const BED = 12, MORN = 22;       // the hours at which the page looks at the pump: joined on at 10 in the morning, bedtime at 10, morning at 8
+const warmth = () => s.hot ? SKIN + HOTTER : s.tape ? SKIN : ROOM, rate = () => s.kink ? 0 : RATE * (1 + PER_DEGREE * (warmth() - SKIN)) * (1 + PER_CM * s.h) * (s.salt ? SALT : 1), rest = () => Math.max(0, s.bal - Q.left), isEmpty = () => rest() < .01, lasts = () => s.hour + (isEmpty() ? 0 : rest() / rate()), round = v => String(Math.round(v)), say = (t, more = {}) => t.replace(/\{(\w+)\}/g, (_, k) => ({ h: round(lasts()), rate: rate().toFixed(1).replace(/\.0$/, ''), ml: round(s.bal), deg: HOTTER, room: ROOM, ...more })[k]);
+
+// ---- the parts. Each has a stand that put() moves and a frame inside it that turns and scales it; a part's own x runs along it ----
+const part = {}, base = new THREE.Object3D(); rig.add(base);
+const make = (key, id, ...things) => { const o = new THREE.Group(), frame = new THREE.Group(); frame.matrixAutoUpdate = false; o.userData.id = id; o.add(frame); for (const t of things) frame.add(typeof t === 'string' ? N(t) : t); rig.add(o); part[key] = { o, frame }; return part[key]; };
+make('shell', 'pump', 'shell', 'marks'); make('top', 'pump', 'top', 'port', 'plug'); make('spout', 'pump', 'spout'); make('portcap', 'portcap', 'portcap'); make('end', 'end', 'end'); make('wing', 'wing', 'wing'); make('syringe', 'syringe', 'barrel'); make('plunger', 'plunger', 'plunger'); make('needle', 'needle', 'needle'); make('tape', 'tape', 'tape'); make('pouch', 'pouch', 'pouch'); make('bottle', 'bottle', 'bottle');
+const solid = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: .45, ...more }), mesh = m => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.castShadow = true; return q; };
+const rubber = mesh(solid('#e6dcc4')), liquid = mesh(solid('#58a4cb', { roughness: .2 })), inSyringe = mesh(solid('#58a4cb', { transparent: true, opacity: .75, depthWrite: false })); const face = c => new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })), cutWall = face('#cdbf9f'), cutLiquid = face('#6fb4d6'); make('balloon', 'balloon', rubber, liquid, cutWall, cutLiquid); cutWall.position.z = .15; cutLiquid.position.z = .3;       // the two flat faces that show where the balloon is cut open
+ part.syringe.frame.add(inSyringe); inSyringe.castShadow = false; inSyringe.renderOrder = 2;
+for (const n of ['shell', 'marks']) N(n).castShadow = false; N('shell').renderOrder = 6; N('marks').renderOrder = 7; N('end_house').renderOrder = 6; N('barrel_tube').renderOrder = 5; N('tape_film').renderOrder = 8; for (const n of ['shell', 'end_house', 'barrel_tube', 'tape_film']) N(n).castShadow = false;
+const lathe = pts => { const g = new THREE.LatheGeometry(pts.map(([x, r]) => new THREE.Vector2(Math.max(0, r), x)), 48); g.rotateZ(-Math.PI / 2); return g; };
+// The balloon, by the same rule as build.py: a cylinder with round ends whose length grows evenly with what is in it
+const capsule = ml => { const long = Q.balloon_l0 + (Q.balloon_l1 - Q.balloon_l0) * ml / Q.most; let a = 0, b = long / 2; for (let i = 0; i < 40; i++) { const r = (a + b) / 2; Math.PI * r * r * (long - 2 * r) + 4 / 3 * Math.PI * r ** 3 < ml * 1000 ? a = r : b = r; } return [long, (a + b) / 2]; };
+function bag(ml, out) { const [long, r] = capsule(ml), q = r + out, a = Q.root - r, b = Q.root - long + r, n = 12, l = []; for (let i = 0; i <= n; i++) l.push([a + q * Math.cos(Math.PI / 2 * i / n), q * Math.sin(Math.PI / 2 * i / n)]); for (let i = 0; i <= n; i++) l.push([b - q * Math.sin(Math.PI / 2 * i / n), q * Math.cos(Math.PI / 2 * i / n)]); return l; }
+let bagged = -1, holds = false; function swell(ml) {
+  holds = ml > 1; ml = Math.max(Q.left, ml); if (Math.abs(ml - bagged) < .05) return; bagged = ml; const [long, r] = capsule(ml), t = clamp(1000 * Q.rubber / (2 * Math.PI * r * long), .7, 2.2), cut = (l, q) => l.slice(l.findIndex(p => p[1] > q)).filter(p => p[0] < Q.root - .1), out = [[Q.root - .05, 3.7 + t], ...cut(bag(ml, t), 3.7 + t)], inn = [[Q.root - .05, 3.7], ...cut(bag(ml, 0), 3.7)];
+  const flat = (m, l) => { m.geometry.dispose(); m.geometry = new THREE.ShapeGeometry(new THREE.Shape([...l, ...l.slice().reverse().map(([x, y]) => [x, -y])].map(q => new THREE.Vector2(...q)))); }; flat(cutWall, out); flat(cutLiquid, inn);
+  rubber.geometry.dispose(); rubber.geometry = lathe([...out, ...inn.reverse()]); liquid.geometry.dispose(); liquid.geometry = lathe([[Q.root - 9.5, 0], ...bag(ml, -.15).filter(p => p[0] < Q.root - 9.5)]);
+}
+// arrows that show the balloon squeezing, with See inside on
+const squeeze = new THREE.Group(), dart = (() => { const p = new THREE.Shape(); p.moveTo(0, 0); p.lineTo(7, 5.5); p.lineTo(7, 2); p.lineTo(17, 2); p.lineTo(17, -2); p.lineTo(7, -2); p.lineTo(7, -5.5); return new THREE.ShapeGeometry(p); })(), darts = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(dart, new THREE.MeshBasicMaterial({ color: '#7a2a18', depthTest: false, transparent: true, side: THREE.DoubleSide })); m.renderOrder = 12; m.userData.ghost = true; squeeze.add(m); return m; }); part.balloon.frame.add(squeeze);
+// the table's edge that the plunger stands on
+const slab = make('slab', 'plunger', new THREE.Mesh(new THREE.BoxGeometry(5, 90, 40), solid('#a08f78', { roughness: .8 }))); slab.o.traverse(m => { m.userData.ghost = true; });
+
+// ---- the body, with its veins, heart and PICC. How it is made see-through is from infusion-lines-3d ----
+const own = (id, ...names) => { const g = new THREE.Group(); g.userData.id = id; for (const n of names) g.add(N(n)); rig.add(g); return g; }, dim = g => g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = false; });
+const film = own('tape', 'tape_on'), front = own('body', 'body'), back = new THREE.Group(), veins = own('body', 'veins'), heart = own('body', 'heart', 'arteries', 'pulmonary'), picc = own('picc', 'picc_in', 'picc_out'); { const o = front.children[0].clone(); o.traverse(m => { if (m.isMesh) m.material = solid('#dde1e3', { roughness: .9 }); }); o.scale.z = .1; o.position.z = -12; back.add(o); back.userData.id = 'body'; rig.add(back); }
+front.traverse(o => { o.userData.ghost = true; if (o.isMesh) o.renderOrder = 6; }); for (const g of [front, veins, heart, picc, film]) dim(g); film.traverse(o => { if (o.isMesh) o.renderOrder = 9; }); { const m = N('marks'); m.scale.z = .001; m.material.depthTest = false; m.material.transparent = true; m.renderOrder = 10; }       // the lines are drawn in the balloon's own middle plane, or a camera above the table would read them a little too full veins.traverse(o => { if (o.isMesh) o.renderOrder = 7; });
+const glass = (m, low, high, power, color) => { Object.assign(m, { transparent: true, depthWrite: false, metalness: 0, roughness: .4 }); if (color) m.color.set(color); m.customProgramCacheKey = () => `${low} ${high} ${power}`; m.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\n gl_FragColor.a = mix(${low.toFixed(2)}, ${high.toFixed(2)}, pow(1. - abs(dot(normal, normalize(vViewPosition))), ${power.toFixed(1)}));`); }; };
+glass(paint.skin, .03, .96, 4.2, '#6c757b'); glass(paint.vein, .55, .95, 1.4, '#5b9ee8'); N('picc_in').traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.renderOrder = 8; } });
+
+// ---- the line, its liquid, the drop, and the marks for height ----
+const hose = new THREE.Group(), wall = mesh(solid('#b9cdd4', { transparent: true, opacity: .55, depthWrite: false })), wet = mesh(solid('#3d8fb8')); wall.renderOrder = 5; hose.userData.id = 'line'; hose.add(wall, wet); rig.add(hose); const drop = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), solid('#3d8fb8', { roughness: .15 })); drop.userData.ghost = true; rig.add(drop);
+const strip = (w, h, c = '#4c5a62') => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: c })); m.scale.set(w, h, 1); m.userData.ghost = true; rig.add(m); return m; }, rule = strip(.7, 1), ticks = [strip(5, .7), strip(5, .7), strip(5, .7)], levelLine = Array.from({ length: 14 }, () => strip(1, .7, '#1d5c63'));
+
+// ---- two panes: the page's own clock, and the restrictor drawn large ----
+const pane = id => { const c = document.createElement('canvas'), map = new THREE.CanvasTexture(c), g = new THREE.Group(), sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, toneMapped: false })), rim = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), solid('#30373c')); map.colorSpace = THREE.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter; g.userData.id = id; g.add(rim, sheet); rig.add(g); return { c, map, g, sheet, rim, w: 60, h: 30 }; }, clock = pane('clock'), view = pane('view');
+const sharp = () => Math.min(2, devicePixelRatio || 1);
+function fresh(p) { const k = table.k * sharp(), w = Math.max(8, Math.round(p.w * k)), h = Math.max(8, Math.round(p.h * k)); if (p.c.width !== w || p.c.height !== h) { p.c.width = w; p.c.height = h; p.map.dispose(); } p.sheet.scale.set(p.w, p.h, 1); p.sheet.position.z = 1.3; p.rim.scale.set(p.w + 2, p.h + 2, 2.4); p.map.needsUpdate = true; return [p.c.getContext('2d'), w, h]; }
+const write = (g, t, x, y, size, most, bold, colour = '#22282c', align = 'left') => { g.fillStyle = colour; g.textAlign = align; g.textBaseline = 'middle'; g.font = `${bold ? 700 : 600} ${size}px system-ui,sans-serif`; const m = g.measureText(t).width; if (m > most) g.font = `${bold ? 700 : 600} ${size * most / m}px system-ui,sans-serif`; g.fillText(t, x, y); };
+const pace = () => s.kink || !rate() ? 'stopped' : s.cold ? 'cold' : s.small && rate() < RATE * .995 ? 'unsure' : s.small || rate() > RATE * 1.005 ? 'faster' : rate() < RATE * .995 ? 'slower' : 'same';
+const lastWords = () => isEmpty() ? W.clock.empty : s.kink ? W.clock.stopped : s.cold ? W.clock.cold : say(s.small ? W.clock.under : W.clock.lasts);
+function drawClock() {
+  const [g, w, h] = fresh(clock), px = sharp(), pad = 6 * px, slim = w < 235 * px, R = Math.min(h / 2 - pad, w * (slim ? .13 : .16)), cx = pad + R, x = cx + R + pad * 1.6, wide = w - x - pad, dim_ = h / 4.1, size = Math.min(dim_ * .82, 19 * px), hour = s.hour; g.fillStyle = '#f6f3ee'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff'; g.strokeStyle = '#22282c'; g.lineWidth = 2 * px; g.beginPath(); g.arc(cx, h / 2, R, 0, 7); g.fill(); g.stroke(); const turn = q => -Math.PI / 2 + q / 24 * 2 * Math.PI; g.fillStyle = '#8fbcc2'; g.beginPath(); g.moveTo(cx, h / 2); g.arc(cx, h / 2, R * .86, turn(0), turn(Math.min(24, hour))); g.fill(); for (let i = 0; i < 24; i += 2) { const a = turn(i), l = i % 6 ? .9 : .78; g.beginPath(); g.moveTo(cx + R * l * Math.cos(a), h / 2 + R * l * Math.sin(a)); g.lineTo(cx + R * Math.cos(a), h / 2 + R * Math.sin(a)); g.lineWidth = px; g.stroke(); } g.lineWidth = 2.5 * px; g.beginPath(); g.moveTo(cx, h / 2); g.lineTo(cx + R * .74 * Math.cos(turn(hour)), h / 2 + R * .74 * Math.sin(turn(hour))); g.stroke();
+  clock.painted = [pace(), lastWords(), round(s.hour), rate().toFixed(1)].join(); const p = pace(), sign = { same: '=', slower: '\u25BC', faster: '\u25B2', stopped: '\u25A0', cold: '\u25BC', unsure: '?' }[p]; write(g, say(W.clock.hour, { h: s.small && isEmpty() ? `< ${round(hour)}` : round(hour) }), x, dim_ * .62, size, wide * .5, true); if (!slim && !s.small && !s.cold && !isEmpty()) write(g, say(W.clock.rate, { r: rate().toFixed(1).replace(/\.0$/, '') }), w - pad, dim_ * .62, size * .82, wide * .48, false, '#22282c', 'right');
+  write(g, lastWords(), x, dim_ * 1.55, size * 1.08, wide, true, ['same', 'unsure'].includes(p) || isEmpty() ? '#22282c' : '#7a2a18');
+  const top = Math.max(NORMAL * 1.5, Number.isFinite(lasts()) ? lasts() * 1.05 : 0), at = q => x + wide * q / top, y = dim_ * 2.12, tall = dim_ * .5; g.fillStyle = '#d9d4ca'; g.fillRect(x, y, wide, tall); const finish = Number.isFinite(lasts()) ? lasts() : hour; g.fillStyle = '#58a4cb'; g.fillRect(x, y, at(finish) - x, tall); g.fillStyle = '#22586f'; g.fillRect(x, y, at(hour) - x, tall); g.fillStyle = '#22282c'; g.fillRect(at(NORMAL) - px, y - 2 * px, 2 * px, tall + 5 * px); if (Number.isFinite(lasts())) { g.beginPath(); g.moveTo(at(finish), y); g.lineTo(at(finish), y + tall); g.lineWidth = 2 * px; g.strokeStyle = '#22586f'; g.stroke(); }
+  const foot = dim_ * 3.35; write(g, slim ? `${NORMAL} h` : W.clock.normal, at(NORMAL), foot, size * .74, wide * .5, false, '#22282c', 'center'); if (!isEmpty()) write(g, `${sign} ${W.clock[p === 'cold' ? 'slower' : p]}`, x, foot, size * .8, at(NORMAL) - x - wide * (slim ? .24 : .22), true, ['same', 'unsure'].includes(p) ? '#22282c' : '#7a2a18');
+}
+let clockwork = 0;       // how far the specks in the line have gone
+function drawThin(g, w, h, px) {       // the line, the flow restrictor and the line again, lying on what is under it
+  const row = Math.min(h * .2, 20 * px), size = row * .72, ground = h * .74, mid = h * .47, big = h * .13, fine = h * .022, a = w * .3, b = w * .72; g.fillStyle = '#f6f3ee'; g.fillRect(0, 0, w, h); g.fillStyle = s.hot ? '#c98a80' : s.tape ? '#e8bfa2' : '#cddbe0'; g.fillRect(0, ground, w, h - ground); if (s.hot) for (let i = 0; i < 9; i++) { g.strokeStyle = '#8c3a30'; g.lineWidth = 1.6 * px; g.beginPath(); const x = w * (i + .5) / 9; g.moveTo(x, ground - 2 * px); g.bezierCurveTo(x + 5 * px, ground - 7 * px, x - 5 * px, ground - 11 * px, x, ground - 17 * px); g.stroke(); }
+  g.fillStyle = '#58a4cb'; g.strokeStyle = '#22586f'; g.lineWidth = 1.6 * px; g.beginPath(); g.moveTo(0, mid - big); g.lineTo(a - big, mid - big); g.lineTo(a, mid - fine); g.lineTo(b, mid - fine); g.lineTo(b + big, mid - big); g.lineTo(w, mid - big); g.lineTo(w, mid + big); g.lineTo(b + big, mid + big); g.lineTo(b, mid + fine); g.lineTo(a, mid + fine); g.lineTo(a - big, mid + big); g.lineTo(0, mid + big); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = '#8a4f1c'; g.lineWidth = 3 * px; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(a, mid + q * (fine + 2 * px)); g.lineTo(b, mid + q * (fine + 2 * px)); g.stroke(); }
+  g.fillStyle = '#fff'; const speck = (x, y) => { g.beginPath(); g.arc(x, y, 1.9 * px, 0, 7); g.fill(); }; for (let i = 0; i < 9; i++) { const y = mid + big * .7 * Math.sin(i * 2.4), t = (i / 9 + clockwork * .25) % 1; speck(t * (a - big), y); speck(b + big + t * (w - b - big), y); } for (let i = 0; i < 4; i++) speck(a + (i / 4 + clockwork) % 1 * (b - a), mid);       // the same liquid passes all three, so it runs faster where the tube is thin
+  write(g, W.view.wide, 5 * px, row * .6, size, a, false); write(g, W.view.thin, (a + b) / 2 + w * .1, row * .6, size, w * .6, true, '#7a3d10', 'center'); write(g, s.hot ? W.view.heat : s.tape ? W.view.skin : W.view.room, 5 * px, (ground + h) / 2, size, w * .5, true); if (!rate() || isEmpty()) write(g, W.view.still, w - 5 * px, (ground + h) / 2, size, w * .42, true, '#7a2a18', 'right');
+}
+const closeUp = el('canvas', null, { className: 'close-up' }); closeUp.setAttribute('aria-hidden', 'true');
+function drawView() { if (!s) return; if (part.view_on) { const [g, w, h] = fresh(view); drawThin(g, w, h, sharp()); } if (closeUp.isConnected) { const px = sharp(), w = Math.round(closeUp.clientWidth * px), h = Math.round(closeUp.clientHeight * px); if (w && (closeUp.width !== w || closeUp.height !== h)) { closeUp.width = w; closeUp.height = h; } if (w) drawThin(closeUp.getContext('2d'), w, h, px); } }
+const panes = () => { drawClock(); drawView(); };
+let last = 0; const tick = t => { requestAnimationFrame(tick); if (!s || calm || document.hidden || B.apart || !s.joined || !rate() || isEmpty() || !(part.view_on || closeUp.isConnected) || t - last < 33) return; clockwork += Math.min(.1, (t - last) / 1000) * .55 * rate() / RATE; last = t; drawView(); if (part.view_on) stage.draw(); }; requestAnimationFrame(tick);
+
+// ---- how it stands ----
+let s; const H = { id: null, u: 0, v: 0 };       // H: what a finger is carrying
+const start = () => ({ patient: false, port: true, syr: false, needle: false, left: FULL, put: 0, bal: 0, line: 0, lost: 0, given: 0, total: FULL, wing: true, drops: 0, falls: null, cold: false, joined: false, tape: false, taped: false, pouch: false, h: 0, hot: false, kink: false, salt: false, small: false, hour: 0, swap: 1, early: false, unmoved: false, trying: false, tries: [], told: [], cleared: false });       // cleared: the three drops were waited for; for the end list of a run
+const TRIES = ['low', 'tapeOff', 'hot', 'kink', 'salt', 'little'], running = () => s.joined && s.pouch, filled = () => s.put > FULL - .05;
+
+// ---- where things lie ----
+const SPOT = {}; let F = 1, Ea = -Math.PI / 2, sideways = false, axis = -Math.PI / 2, bs = 1, bu = 0, bv = 0, Fp = .4, Fe = .5, drop60 = 60, tall = true;
+const at = (x, z) => [bu + x * bs, bv + z * bs], along = (p, d, a) => [p[0] + Math.cos(a) * d, p[1] + Math.sin(a) * d];
+const STAND = Q.thumb_x + 3, LONG = STAND + 60 / Q.area + Q.on + 35 - Q.base + 9;       // the filling, end to end: the syringe on its plunger, the pump parked above it
+function spots() {
+  const { lo, hi, side } = table, w = hi - lo, h = 2 * side, px = n => table.px(n);
+  // filling: one above the other, or one beside the other on a table too low for that
+  sideways = h * table.k < 340 && w > h; F = Math.min(.78, (sideways ? w - px(8) : h - px(8)) / LONG, (sideways ? h / 170 : w / 190)); axis = sideways ? Math.PI : -Math.PI / 2; Ea = sideways ? 0 : -Math.PI / 2; const span = LONG * F;
+  if (sideways) { const v = side - 44 * F - (h - 165 * F) * .3; SPOT.foot = [(lo + hi) / 2 - span / 2 + 6 * F, v]; SPOT.end = [(lo + hi) / 2 + span / 2 - 62 * F, v - 66 * F]; SPOT.portcap = [(lo + hi) / 2 + span / 2 - 200 * F, v - 60 * F]; SPOT.wing = [SPOT.end[0] + 30 * F, SPOT.end[1] - 22 * F]; }
+  else { const u = (lo + hi) / 2 - 8 * F; SPOT.foot = [u, -span / 2 + 6 * F]; SPOT.end = [u + Math.min(84 * F, hi - u - 14 * F), SPOT.foot[1] + 250 * F]; SPOT.portcap = [u - Math.min(72 * F, u - lo - 14 * F), SPOT.foot[1] + 285 * F]; SPOT.wing = [SPOT.end[0], SPOT.end[1] - 100 * F]; }
+  // with the patient: the pump's column, the arm beside it, and a strip or a side for the clock
+  tall = h > w * .95; const gap = px(9); let scene;
+  if (tall) { const c = clamp(h * .19, px(74), px(104)), spare = h - c - 2 * gap; part.view_on = spare > 200; const q = part.view_on ? clamp(spare - 178, px(100), 62) : 0; clock.w = view.w = w - 4; clock.h = c - 2; view.h = q; SPOT.clock = [(lo + hi) / 2, -side + c / 2]; SPOT.view = [(lo + hi) / 2, -side + c + gap + q / 2]; const under = -side + c + gap + (q ? q + gap : 0); scene = [lo + 1, hi - 1, under, side - 1]; SPOT.tray = [lo + 2, hi - 2, -side + px(16), under - gap]; }
+  else { const c = clamp(h * .3, px(70), px(130)), left = Math.min(w * .56, h * .82 + 8), x0 = lo + Math.max(0, (w - left - Math.min(w - left, px(620))) / 2), x1 = Math.min(hi - 2, x0 + left + px(620)); scene = [x0 + 1, x0 + left, -side + 1, side - 1]; clock.w = view.w = x1 - scene[1] - 4; clock.h = c; const mid = (scene[1] + 4 + x1) / 2, q = h - c - 3 * gap; part.view_on = q * table.k > 95; view.h = Math.min(q, clock.w * .36); const all = c + (part.view_on ? view.h + 2 * gap : 0); SPOT.clock = [mid, all / 2 - c / 2]; SPOT.view = [mid, all / 2 - c - 2 * gap - view.h / 2]; SPOT.tray = [scene[1] + 4, x1, -side, side]; }
+  const [x0, x1, y0, y1] = scene, sw = x1 - x0, sh = y1 - y0; bs = Math.min(1.12, sh / 207, sw / 134); Fp = clamp(Math.min((sw - 105 * bs) / 86, sh / 330), .24, .52); const col = 87 * Fp, wideAll = Math.max(col + 107 * bs, 137 * bs); bu = Math.min(x1 - 44 * bs, (x0 + x1) / 2 + wideAll / 2 - 44 * bs); bv = y1 - 87 * bs;
+  const L = at(-40.2, 2.6)[1], u = Math.max(x0 + 47 * Fp, at(-63, 0)[0] - 41 * Fp); drop60 = Math.min(111 * bs, L - y0 - 72 * Fp, (y1 - L - 108 * Fp) * 2); if (drop60 < 34) drop60 = Math.min(34, L - y0 - 72 * Fp); SPOT.level = [u, L];
+  let [a, b, c0, d0] = SPOT.tray; const tw = b - a, spareT = Math.max(0, d0 - c0 - (72 * Fp + 60 + px(70))) / 2; c0 += spareT; d0 -= spareT; const th = d0 - c0, two = th > 72 * Fp + px(84); Fe = clamp(two ? Math.min((tw - 24) / 120, (th - 72 * Fp - px(50)) / 40) : (tw - 24 - 180 * Fp) / 110, .3, 1); const free = Math.max(0, tw - (two ? 0 : 180 * Fp) - 101 * Fe) / (two ? 3 : 4), my = two ? d0 - px(20) - 14 * Fe : (c0 + d0) / 2, x = two ? a : a + free + 180 * Fp; SPOT.lying = two ? [(a + b) / 2 + 34 * Fp, c0 + 36 * Fp] : [a + free + 124 * Fp, my]; SPOT.loose = [x + free + 41 * Fe, my]; SPOT.tape = [b - free - 23 * Fe, my]; SPOT.gone = [SPOT.loose[0], SPOT.loose[1] - 26 * Fe];
+  panes_ = true;
+}
+let panes_ = false;
+const cm = h => h / 60 * drop60, foot0 = () => STAND + 60 * (s.left / FULL) / Q.area;       // the syringe's 0 line, measured from the slab
+const MID = -52;       // the middle of the pump along its own x, where the balloon is
+const arm = () => { const [x, y, z] = JOIN.at; return { u: at(x, y)[0], v: at(x, y)[1], z: z * bs, a: (JOIN.turn + 180) * Math.PI / 180, s: JOIN.k * bs }; }, onArm = d => { const q = arm(); const [u, v] = along([q.u, q.v], d * q.s, q.a); return { ...q, u, v }; };
+
+// ---- laying the parts out. A part that is free glides to its place; what is joined moves as one ----
+const now = new Map(), rot = (k, a) => new THREE.Matrix4()[`makeRotation${k}`](a), size = new THREE.Vector3(); let step = 1, more = false;
+function glide(key, to, exact) { const q = now.get(key); if (!q || exact || step === 1 || H.id === key) { const n = { ...to }; now.set(key, n); return n; } for (const k in to) { let d = to[k] - q[k]; if (k === 'a') d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < (k === 's' || k === 'a' ? .002 : .02)) q[k] = to[k]; else { q[k] += d * step; more = true; } } return q; }
+function set(key, p, { dx = 0, twist = 0, hide = false, lift = 0 } = {}) { const { o, frame } = part[key], [u, v] = along([p.u, p.v], dx * p.s, p.a); B.put(o, u, v, p.z + lift, 0, { on: base, hide }); frame.matrix.copy(rot('Z', p.a)).scale(size.setScalar(Math.max(.001, p.s))).multiply(rot('X', twist)); frame.matrixWorldNeedsUpdate = true; o.visible = !hide; }
+const held = (key, p) => H.id === key ? { ...p, u: H.u, v: H.v, z: 26 } : p;
+function pumpPose() {
+  if (!s.patient) { const d = s.syr ? foot0() + Q.on : STAND + 60 / Q.area + Q.on + 35, [u, v] = along(SPOT.foot, d * F, axis + Math.PI); return { u, v, z: 0, a: axis, s: F }; }
+  const f = Fp * s.swap; if (s.pouch) { const [u, v] = SPOT.level; return { u, v: v + cm(s.h) - MID * f, z: 6, a: Math.PI / 2, s: f }; } return { u: SPOT.lying[0], v: SPOT.lying[1], z: 0, a: 0, s: f };
+}
+const looseTape = () => { const [u, v] = s.pouch ? at(16, -80) : SPOT.tape; return { u, v, z: -10, a: 0, s: s.pouch ? Math.min(Fe, .9 * bs) : Fe * .9 }; };       // beside the hand once the clock lies where the loose things were
+let P = {}, E = {};       // where the pump and the line's end stand now
+function lay(k) {
+  step = k; more = false; if (panes_) { panes_ = false; panes(); } B.put(base, 0, 0); const patient = s.patient;
+  P = glide('pump', held('pump', pumpPose()), s.syr && !patient || s.pouch && H.id === 'height'); const turn = patient && Math.sin(P.a) > .5 ? Math.PI : 0; set('shell', P); set('top', P); set('spout', P, { twist: turn }); set('balloon', P); swell(s.bal); part.shell.o.userData.id = part.top.o.userData.id = 'pump';
+  cutWall.visible = B.inside && !B.apart; cutLiquid.visible = cutWall.visible && holds; liquid.visible = holds && !cutWall.visible; squeeze.visible = B.inside && !B.apart && s.bal > 6; if (squeeze.visible) { const [long, r] = capsule(s.bal), m = Q.root - long / 2; [[m + 14, r, 1], [m - 14, r, 1], [m + 14, r, -1], [m - 14, r, -1]].forEach(([x, y, q], i) => { darts[i].position.set(x, y * q, 1); darts[i].rotation.z = q * Math.PI / 2; }); darts[4].position.set(Q.root - long, 0, 1); darts[4].rotation.z = Math.PI; }
+  s.port ? (set('portcap', P), now.set('portcap', { ...P, u: along([P.u, P.v], 38 * P.s, P.a)[0], v: along([P.u, P.v], 38 * P.s, P.a)[1] })) : set('portcap', glide('portcap', held('portcap', { u: SPOT.portcap[0], v: SPOT.portcap[1], z: 0, a: axis, s: F })), { dx: -38 });
+  const [fu, fv] = along(SPOT.foot, foot0() * F, axis + Math.PI), Y = glide('syringe', held('syringe', { u: fu, v: fv, z: 0, a: axis, s: F }), s.syr), off = { hide: patient }; set('syringe', Y, off); set('plunger', Y, { dx: 60 * (s.left / FULL) / Q.area, ...off }); set('needle', Y, { dx: -9.3, hide: patient || !s.needle }); set('slab', { u: SPOT.foot[0], v: SPOT.foot[1], z: 0, a: axis, s: F }, { dx: 3, ...off });
+  const full = 60 * (s.left / FULL) / Q.area; inSyringe.visible = full > .3; if (inSyringe.visible && inSyringe.key !== full.toFixed(2)) { inSyringe.key = full.toFixed(2); inSyringe.geometry.dispose(); inSyringe.geometry = lathe([[1, 0], [1, Q.bore / 2 - .3], [full + .8, Q.bore / 2 - .3], [full + .8, 0]]); }
+  // the line's end and its winged cap
+  E = s.joined ? glide('end', arm(), false) : glide('end', held('end', patient ? { u: SPOT.loose[0], v: SPOT.loose[1], z: 0, a: 0, s: Fe } : { u: SPOT.end[0], v: SPOT.end[1], z: 0, a: Ea, s: F })); set('end', E);
+  s.wing ? (set('wing', E), now.set('wing', { ...E })) : set('wing', glide('wing', held('wing', patient ? { u: SPOT.gone[0], v: SPOT.gone[1], z: 0, a: 0, s: Fe } : { u: SPOT.wing[0], v: SPOT.wing[1], z: 0, a: Ea, s: F })), { hide: s.joined });
+  // the patient
+  const b = [bu, bv, 0, 0, { s: bs, hide: !patient }]; for (const o of [front, back, veins, heart, picc]) B.put(o, ...b);
+B.put(film, bu, bv, 0, 0, { s: bs, hide: !patient || !s.tape }); if (s.tape) now.set('tape', { ...onArm(-22), z: 12, s: Fe * .9 }); set('tape', s.tape ? now.get('tape') : glide('tape', held('tape', looseTape())), { hide: !patient || s.tape }); paint.house.opacity = B.inside ? .96 : .3;
+  const pouch = { u: SPOT.level[0], v: SPOT.level[1] + (s.pouch ? cm(s.h) : 0) - MID * Fp, z: 6, a: Math.PI / 2, s: Fp }, C = s.pouch ? { ...P, s: Fp } : glide('pouch', held('pouch', pouch)); if (s.pouch) now.set('pouch', { ...C }); set('pouch', C, { hide: !patient });
+  set('bottle', glide('bottle', held('bottle', s.hot ? { ...onArm(-30), z: 22, s: .36 * bs } : { u: SPOT.level[0], v: at(0, 120)[1], z: 22, a: 0, s: .001 }), !s.hot && H.id !== 'bottle'), { hide: !s.hot });
+  const show = patient; rule.visible = show; const [lu, lv] = SPOT.level, ru = lu - 43 * Fp; rule.position.set(ru, lv + cm(-15), -4); rule.scale.y = cm(90); ticks.forEach((t, i) => { t.visible = show; t.position.set(ru + 1.5, lv + cm([HIGH, 0, LOW][i]), -4); }); const from = lu + 42 * Fp, to = onArm(-22).u; levelLine.forEach((m, i) => { m.visible = show; const q = (to - from) / levelLine.length; m.position.set(from + (i + .5) * q, lv, 19); m.scale.x = q * .55; });
+  clock.g.visible = view.g.visible = true; B.put(clock.g, ...SPOT.clock, -8, 0, { hide: !(patient && running()) || B.alone.on }); B.put(view.g, ...SPOT.view, -8, 0, { hide: !(patient && running() && part.view_on) || B.alone.on });       // neither is shown in a run: they say what was missed
+  drop.visible = s.falls != null; if (drop.visible) { drop.position.set(E.u, E.v - (3 + 46 * s.falls * s.falls) * E.s, E.z); drop.scale.setScalar(2.4 * E.s); } pipe(); return more;
+}
+let piped = '', bend = [0, 0];
+function pipe() {       // the line, from the pump's side piece to its end
+  hose.visible = true; const turn = s.patient && Math.sin(P.a) > .5 ? -1 : 1, side = P.a + turn * Math.PI / 2, a = along(along([P.u, P.v], Q.spout[0] * P.s, P.a), Q.spout[1] * P.s, side), b = along([E.u, E.v], (Q.end + 1) * E.s, E.a), k = Math.max(E.s, .28), out = along(a, 15 * P.s, side), into = along(b, -17 * k, E.a), d = Math.hypot(into[0] - out[0], into[1] - out[1]), key = [...a, ...b, P.a, E.a, s.kink, d].map(q => +q === q ? q.toFixed(1) : q).join(); 
+  if (key !== piped) {
+    piped = key; const mid = [(out[0] + into[0]) / 2, (out[1] + into[1]) / 2], n = [-(into[1] - out[1]) / (d || 1), (into[0] - out[0]) / (d || 1)], g = s.patient ? s.joined ? Math.min(9, d * .2) : -Math.min(8, d * .2) : 26 * F, q = bend = sideways && !s.patient ? [mid[0] - 6 * F, mid[1] - 4 * F] : [mid[0] + n[0] * g, mid[1] + n[1] * g], z0 = P.z + 2, z1 = E.z, pts = [V(...a, P.z), V(...out, z0)], c = 5.5;
+    if (s.kink) pts.push(V(q[0] - c, q[1] - c * .4, 16), V(q[0] - c * .12, q[1] + c * 1.5, 17), V(q[0] + c * .12, q[1] + c * 1.5, 17), V(q[0] + c, q[1] - c * .4, 16)); else pts.push(V(...q, Math.max(z0, z1) + 3)); pts.push(V(...into, z1 + 1), V(...b, z1));
+    const line = new THREE.CatmullRomCurve3(pts, false, s.kink ? 'catmullrom' : 'centripetal', .35), r = Math.max(.55, Q.tube_d / 2 * Math.max(P.s, E.s, .3)); for (const [m, w] of [[wall, r * 1.15], [wet, r * .62]]) { m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(line, 90, w, 8); }
+  } wet.visible = s.line > .001; wet.geometry.setDrawRange(0, Math.floor(90 * clamp(s.line / LINE)) * 48);
+}
+// ---- taken apart, on the same table ----
+const APART = ['shell', 'balloon', 'top', 'portcap', 'end', 'wing', 'syringe', 'plunger', 'pouch']; let laid = {};
+function pieces() {
+  B.put(base, 0, 0); const { lo, hi, side } = table, w = hi - lo, h = 2 * side, two = h > 1.35 * w, px = n => table.px(n), foot = px(24), up = Math.PI / 2, f = two ? Math.min((h - 2 * foot - px(10)) / 440, w / 190) : Math.min((h - px(40)) / 242, w / 420, .85), y1 = two ? -side + 196 * f + 2 * foot : -side + foot + Math.max(0, h - px(40) - 242 * f) / 2, y0 = two ? -side + foot : y1, P0 = (x, y) => ({ u: x, v: y, z: 0, a: up, s: f }); for (const k in part) if (part[k].o) part[k].o.visible = true; laid = {};
+  const put = (k, x, y, low, own) => { const u = lo + w * x; laid[k] = [u, y + low * f]; set(k, P0(u, y + (low - own) * f)); }, X = two ? [.3, .72, .17, .42, .77] : [.12, .33, .52, .68, .87];       // on a tall table in two rows. own: the part's own x at its foot
+  swell(123); squeeze.visible = cutWall.visible = cutLiquid.visible = inSyringe.visible = false; part.shell.o.userData.id = 'shell'; part.top.o.userData.id = 'top'; put('shell', X[0], y1, 0, Q.base); put('top', X[0], y1, 144, -11); put('portcap', X[0], y1, 212, Q.top + 7); put('balloon', X[1], y1, 0, Q.root - 80); put('end', X[1], y1, 112, Q.end); put('wing', X[1], y1, 186, -6.6); put('syringe', X[2], y0, 0, -12.3); put('plunger', X[3], y0, 0, 0); put('pouch', X[4], y0, 0, Q.base - 4);
+  for (const k of ['spout', 'needle', 'tape', 'bottle', 'slab']) set(k, P0(0, 0), { hide: true }); for (const o of [front, back, veins, heart, picc, clock.g, view.g]) B.put(o, 0, 0, 0, 0, { hide: true }); hose.visible = drop.visible = rule.visible = false; for (const m of [...ticks, ...levelLine]) m.visible = false; B.put(film, 0, 0, 0, 0, { hide: true }); now.clear(); piped = ''; bagged = -1;
+}
+
+// ---- which step comes next, read from the table. The tour says it, the mark shows it and the card's button does it ----
+function which() {
+  if (!s.patient) {
+    if (s.needle) return 'needleOff'; if (!s.wing && s.bal < 5) return 'wingOnFirst'; if (s.syr) return filled() ? 'detach' : 'push'; if (!filled()) return s.port ? 'portOff' : s.put > .5 ? 'refill' : 'attach'; if (!s.port) return 'portOn'; if (s.drops < 3) return 'wingOff'; return s.wing ? 'go' : 'wingOn';
+  }
+  if (s.cold) return 'warm'; if (!s.joined) return s.wing ? 'wingOff2' : 'connect'; if (s.kink) return 'straight'; if (s.hot) return 'cool'; if (!s.tape) return 'tapeOn'; if (!s.pouch) return 'pouch'; if (s.trying && (s.salt || s.small)) return 'renew'; if (Math.abs(s.h) >= 1) return 'level'; if (isEmpty()) return 'renew';
+  if (!s.trying) return s.hour < BED ? 'bed' : s.hour < MORN ? 'morn' : 'empty'; return TRIES.find(k => !s.tries.includes(k)) || null;
+}
+const DOES = { refill: 'attach', wingOnFirst: 'wingOn', wingOff2: 'wingOff' }, WHO = { portOff: 'portcap', attach: 'syringe', refill: 'syringe', push: 'syringe', detach: 'syringe', portOn: 'portcap', wingOff: 'wing', wingOff2: 'wing', wingOn: 'wing', wingOnFirst: 'wing', needleOff: 'needle', go: 'pump', warm: 'pump', connect: 'end', tapeOn: 'tape', tapeOff: 'tape', pouch: 'pump', bed: 'clock', morn: 'clock', empty: 'clock', renew: 'pump', low: 'pump', level: 'pump', hot: 'tape', cool: 'bottle', kink: 'line', straight: 'line', salt: 'pump', little: 'pump' };
+const phaseOf = id => ['portOff', 'attach', 'refill', 'push', 'detach', 'portOn', 'needleOff', 'wingOnFirst'].includes(id) ? 0 : !s.patient ? 1 : s.trying ? 4 : running() || s.hour ? 3 : 2;
+// In a run the task ends once the pump is in its pouch, and a step that counts has its approved reason, which is only read on the end list. The cap that comes off to connect has an id that is not taken for the cap that comes off to clear the air
+const counted = id => steps.find(q => [q.tour].flat().some(k => id.startsWith(k) && !/[a-z]/i.test(id.charAt(k.length))));
+function next() { const id = which(); if (!id) return null; const q = stepOf(id); if (!B.alone.on) return q; if (['bed', 'morn', 'empty', 'renew'].includes(id)) return null; const c = counted(q.id); return c ? { ...q, why: c.why } : q; }
+function stepOf(id) { const key = DOES[id] || id; return { id: id === 'wingOff2' ? 'wingOffToConnect' : id, part: WHO[id], key, phase: phaseOf(id), ...W.steps[id], run: async () => { const no = can(key); if (no) return bench.note(no, WHO[id]); await act[key](); } }; }
+
+// ---- what can be done. can() gives the words that say why not ----
+const no = W.why, can = k => ({
+  portOff: () => null, portOn: () => s.syr ? no.syringeOn : null, attach: () => s.port ? no.capOn : filled() ? no.full : null, push: () => null, detach: () => null, needleOn: () => null, needleOff: () => null, wingOff: () => null, wingOn: () => null,
+  go: () => s.syr ? no.syringeOn : s.bal < 5 ? no.empty : !s.port ? W.steps.portOn.do : s.drops < 3 ? no.air : !s.wing ? W.steps.wingOn.do : null, warm: () => null, connect: () => s.wing ? no.wingStillOn : null, tapeOn: () => s.joined ? null : no.needConnect, pouch: () => s.joined ? null : no.needConnect
+})[k]?.() ?? (['low', 'high', 'level', 'bed', 'morn', 'empty'].includes(k) && !running() ? s.joined ? no.needPouch : no.needConnect : null);
+const tell = (t, who) => bench.note(t, who || WHO[which()] || 'clock');
+// The cautions: each shows when its cause begins and goes when its cause does. While the student is trying the changes on purpose, the clock and a plain note say what happened instead. While the line is bent nothing runs, so the ones about speed wait until it is straight
+const CAUSE = { needle: () => s.needle && !s.patient, under: () => !s.patient && !s.syr && s.put > .5 && s.put < ENOUGH * FULL, cold: () => s.joined && s.cold && !s.kink, tapeOff: () => s.joined && !s.tape && !s.hot && !s.kink && (s.taped || s.pouch), hot: () => s.hot && !s.kink, low: () => s.h <= -10 && !s.kink, high: () => s.h >= 10 && !s.kink, kink: () => s.kink && !s.unmoved, notShrunk: () => s.kink && s.unmoved, early: () => s.early },
+  // In a run a caution is recorded only once the mistake is made: a pump half filled when it goes to the patient, a needle when it goes into the port, tape when it is taken off
+  RUN_CAUSE = { needle: () => s.needle && s.syr, under: () => s.patient && s.small, tapeOff: () => s.joined && s.taped && !s.tape };
+function review() { for (const k in CAUSE) { const on = (B.alone.on && RUN_CAUSE[k] || CAUSE[k])() && !(s.trying && k !== 'needle'), was = s.told.includes(k); if (on && !was) { s.told.push(k); bench.caution(k, W.caution[k].what, W.caution[k].why, WHO[which()]); } else if (!on && was) { s.told = s.told.filter(q => q !== k); bench.notes.querySelector(`[data-key="${k}"]`)?.remove(); bench.moved = true; } } }
+// What to say after a change, so that it never differs from the clock: with the line bent only that it has stopped; with several changes on, what they give together; and no figures for a pump filled too little, whose speed is not known
+function result(key) {
+  if (!running() || isEmpty() || !W.said[key]) return null; if (s.kink) return W.said.kink; const on = [s.h, !s.tape, s.hot, s.salt].filter(Boolean).length;
+  if (s.small) return key === 'little' ? say(W.said.little, { h: round(rest() / RATE) }) : W.said[on > 1 ? 'unsure' : `${key}Only`]; return say(W.said[on > 1 ? 'together' : key]);
+}
+const after = (key) => { if (s.trying) { if (TRIES.includes(key) && !s.tries.includes(key)) s.tries.push(key); const t = result(key); if (t) tell(t); } review(); panes(); B.redraw(); };
+const back_ = () => { if (s.trying && running() && !isEmpty() && !s.kink && !s.hot && s.tape && !s.h && !s.small && !s.salt) tell(say(W.said.back)); review(); panes(); B.redraw(); };
+const pour = to => { const d = clamp(to, 0, FULL) - s.put; s.put += d; s.left -= d; s.bal += d; };       // from the syringe into the balloon
+async function prime() {       // with the winged cap off, liquid runs along the line and three drops come out
+  if (s.wing || s.joined || s.bal < 5 || s.drops > 2) return; const a = s.line, b = s.bal; await play(1500, k => { s.line = a + (LINE - a) * k; s.bal = b - (s.line - a); B.redraw(); }); for (let i = s.drops; i < 3; i++) { await play(420, k => { s.falls = k; B.redraw(); }); s.falls = null; s.drops++; s.bal -= DROP; s.lost += DROP; if (!calm) await wait(160); } if (!B.alone.ending) s.cleared = true; B.redraw(); tell(W.said.drops);
+}
+const due = () => FULL - LINE - 3 * DROP - RATE * s.hour;       // what a normal pump holds at this hour
+function looked(to) {       // what the student sees at bedtime or in the morning, by what is really left. A real pump may be 10% out either way, so that much is as expected while nothing is changed
+  const more = s.bal - due(); if (s.small) return W.said.smaller; if (Math.abs(more) > (pace() === 'same' ? .1 * RATE * s.hour : .5)) return more > 0 ? W.said.shrunkLess : W.said.shrunkMore; return to === BED ? W.said.bedtime : W.said.morning;
+}
+async function pass(to) {       // time goes by, to this hour or until the balloon is empty
+  const r = rate(), a = s.hour, bal = s.bal, given = s.given, stop = r ? Math.min(to, a + rest() / r) : to; if (!r && !Number.isFinite(to)) return tell(no.stopped); bench.pick(null); if (s.cold) s.cold = false; await play(2600, k => { s.hour = a + (stop - a) * k; s.bal = bal - r * (s.hour - a); s.given = given + bal - s.bal; drawClock(); B.redraw(); }); if (r && stop < to || !Number.isFinite(to)) { s.given += s.bal - Q.left; s.bal = Q.left; }
+  if (!r) { s.unmoved = true; if (s.trying) tell(W.said.kink); } else if (isEmpty()) { const slow = Math.abs(s.hour - NORMAL) > 1; s.early = s.hour < NORMAL * .85 && !s.trying; if (!s.early) tell(s.small ? say(W.clock.empty) : slow ? say(W.said.doneLate, { h: round(s.hour) }) : W.said.done); } else tell(looked(to)); back2();
+}
+const back2 = () => { review(); panes(); B.redraw(); };
+const height = async to => { const a = s.h; await play(700, k => { s.h = a + (to - a) * k; drawClock(); B.redraw(); }); s.h = to; };
+async function another(more) { const v = more.small ? SMALL + Q.left : FULL; await play(300, k => { s.swap = 1 - k; B.redraw(); }); Object.assign(s, { total: v, put: v, left: 0, line: LINE, lost: 3 * DROP, given: 0, bal: v - LINE - 3 * DROP, hour: 0, salt: false, small: false, kink: false, hot: false, tape: true, taped: true, h: 0, cold: false, early: false, unmoved: false, trying: true, ...more }); await play(400, k => { s.swap = k; B.redraw(); }); s.swap = 1; }
+const act = {
+  async portOff() { s.port = false; B.redraw(); await wait(450); review(); }, async portOn() { B.redraw(); s.port = true; await wait(300); review(); },
+  async attach() { s.syr = true; H.id = null; s.port = false; B.redraw(); await wait(450); review(); }, async push() { const a = s.put; await play(2600, k => { pour(a + (FULL - a) * k); B.redraw(); }); pour(FULL); await pushed(); },
+  async detach() { s.syr = false; B.redraw(); await wait(500); review(); }, async needleOn() { s.needle = true; review(); B.redraw(); }, async needleOff() { s.needle = false; review(); B.redraw(); await wait(200); },
+  async wingOff() { s.wing = false; B.redraw(); await wait(450); await prime(); if (s.bal < 5 && !s.patient && !B.alone.on) tell(no.empty); review(); }, async wingOn() { s.wing = true; B.redraw(); await wait(300); review(); },
+  async go() { bench.pick(null); bench.calmDown(); s.told = []; Object.assign(s, { patient: true, needle: false, cold: true, small: s.put < ENOUGH * FULL }); s.wing = true; panes(); B.redraw(); await wait(900); if (B.alone.on) review(); }, async warm() { await wait(700); s.cold = false; back2(); },
+  async connect() { s.joined = true; H.id = null; panes(); B.redraw(); await wait(600); review(); }, async tapeOn() { Object.assign(s, { tape: true, taped: true }); H.id = null; panes(); B.redraw(); await wait(450); back_(); }, async tapeOff() { s.tape = false; panes(); B.redraw(); await wait(450); after('tapeOff'); },
+  async pouch() { s.pouch = true; s.h = 0; panes(); B.redraw(); await wait(700); review(); }, bed: () => pass(BED), morn: () => pass(MORN), empty: () => pass(Infinity),
+  async renew() { const odd = s.salt || s.small; bench.pick(null); await another({}); odd ? back_() : back2(); }, async salt() { bench.pick(null); await another({ salt: true }); after('salt'); }, async little() { bench.pick(null); await another({ small: true }); after('little'); },
+  async low() { await height(LOW); after('low'); }, async high() { await height(HIGH); after('high'); }, async level() { await height(0); back_(); },
+  async hot() { s.hot = true; B.redraw(); await wait(500); after('hot'); }, async cool() { s.hot = false; H.id = null; B.redraw(); await wait(250); back_(); }, async kink() { s.kink = true; B.redraw(); await wait(300); after('kink'); }, async straight() { s.kink = s.unmoved = false; B.redraw(); await wait(300); back_(); }
+};
+async function pushed() { if (!s.wing) await prime(); if (filled()) tell(W.said.filled); review(); }
+
+// ---- the cards ----
+const A = (k, more = {}) => ({ key: k, label: W.do[k], why: can(k), run: act[k], ...more }), ask = k => ({ key: k, label: W.do[k], run: async () => { tell(W.said[k]); } });
+function describe(id) {
+  const k = id.replace('part:', ''), d = { ...W.parts[k === 'view' ? 'end' : k], actions: [] }; if (B.apart) return d; const alone = B.alone.on; if (alone && k in W.cut) d.job = W.cut[k]; const l = d.actions, on = running(), step = which(), key = DOES[step] || step, holds = W.holds.replace('{ml}', round(s.bal));
+  if (k === 'portcap') { if (!s.patient) l.push(A(s.port ? 'portOff' : 'portOn')); }
+  else if (k === 'syringe' || k === 'plunger') { if (s.syr) { if (!filled()) l.push(A('push')); l.push(A('detach')); } else { if (!filled()) l.push(A('attach')); if (!s.needle && !filled()) l.push(A('needleOn')); } if (k === 'plunger') l.splice(1); }
+  else if (k === 'needle') l.push(A('needleOff')); else if (k === 'wing') l.push(A(s.wing ? 'wingOff' : 'wingOn'));
+  else if (k === 'balloon') d.info = holds;
+  else if (k === 'pump' || k === 'pouch') { d.info = k === 'pump' ? holds : ''; if (!s.patient) l.push(A('go')); else { if (s.cold && k === 'pump') l.push(A('warm')); if (!s.pouch) l.push(A('pouch')); else { d.job = k === 'pump' ? '' : d.job; if (k === 'pump' && !alone && (isEmpty() || s.trying)) l.push(A('renew')); if (s.h) l.push(A('level')); if (s.h > LOW + 1 && !alone) l.push(A('low')); if (s.h < HIGH - 1 && !alone) l.push(A('high')); if (s.trying && k === 'pump') l.push(A('salt'), A('little')); if (k === 'pouch' && !alone) l.push(ask('covers'), ask('shower')); } } }
+  else if (k === 'line') { if (s.joined && !alone) l.push(A(s.kink ? 'straight' : 'kink'), ask('off'), ask('leak')); }
+  else if (k === 'end' || k === 'view') { if (s.joined) { if (!alone && (!part.view_on || k === 'view')) d.extra = [closeUp]; if (k === 'end') { if (!s.tape) l.push(A('tapeOn')); if (!alone) l.push(A(s.hot ? 'cool' : 'hot')); } requestAnimationFrame(drawView); } else if (s.patient) l.push(A('connect')); }
+  else if (k === 'tape') { l.push(A(s.tape ? 'tapeOff' : 'tapeOn')); if (s.tape && s.joined && !alone) { l.push(A(s.hot ? 'cool' : 'hot')); if (!part.view_on) { d.extra = [closeUp]; requestAnimationFrame(drawView); } } } else if (k === 'bottle') l.push(A('cool'));
+  else if (k === 'clock') { d.info = lastWords(); if (isEmpty()) ; else l.push(A(s.hour < BED ? 'bed' : s.hour < MORN ? 'morn' : 'empty')); }
+  const first = l.findIndex(q => q.key === key); if (first > 0 && WHO[step] === k && !alone) l.unshift(...l.splice(first, 1)); return d;       // the next step's button comes first
+}
+
+// ---- hands ----
+const near = (id, d = 30, at = [H.u, H.v]) => { const q = bench.screen(id), [x, y] = stage.spot(B.world(...at)); return q && x > q.l - d && x < q.r + d && y > q.t - d && y < q.d + d; }, FOOT = { portcap: 13, wing: 12, end: 22, tape: 20, pump: 20, syringe: 16, bottle: 14, pouch: 20 };
+function carry(id, key, list, drop) { const q = now.get(key) || { u: 0, v: 0 }, f = FOOT[id] * (s.patient ? .5 : F); Object.assign(H, { id: key, u: q.u, v: q.v }); return B.carry(H, [-f, f, -f, f], list.map(k => part[k].o), () => { const done = drop(); H.id = null; if (!done) { bench.refresh(); B.changed(); } }); }
+const go = k => { B.attempt(can(k), () => act[k]()); return true; }, PUMP = ['shell', 'top', 'spout', 'balloon'];
+function grab({ id }) {
+  if (id === 'slab') return {}; const ax = [Math.cos(axis), Math.sin(axis), 0];
+  if (id === 'portcap') return s.patient ? {} : { free: () => { const was = s.port; if (was) { s.port = false; lay(1); } const from = now.get('portcap'); return carry('portcap', 'portcap', ['portcap'], () => { if (near('pump', 6) && !was) return go('portOn'); if (was && Math.hypot(H.u - from.u, H.v - from.v) < table.px(18)) s.port = true; review(); }); } };
+  if (id === 'wing') return { free: () => { const was = s.wing; s.wing = false; return carry('wing', 'wing', ['wing'], () => { if (was) { s.wing = true; const q = now.get('wing'), far = Math.hypot(H.u - E.u, H.v - E.v) > table.px(12); if (!far) return; now.set('wing', { ...q, u: H.u, v: H.v }); return go('wingOff'); } if (near('end')) return go('wingOn'); }); } };
+  if (id === 'needle') return { free: () => ({ move() {}, drop: () => go('needleOff') }) };
+  if (id === 'syringe' || id === 'plunger') {
+    if (!s.syr) return { free: () => carry('syringe', 'syringe', ['syringe', 'plunger'], () => { const p = along([P.u, P.v], Q.on * P.s, P.a); if (Math.hypot(H.u - p[0], H.v - p[1]) < 30 * F + table.px(16)) return go('attach'); }) };
+    const from = s.put, off = { free: () => ({ move() {}, drop: () => go('detach') }) }; if (filled()) return off; return { ...off, slide: { dir: ax, reach: 60 * (s.left / FULL) / Q.area * F, set: k => { pour(from + (FULL - from) * k); B.redraw(); }, end: () => { bench.run({ run: pushed }); } } };
+  }
+  if (id === 'end' && s.patient && !s.joined) return { free: () => carry('end', 'end', ['end', ...s.wing ? ['wing'] : []], () => { const q = arm(); if (Math.hypot(H.u - q.u, H.v - q.v) < 24 * bs + table.px(18)) return go('connect'); }) };
+  if (id === 'tape') return { free: () => { const was = s.tape; s.tape = false; return carry('tape', 'tape', ['tape'], () => { const q = onArm(-22), close = Math.hypot(H.u - q.u, H.v - q.v) < (was ? 9 * bs : 20 * bs + table.px(16)); if (was) { s.tape = true; return close ? false : go('tapeOff'); } if (close) return go('tapeOn'); }); } };
+  if (id === 'bottle') return { free: () => carry('bottle', 'bottle', ['bottle'], () => go('cool')) };
+  if (['pump', 'balloon', 'pouch'].includes(id) && s.patient) {
+    if (!s.pouch) return id === 'pouch' ? B.alone.on ? { free: () => carry('pouch', 'pouch', ['pouch'], () => { if (near('pump', 30, [H.u, H.v + MID * Fp])) return go('pouch'); }) } : {} : { free: () => carry('pump', 'pump', [...PUMP, ...s.port ? ['portcap'] : []], () => { if (near('pouch')) return go('pouch'); }) };
+    return { free: () => { const a = s.h, asked = which(); H.id = 'height'; B.hold([...PUMP, 'pouch', 'portcap'].map(k => part[k].o)); return { move: (x, y) => { s.h = clamp(a + y / drop60 * 60, LOW, HIGH); if (Math.abs(s.h) < 4 || s.h * a < 0) s.h = 0; drawClock(); B.redraw(); }, drop: () => { B.letGo(); H.id = null; bench.run({ run: async () => { if (asked === 'low' && s.h <= -5) return act.low(); if (asked === 'level' && a === LOW && s.h >= LOW + 5 && s.h < -45) return act.level(); s.h = s.h < -45 ? LOW : Math.round(s.h); if (Math.abs(s.h) < 10) { s.h = 0; a ? back_() : back2(); return; } after(s.h < 0 ? 'low' : 'high'); } }); } }; } };
+  }
+  // In a run the pump may also be brought to the syringe: let go closer to it than it was, or over it
+  if (['pump', 'balloon'].includes(id) && B.alone.on && !s.patient && !s.syr) return { free: () => { const y = now.get('syringe'), port = (u, v) => along([u, v], Q.on * P.s, P.a), far = (u, v) => { const p = port(u, v); return Math.hypot(y.u - p[0], y.v - p[1]); }, was = far(P.u, P.v); return carry('pump', 'pump', [...PUMP, ...s.port ? ['portcap'] : []], () => { const d = far(H.u, H.v); if (d < was - table.px(6) && d < 30 * F + table.px(16) || near('syringe', 0, port(H.u, H.v))) return go('attach'); }); } };
+  return { look: true };
+}
+const nodes = id => ({ pump: ['shell', 'top'], body: 0, picc: 0, line: 0, clock: 0, view: 0 }[id] === 0 ? { body: [back], picc: [picc], line: [hose], clock: [clock.g], view: [view.g] }[id] : id === 'pump' ? PUMP.map(k => part[k].o) : id === 'plunger' ? N('plunger').children : id === 'tape' ? [s.tape ? film : part.tape.o] : id === 'syringe' ? [N('barrel_tube')] : [part[id.replace('part:', '')]?.o]).filter(Boolean);
+const shown = () => B.apart ? APART : !s.patient ? ['portcap', 'pump', 'balloon', 'syringe', 'plunger', ...s.needle ? ['needle'] : [], 'line', 'end', 'wing'] : [...running() && !B.alone.on ? ['clock'] : [], 'pump', 'balloon', 'pouch', 'line', 'end', ...s.joined ? [] : ['wing'], 'tape', ...s.hot ? ['bottle'] : [], 'portcap', 'picc', 'body', ...running() && part.view_on && !B.alone.on ? ['view'] : []], title = k => W.parts[k === 'view' ? 'end' : k].name;
+function tapped({ id, mesh, point }) { if (B.apart) return APART.includes(id) ? `part:${id}` : null; if (id === 'pump' && mesh?.name === 'shell' || mesh?.name === 'marks') { const p = rig.worldToLocal(point.clone()), d = (p.x - P.u) * Math.cos(P.a) + (p.y - P.v) * Math.sin(P.a), [long] = capsule(s.bal); return d / P.s > Q.root - long && s.bal > 20 ? 'balloon' : 'pump'; } return id; }
+function labels() {
+  const l = [], px = n => table.px(n), add = (id, text, u, v, side) => l.push({ id, text, at: [u, v], side });
+  if (B.apart) { for (const k of APART) { const [u, v] = laid[k] || [0, 0]; add(k, title(k), u, v - px(2), [0, 1]); } return l; }
+  if (!s.patient) { const c = now.get('portcap'), w = now.get('wing'), y = now.get('syringe'); if (!c || !y) return l; add('pump', title('pump'), ...(sideways ? [P.u + 60 * F, P.v + 36 * F, [0, -1]] : s.syr ? [P.u, P.v + (3 - Q.base) * F, [0, -1]] : [P.u - 37 * F, P.v + 75 * F, [-1, 0]])); if (sideways) add('syringe', W.labels.syringe, y.u - 70 * F, y.v + 17 * F, [0, -1]); else add('syringe', W.labels.syringe, y.u - 25 * F, y.v - 95 * F, [-1, 0]); if (sideways) add('portcap', title('portcap'), c.u, c.v + (s.port ? 13 : -13) * F, [0, s.port ? -1 : 1]); else if (!s.syr) add('portcap', title('portcap'), c.u - (s.port ? 12 * F : 0), c.v - (s.port ? 0 : 15 * F), s.port ? [-1, 0] : [0, 1]); add('wing', title('wing'), (s.wing ? E.u : w.u) + (sideways ? 8 * F : 0), (s.wing ? E.v : w.v) - (sideways ? 13 : 17) * F, [0, 1]); return l; }
+  if (!s.pouch) { add('pump', s.cold ? W.labels.coldPump : title('pump'), P.u - 35 * Fp, P.v - 36 * Fp, [0, 1]); add('pouch', title('pouch'), SPOT.level[0], SPOT.level[1] - 74 * Fp, [0, 1]); if (!s.joined) add('end', title('end'), E.u - 12 * Fe, E.v + 13 * Fe, [0, -1]); }
+  if (!s.tape && now.get('tape')) add('tape', title('tape'), now.get('tape').u, now.get('tape').v - 14 * now.get('tape').s, [0, 1]); if (s.pouch) { const [u, v] = SPOT.level, d = cm(s.h); add('height', !s.h ? W.labels.level : (s.h > 0 ? W.labels.above : W.labels.below).replace('{cm}', round(Math.abs(s.h))), Math.max(u - 42 * Fp, table.lo), v + d - 74 * Fp, [1, 1]); } if (s.kink) add('kink', W.do.straight, ...bend, [0, 1]); l.length && s.kink && l.pop(); return l;
+}
+
+// ---- touch marks: the same step as the tour ----
+const seenAt = ([u, v], z) => stage.now ? B.where(...stage.spot(B.world(u, v, z))) : [u, v];
+function marks() {
+  if (B.alone.on) return []; const id = which(); if (!id || H.id) return []; const key = DOES[id] || id, who = WHO[id], on = (p, z, to) => { const q = seenAt(p, z), r = to && Math.hypot(...to); return [{ id: who, key, sign: 'swipe', at: q, to: to.map(x => x / (r || 1)) }]; }, dir = (a, b) => [b[0] - a[0], b[1] - a[1]], tap = (p, z) => bench.picked === who ? [] : [{ id: who, key, sign: 'tap', at: seenAt(p, z) }], of = k => { const q = now.get(k); return [q.u, q.v]; }, top = d => along([P.u, P.v], d * P.s, P.a), down = [Math.cos(axis), Math.sin(axis)], bar = () => along(of('syringe'), 60 * F, axis);
+  if (!now.get('syringe')) return [];
+  switch (id) {
+    case 'portOff': return on(top(40), 6.5 * F, sideways ? [0, -1] : [-1, 0]); case 'portOn': return on(of('portcap'), 6.5 * F, dir(of('portcap'), top(40))); case 'attach': case 'refill': return on(bar(), 14 * F, down.map(q => -q)); case 'push': case 'detach': return on(bar(), 14 * F, down); case 'needleOff': return on(along(of('syringe'), -18 * F, axis), 2 * F, sideways ? [0, -1] : [-1, 0]);
+    case 'wingOff': case 'wingOff2': return on(along([E.u, E.v], 9 * E.s, E.a), E.z + 2 * E.s, [Math.cos(E.a), Math.sin(E.a)]); case 'wingOn': case 'wingOnFirst': { const q = along(of('wing'), 9 * now.get('wing').s, now.get('wing').a); return on(q, 2 * E.s, dir(of('wing'), [E.u, E.v])); }
+    case 'connect': return on(along([E.u, E.v], -5 * E.s, E.a), E.z + 5 * E.s, dir([E.u, E.v], [arm().u, arm().v])); case 'tapeOn': { const q = of('tape'), t = onArm(-22); return on(q, -9, dir(q, [t.u, t.v])); } case 'tapeOff': { const t = onArm(-22); return on([t.u, t.v], arm().z + 2, [-.35, .94]); }
+    case 'pouch': return on(top(5), P.z + 24 * P.s, dir([P.u, P.v], SPOT.level)); case 'low': return on(top(7), P.z + 25 * P.s, [0, -1]); case 'level': return on(top(7), P.z + 25 * P.s, [0, s.h > 0 ? -1 : 1]); case 'cool': { const q = onArm(-30); return on([q.u, q.v], 26, [.2, 1]); }
+    case 'bed': case 'morn': case 'empty': { const R = Math.min(clock.h / 2 - 6 / table.k, clock.w * (clock.w * table.k < 235 ? .13 : .16)); return tap([SPOT.clock[0] - clock.w / 2 + 6 / table.k + R, SPOT.clock[1]], -6); } case 'kink': case 'straight': return tap(s.kink ? [bend[0], bend[1] + 7] : bend, s.kink ? 17 : Math.max(P.z + 2, E.z) + 3); case 'hot': { const t = onArm(-22); return tap([t.u, t.v], arm().z + 2); }
+    case 'go': return tap(top(8), P.z + 25 * P.s); default: return tap(top(7), P.z + 25 * P.s);
+  }
+}
+const takes = id => id === 'portcap' && !s.port ? ['pump'] : id === 'wing' && !s.wing ? ['end'] : id === 'syringe' && !s.syr ? ['pump'] : id === 'end' ? [[arm().u, arm().v]] : id === 'tape' ? [[onArm(-22).u, onArm(-22).v]] : id === 'pump' && s.patient && !s.pouch ? ['pouch'] : [];
+const cut = () => ['shell', 'top', 'port', 'plug', 'portcap_piece', 'end_ring', 'end_house', 'end_thin', 'end_core'].map(N).concat(rubber, liquid);
+
+// ---- "Try it without help": what counts, how the bench stands just before each step, and what a finger does ----
+const step_ = (id, tour, k, missed, before, why = W.steps[k].why) => ({ id, tour, do: W.steps[k].do, why, missed, before });
+// Each builds on the ones before it, in the order of the tour
+const STAGES = [() => { s.port = false; }, () => { Object.assign(s, { port: true, put: FULL, left: 0, bal: FULL }); }, () => { Object.assign(s, { patient: true, cold: true, line: LINE, drops: 3, cleared: true, lost: 3 * DROP, bal: FULL - LINE - 3 * DROP }); }, () => { s.cold = false; }, () => { s.wing = false; s.joined = true; }, () => { s.tape = s.taped = true; }], bench_ = n => () => { for (const f of STAGES.slice(0, n)) f(); panes(); };
+const steps = [
+  { ...step_('fill', ['attach', 'push', 'refill'], 'attach', () => s.patient || s.put >= ENOUGH * FULL ? false : s.put > .5 ? W.caution.under : true, bench_(1), W.run.fill), do: `${W.steps.attach.do} ${W.steps.push.do}` }, step_('drops', 'wingOff', 'wingOff', () => !s.cleared, bench_(2)), step_('warm', 'warm', 'warm', () => !s.patient || s.cold, bench_(3)),
+  step_('connect', ['wingOffToConnect', 'connect'], 'connect', () => !s.joined, bench_(4)), step_('tape', 'tapeOn', 'tapeOn', () => !s.tape, bench_(5)), step_('pouch', ['pouch', 'level'], 'pouch', () => !s.pouch, bench_(6))
+];
+const SHOWS = [W.said.filled, W.said.drops, no.full], tap = (id, k) => async () => { bench.pick(id); const a = describe(id).actions.find(q => q.key === k); if (!a) throw new Error(`the card of ${id} has no ${k}`); await bench.run(a, false, id); };
+// A finger that takes hold of a part at a place, seen at its height, and goes to other places on the table, or some way in px
+const hand = (id, from, ...way) => () => { bench.pick(null); return B.finger(id, () => B.px(from()), () => { const p = B.px(from()); return way.map(q => q()).map(q => q.px || B.px(q).map((v, i) => v - p[i])); }); };
+const spot = k => { const q = now.get(k); return [q.u, q.v]; }, rodAt = () => seenAt(along(spot('syringe'), 60 * F, axis), 14 * F), topAt = d => () => seenAt(along([P.u, P.v], d * P.s, P.a), P.z + 25 * P.s), endAt = () => seenAt(along([E.u, E.v], -5 * E.s, E.a), E.z + 5 * E.s), skinAt = () => { const q = onArm(-22); return [q.u, q.v]; };
+const pushTo = part_ => hand('syringe', rodAt, () => { const from = s.put / FULL, k = (part_ - from) / (1 - from), px = k * clamp(60 * (s.left / FULL) / Q.area * F * table.k, 40, 200) / .985; return { px: [Math.cos(axis) * px, -Math.sin(axis) * px] }; }), lift = (...cms) => hand('pump', topAt(7), ...cms.map(c => () => ({ px: [0, -cm(c) * table.k] })));
+
+B.start({
+  alone: {
+    task: W.run.task, given: () => s.joined && !s.small, shows: t => SHOWS.includes(t), steps,
+    slips: { under: 'fill', needle: 'fill', cold: 'warm', tapeOff: 'tape', low: 'pouch', high: 'pouch' },
+    tries: { [no.empty]: { step: 'fill', what: W.run.tried.empty }, [no.air]: { step: 'drops', what: W.run.tried.air } },
+    act: {
+      ...Object.fromEntries(Object.entries({ portOff: 'portcap', portOn: 'portcap', attach: 'syringe', push: 'syringe', detach: 'syringe', needleOn: 'syringe', needleOff: 'needle', wingOff: 'wing', wingOn: 'wing', go: 'pump', warm: 'pump', connect: 'end', tapeOn: 'tape', tapeOff: 'tape', pouch: 'pump', level: 'pump' }).map(([k, id]) => [k, tap(id, k)])),
+      half: pushTo(.5), most: pushTo(.86), rest: pushTo(1), wingOffAndFinish: () => Promise.all([tap('wing', 'wingOff')(), B.alone.finish()]), stuck: () => B.alone.stuck(),
+      attachByHand: hand('syringe', rodAt, () => { const a = rodAt(), b = spot('syringe'), c = along([P.u, P.v], Q.on * P.s, P.a); return [a[0] + c[0] - b[0], a[1] + c[1] - b[1]]; }),
+      connectByHand: hand('end', endAt, () => [arm().u, arm().v]), tapeByHand: hand('tape', () => spot('tape'), skinAt), pouchByHand: hand('pump', topAt(7), () => { const a = topAt(7)(), [u, v] = SPOT.level; return [a[0] + u - P.u, a[1] + v - P.v]; }), pouchToPump: hand('pouch', () => { const [u, v] = SPOT.level; return [u, v]; }, () => along([P.u, P.v], MID * P.s, P.a)), pumpToSyringe: hand('pump', topAt(7), () => { const a = topAt(7)(), c = along([P.u, P.v], Q.on * P.s, P.a), b = spot('syringe'); return [a[0] + b[0] - c[0], a[1] + b[1] - c[1]]; }), low: lift(-30), high: lift(20), aLittle: lift(-6), thereAndBack: lift(-30, 0), tapeAbout: hand('tape', () => spot('tape'), () => ({ px: [0, 12] })), pumpAbout: hand('pump', topAt(7), () => ({ px: [12, 12] })),
+      says: () => { if (!bench.notes.textContent) throw new Error('it says nothing'); }, refused: () => { const q = bench.notes.textContent; if (q !== "That can't be done yet.") throw new Error(`it says "${q}"`); }, silent: () => { const q = bench.notes.textContent; if (q) throw new Error(`it says "${q}"`); }, waits: () => { if (B.tour.find()) throw new Error(`Stuck? Show me goes on to ${B.tour.find().id}`); }
+    }
+  },
+  spots, lay, pieces, describe, grab, labels, marks, takes, tapped, next, leads: true, inside: { cut }, nodes, parts: () => shown().map(k => [B.apart ? `part:${k}` : k, title(k)]), reset: () => { s = start(); H.id = null; now.clear(); piped = ''; panes_ = true; }, moved: () => { now.clear(); piped = ''; panes_ = true; },
+  keep: () => running() ? B.alone.on ? ['pump'] : ['clock', 'pump'] : [], read: () => s.patient && running() && part.view_on && !B.alone.on ? [[SPOT.view[0] - view.w / 2, SPOT.view[0] + view.w / 2, SPOT.view[1] - view.h / 2, SPOT.view[1] + view.h / 2]] : [], stop: () => { H.id = null; }, hint: () => [0, -table.side + table.px(16)],
+  colours: [{ name: W.colour, value: '#c8443c', paint: [paint.top] }]
+});
+if (location.hash === '#test') window.__pump = { act, which, can, shown, rate, lasts, get s() { return s; }, sum: () => s.left + s.bal + s.line + s.lost + s.given, SPOT, words: () => [pace(), lastWords(), round(s.hour), rate().toFixed(1)].join(), painted: () => clock.painted, px: c => cm(c) * table.k };
+</script>
+</html>

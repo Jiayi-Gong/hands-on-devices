@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colonoscopy, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+  .bubble .asked{ position:relative } .asked::after{ content:''; position:absolute; right:-6px; top:-9px; width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:3px solid var(--mark); background:radial-gradient(var(--mark) 4.5px,#fff 5px); pointer-events:none }
+  .points{ margin:0; padding:0 0 0 16px; display:grid; gap:4px } .slim .points{ gap:1px; padding-left:13px; line-height:1.2 } .slim .bubble:has(.points){ width:calc(100cqw - 60px); font-size:13.5px } .slim .bubble:has(.points) .row{ position:sticky; bottom:-9px; margin:0 -12px -9px; padding:2px 12px 7px; background:var(--surface); box-shadow:0 -6px 6px var(--surface) } .slim .bubble:has(.points){ gap:3px; padding:8px 12px 9px } @container (min-width:560px){ .bubble:has(.points){ width:430px } }
+</style>
+<img class="poster" src="poster.webp" alt="A plain see-through body with the large bowel cut open, a colonoscope beside it, and its round screen.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+// The table, buttons, cards, tour and hints all come from learning.js. This page adds the patient, the scope, what the scope sees, the wire loop, the forceps, and a close-up cut through the bowel's wall.
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, lies, play, wait, clamp, calm, el } from '../learning.js';
+
+// ---- the words. The source behind each one is in the private device notes ----
+const W = {
+  heading: 'Colonoscopy: a polyp removed, and what it could have become',
+  alt: 'A plain see-through body from the lower chest down, with the large bowel cut open. Beside it are a colonoscope and its round screen.',
+  start: 'Tap the patient.',
+  phases: ['meet the patient', 'slide the scope in', 'draw it back and look', 'remove the polyp', 'what if it had been left', 'take samples', 'afterwards'],
+  finished: 'That is the end. To look again, press “Start again”, then remove the polyp or leave it.',
+  hints: ['Swipe up to slide the scope in, and down to draw it back.', 'Remove the polyp or leave it. You can try both.', 'After removing it, press “What if it had been left?” to see what it could have become.'],
+  about: ['The body is a plain drawing, about a fifth of life size. Other organs are left out.', 'The patient is drawn upright. In real life they lie on their side or back.', 'The screen and the close-up are drawn by this page. They are not real pictures.', 'The loop, forceps, scope tip and close-up are drawn at a bigger scale than the body. The polyp in the body is a little larger than it would be.', 'In the close-up, the wall’s layers are thicker than in life.', 'The cancer’s ulcer is drawn plainly.'],
+  links: [{ name: 'Healthify: colonoscopy', url: 'https://healthify.nz/health-a-z/c/colonoscopy' }, { name: 'Healthify: bowel polyps', url: 'https://healthify.nz/health-a-z/b/bowel-polyps' }, { name: 'Healthify: bowel cancer screening', url: 'https://healthify.nz/health-a-z/b/bowel-cancer-screening' }],
+  before: ['Before the test', 'The patient is 62 and feels well. A bowel screening test was positive: it found traces of blood.', ['A positive test does not mean cancer. Of 100 people with one, about 70 have polyps and about 7 have bowel cancer.', 'The bowel must be empty, or a polyp can be missed. The clinic’s sheet says how: low-fibre diet, then clear fluids and a strong laxative drink.', 'Some medicines stop days before, such as iron, fibre supplements and empagliflozin. The sheet says when.', 'Ring the clinic early about blood thinners and diabetes medicines. The team decides.', 'Medicines taken near the drink can be flushed through, even the contraceptive pill.', 'Ask about kidney disease and heart failure. The drink can dry a person out.']],
+  after: ['After the test', 'The polyp has gone to the laboratory.', ['A little blood for a couple of days is common after a polyp is removed.', 'Heavy bleeding, bad tummy pain or a fever: get help straight away.', 'The team says when to restart a blood thinner. The clinic’s sheet covers the other stopped medicines.', 'The laboratory’s result takes a few weeks.', 'Another colonoscopy may be offered in a few years.', 'No driving until the next day.']],
+  parts: {
+    body: ['Patient', 'Drawn upright, from the lower chest down, with the front cut away. In real life the patient lies on their side or back.'],
+    bowel: ['Large bowel', 'The scope goes all the way round it. The team looks at the lining on the way out.'],
+    small: ['Small bowel', 'This is its end, where it joins the large bowel.'],
+    polyp: ['Polyp', 'A small growth on the bowel’s lining. This one is on a stalk and is about 8 mm across.'],
+    stub: ['Polyp removed', 'The polyp was here. The bowel’s wall is whole.'],
+    cancer: ['Cancer', 'It has a raised edge and an ulcer, an open sore, in the middle. It has grown into the wall.'],
+    scope: ['Colonoscope', 'A bendy tube with a camera at its tip. It is 12.8 mm across and up to about 1.7 metres long.'],
+    handle: ['Handle', 'The wheels bend the tip. The buttons give air, water and suction. Here they are only to look at.'],
+    view: ['Screen', 'Shows what the camera at the tip sees.'],
+    loop: ['Wire loop', 'Goes down the scope and over the polyp. It closes on the stalk and cuts it. There are other ways to remove a polyp.'],
+    pot: ['Small pot', 'Holds the polyp, on its way to the laboratory.'],
+    forceps: ['Forceps', 'Tiny jaws that go down the scope and take samples.'],
+    samples: ['Samples', 'In a small pot, on their way to the laboratory.'],
+    wall: ['Close-up', 'The bowel’s wall, cut through to show its layers.'],
+    'tip.camera': ['Camera', 'Sends the picture to the screen.'],
+    'tip.light': ['Lights', 'Light up the bowel.'],
+    'tip.channel': ['Tool channel', 'The loop and the forceps go down here. It is 3.7 mm wide.'],
+    'tip.pipe': ['Air and water', 'Air opens the bowel. Water washes the camera.'],
+    tip: ['Tip', 'Holds the camera, the lights, the tool channel, and the air and water pipe. Press See inside to open it.'],
+    tube: ['Tube', 'Bends to follow the bowel. It is up to about 1.7 metres long.']
+  },
+  do: { in: 'Slide the scope in', back: 'Draw it back', remove: 'Remove it', leave: 'Leave it', whatif: 'What if it had been left?', sample: 'Take samples', today: 'Go back to the day of the test', finish: 'Finish', before: 'Carry on', again: 'Start again' },
+  why: { notFar: 'Reach the far end first.', notFound: 'The polyp has not been found yet.', removed: 'The polyp is already out.', sampled: 'Samples have been taken.' },
+  choice: {
+    ask: ['A polyp on a stalk. Remove it or leave it?', 'Nobody can always tell by looking whether a polyp is cancer.'],
+    out: ['The polyp is out', 'The bowel’s wall is whole. The polyp goes to the laboratory. Taking it out can prevent a cancer.'],
+    seen: ['Back to the day of the test', 'The polyp is out and the bowel’s wall is whole. The polyp goes to the laboratory. Taking it out can prevent a cancer.'],
+    years: ['Years later: another positive test, and another colonoscopy', 'A polyp like this has only a small risk of becoming cancer. This one did. It has a raised edge and an ulcer, and it has grown into the wall.', ['When it happens, it takes 5 to 15 years.', 'Nobody can always tell by looking, which is why a polyp is taken out.']],
+    sampled: ['Samples taken', 'They go to the laboratory. Next comes a scan, and often surgery.']
+  },
+  steps: {
+    before: ['Tap the patient.', 'See what a positive test means, and how to get ready.'],
+    read: ['Read the card, then carry on.', 'This is what a pharmacist talks about before the test.'],
+    in: ['Swipe up to slide the scope in.', 'The camera shows a clean, empty bowel. If it is not clean, a polyp can be missed.'],
+    back: ['Swipe down to draw the scope back.', 'This is when the team looks.'],
+    remove: ['Remove the polyp.', 'Taking it out can prevent a cancer.'],
+    whatif: ['Press “What if it had been left?”', 'See what the polyp could have become.'],
+    sample: ['Take samples.', 'The laboratory checks them.'],
+    today: ['Go back to the day of the test.', '“Years later” was only a look ahead.'],
+    finish: ['Press “Finish”.', 'The scope comes out.'],
+    after: ['Read the card.', 'This is what a pharmacist checks afterwards.']
+  },
+  view: { off: 'Screen', in: 'Going round the large bowel', far: 'The far end. Now look on the way out', back: 'Looking on the way out', polyp: 'Polyp', removed: 'Removed', years: 'Years later: cancer', later: 'Years later', last: 'Last picture' },
+  close: 'Close-up of the wall',
+  tipName: 'Scope tip, shown larger',
+  colour: 'Scope colour'
+};
+
+// ---- sizes, in mm. u runs across the table and v up it ----
+const FLOOR = -9, SC = 1 / 5.4,       // SC: the body's scale. The scope on the table has the same
+  TOP = -6, LOW = -98, BW = 32.6, SIDE_ = 59, BZ = FLOOR + 14.6, LONG = 1680 * SC, RT = 6.4 * SC;       // TOP, LOW, BW: the body, cut at the lower chest; it ends at -88, and the scope curves round under it. SIDE_: how wide the handle and its coil are
+const B = openBench({ ...W, least: { long: 150, wide: 139 }, turns: false, floor: FLOOR }), { table, bench, stage, rig } = B;
+
+// ---- the model ----
+const model = await loadModel('colonoscopy'), N = n => model.getObjectByName(n), V = (x, y, z) => new THREE.Vector3(x, y, z), tint = {}, own = (o, id) => { o.userData.id = id; return o; }, X = V(1, 0, 0);
+model.traverse(o => { if (o.isMesh) { tint[o.material.name] = o.material; o.castShadow = o.receiveShadow = true; } });
+const group = (id, names, into = rig) => { const g = new THREE.Group(); if (id) own(g, id); for (const n of names) g.add(N(n).clone()); into.add(g); return g; }, meshes = o => { const l = []; o.traverse(m => { if (m.isMesh) l.push(m); }); return l; };
+const clear = (m, more) => Object.assign(m, { transparent: true, depthWrite: false, metalness: 0, ...more }); for (const k of ['steel', 'band', 'coil']) Object.assign(tint[k], { metalness: .3, roughness: .4 }); tint.lamp.emissive.set('#fff3c4'); tint.lamp.emissiveIntensity = .5;
+// the patient: a pale back to look against and to touch, the bowel, and a clear front that lets every touch through. From camera-pill-3d
+const info = N('body').userData, WAY = info.way, COUNT = WAY.length / 3, ROOM = info.room, AT = info.spot, STOP = info.stop / (COUNT - 1), BESIDE = info.beside, [OUT1, WIDE1, OUT2, WIDE2, OUT3, WIDE3, WR] = info.loop, [JAW, SHUT, HELD] = info.jaw, CH = info.channel, BITE = info.bite;
+const body = own(new THREE.Group(), 'body'), shell = N('body').clone(), back = own(N('body').clone(), 'body'); rig.add(body); body.add(back, shell);
+back.material = new THREE.MeshStandardMaterial({ color: '#d3dce2', roughness: .8 }); back.scale.z = .12; back.position.z = -12.6; shell.userData = { ghost: true }; shell.castShadow = shell.receiveShadow = false; shell.renderOrder = 6; clear(tint.skin, { opacity: 1, roughness: .35 }); tint.skin.color.set('#b9c9d4');
+tint.skin.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = mix(.05, .6, pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.2));'); };
+const GUT = { bowel: ['large_bowel', 'appendix'], small: ['small_bowel'] }, gut = {}; for (const k in GUT) gut[k] = group(k, GUT[k], body);
+for (const k in GUT) for (const o of meshes(gut[k])) { o.castShadow = false; const p = o.geometry.attributes.position, c = new Float32Array(p.count * 3); let top = -99; for (let i = 0; i < p.count; i++) top = Math.max(top, p.getZ(i)); for (let i = 0; i < p.count; i++) c.fill(1 - .5 * clamp((top - p.getZ(i)) / (k === 'bowel' ? 5 : 2.4)), i * 3, i * 3 + 3); o.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.material.vertexColors = true; }       // the deeper the wall, the darker: it reads as hollow
+// the handle, and the tube and cord that are drawn anew as the scope moves
+const HAND = ['grip', 'head', 'port', 'button_1', 'button_2', 'wheel_1', 'wheel_2', 'hub', 'cord_boot'].map(n => 'handle_' + n), handle = own(new THREE.Group(), 'handle'); rig.add(handle); group('handle', HAND, handle);       // on the table it lies with its wheels up, as in the photograph
+const hose = (id, count, sides, mat, into = rig) => {       // a round tube along any row of places
+  const g = new THREE.BufferGeometry(), n = (count + 1) * (sides + 1) + 1, idx = []; for (let i = 0; i < count; i++) for (let j = 0; j < sides; j++) { const a = i * (sides + 1) + j, b = a + sides + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); } const end = n - 1, last = count * (sides + 1); for (let j = 0; j < sides; j++) idx.push(last + j, end, last + j + 1);
+  for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx); const m = new THREE.Mesh(g, mat); if (id) own(m, id); m.castShadow = true; m.frustumCulled = false; into.add(m); let was = '';
+  m.trace = (pts, r) => {       // draws it anew. The sphere is worked out again too: a touch is tested against it first
+    const key = `${r.toFixed(3)} ${[0, .1, .22, .37, .5, .63, .78, .9, 1].map(k => pts[Math.round(k * (pts.length - 1))]).map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`)}`; if (key === was) return; was = key; const P = g.attributes.position, Q = g.attributes.normal, up = V(0, 0, 1), T = V(0, 0, 0), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0), f = V(0, 0, 0); const M = pts.length - 1; let at = V(0, 0, 0);
+    for (let i = 0; i <= count; i++) { const t = i / count * M, k = Math.min(M - 1, Math.floor(t)); at = c.copy(pts[k]).lerp(pts[k + 1], t - k); T.copy(pts[Math.min(M, k + 1)]).sub(pts[Math.max(0, k - (t - k < .5 ? 1 : 0))]).normalize(); a.copy(up).addScaledVector(T, -up.dot(T)); if (a.lengthSq() < 1e-4) a.set(1, 0, 0).addScaledVector(T, -T.x); a.normalize(); up.copy(a); b.crossVectors(T, a); for (let j = 0; j <= sides; j++) { const e = j / sides * Math.PI * 2, o = i * (sides + 1) + j; f.copy(a).multiplyScalar(Math.cos(e)).addScaledVector(b, Math.sin(e)); P.setXYZ(o, at.x + f.x * r, at.y + f.y * r, at.z + f.z * r); Q.setXYZ(o, f.x, f.y, f.z); } }
+    P.setXYZ(end, at.x + T.x * .1, at.y + T.y * .1, at.z + T.z * .1); Q.setXYZ(end, T.x, T.y, T.z); P.needsUpdate = Q.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); }; return m; };
+const scope = hose('scope', 230, 10, tint.black); let outer = 1; scope.onBeforeShadow = () => scope.geometry.setDrawRange(0, Math.floor(230 * outer) * 60); scope.onAfterShadow = () => scope.geometry.setDrawRange(0, Infinity);       // outer: how much of the scope is outside the body. Only that part casts a shadow: the rest would show through the clear body as a second tube
+const cord = hose('handle', 60, 8, tint.panel);
+const rings = own(new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#eef0ef', roughness: .5 }), 31), 'scope'); rings.frustumCulled = false; rings.userData.ghost = true; rig.add(rings);       // the white rings, every 5 cm from 15 cm behind the tip
+const ring = (line, r, long) => { const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), U = V(0, 1, 0), T = V(0, 0, 0); let k = line.length - 1, d = 0; for (let i = 0; i < 31; i++) { const want = (150 + 50 * i) / 1680 * long; while (k > 1 && d < want) { d += line[k].distanceTo(line[k - 1]); k--; } T.copy(line[k]).sub(line[k - 1]).normalize(); M.compose(line[k], Q.setFromUnitVectors(U, T), V(1, 1, 1).set(r * 1.05, d < want ? 0 : r * .32, r * 1.05)); rings.setMatrixAt(i, M); } rings.instanceMatrix.needsUpdate = true; };
+// the wire: out of its tube on one side, round, and back in on the other. The same sum as loop_line() in build.py. out: how far it comes out; half: its half width there
+const STEP = t => { t = clamp(t); return t * t * (3 - 2 * t); }, wirePath = (out, half) => { const l = [], n = 40; for (let i = 0; i <= n; i++) { const t = i / n; let x, y; if (t < .15) { x = Math.min(0, out) - 6 * (1 - t / .15); y = .25; } else { const u = (t - .15) / .85; x = Math.min(0, out) + Math.max(0, out) * (1 - Math.cos(Math.PI * u)) / 2; y = out <= 0 ? .25 * (1 - u) : .25 * (1 - STEP(u * 3)) + (u < 1 ? half * Math.pow(Math.sin(Math.PI * u), u < .5 ? 1.25 : .8) : 0); } l.push(V(x, 0, y)); } return [...l, ...l.slice(0, -1).reverse().map(p => V(p.x, 0, -p.z))]; };
+// the wire loop and the forceps: the same pieces on the table, at the wall, in the open tip, in the body and on the screen. long: how much of its tube is drawn. fat: the wire thicker than life, so that it can be seen
+const WIRE = new THREE.MeshStandardMaterial({ color: '#8f989f', roughness: .45, metalness: .1 }), loopTool = (id, into, long = 1, fat = 1) => { const g = new THREE.Group(), t = N('snare_tube').clone(); if (id) own(g, id); t.scale.x = long; g.add(t); into.add(g); const w = hose(null, 88, 7, WIRE, g); g.wire = (out, half) => w.trace(wirePath(out, half), WR * fat); g.wire(OUT1, WIDE1); return g; };
+const jawTool = (id, into, long = 1) => { const g = new THREE.Group(), [t, j, a, b, q] = ['forceps_tube', 'forceps_joint', 'cup_1', 'cup_2', 'sample'].map(n => N(n).clone()); if (id) own(g, id); t.scale.x = long; t.position.x = -1.9 * (1 - long); g.add(t, j, a, b, q); into.add(g); g.jaw = (k, full) => { a.rotation.z = k; b.rotation.z = -k; q.visible = !!full; }; g.jaw(JAW, false); return g; };
+const loop = own(new THREE.Group(), 'loop'), forceps = own(new THREE.Group(), 'forceps'); rig.add(loop, forceps); const tableLoop = loopTool('loop', loop, .33, 1.7), tableJaw = jawTool('forceps', forceps, .24); tableLoop.position.x = -4.4; tableLoop.rotation.x = Math.PI / 2; tableJaw.scale.setScalar(2.4); tableJaw.position.x = 9;
+// two small pots for the laboratory: one for the polyp, one for the samples
+const potOf = (id, fill) => { const g = own(new THREE.Group(), id), glass = new THREE.Mesh(new THREE.CylinderGeometry(6, 5.6, 13, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#cfe0e8', roughness: .15, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide })), foot = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, .8, 48), new THREE.MeshStandardMaterial({ color: '#b9ccd6', roughness: .3 })), top = new THREE.Mesh(new THREE.CylinderGeometry(6.7, 6.7, 3, 48), new THREE.MeshStandardMaterial({ color: '#e4e7e6', roughness: .5 })); foot.position.y = -6.6; top.position.y = 7.4; glass.renderOrder = 3; for (const m of [foot, top]) m.castShadow = true; g.add(foot, top, glass); fill(g); rig.add(g); return g; };
+const pot = potOf('pot', g => { const p = N('spot_polyp').clone(); p.rotation.z = -1.25; p.position.set(-5.4, -3.2, 0); p.scale.setScalar(.82); g.add(p); }), samples = potOf('samples', g => { for (const [x, y, z, a] of [[-2.4, -4.9, 1, .3], [1.6, -5, 1.6, 1.1], [.2, -4.2, -.6, 2]]) { const p = N('sample').clone(); p.geometry = p.geometry.clone().center(); p.scale.setScalar(1.7); p.position.set(x, y, z); p.rotation.set(a, a * 2, 0); g.add(p); } });
+// the tip, large: whole for Take apart, cut open for See inside
+const SHUT_TIP = ['block', 'cover', 'channel', 'lens', 'lens_rim', 'lamp_1', 'lamp_2', 'lamp_rim_1', 'lamp_rim_2', 'nozzle', 'opening'], OPEN_TIP = ['block_open', 'cover_open', 'channel_open', 'braid', 'bands', 'camera', 'camera_lead', 'fibre_1', 'fibre_2', 'pipe', 'wires', ...SHUT_TIP.slice(3)], tipId = n => /lens|camera/.test(n) ? 'tip.camera' : /lamp|fibre/.test(n) ? 'tip.light' : /channel/.test(n) ? 'tip.channel' : /pipe|nozzle/.test(n) ? 'tip.pipe' : 'tip';
+const tip = own(new THREE.Group(), 'tip'), tipIn = new THREE.Group(), tipShut = new THREE.Group(), tipOpen = new THREE.Group(); rig.add(tip); tip.add(tipIn); tipIn.add(tipShut, tipOpen); tipIn.rotation.set(.3, -.55, 0); for (const [g, l] of [[tipShut, SHUT_TIP], [tipOpen, OPEN_TIP]]) for (const n of l) g.add(own(N('tip_' + n).clone(), tipId(n)));
+const tipLoop = loopTool('loop', tipOpen, .75), tipJaw = jawTool('forceps', tipOpen, .75); for (const t of [tipLoop, tipJaw]) t.position.set(0, CH[1], -CH[0]); for (const t of [tipLoop, tipJaw]) t.traverse(o => { o.castShadow = false; });
+// the polyp, or the cancer, in its place on the bowel's wall: once in the body and once on the screen, life-size pieces at the body's scale
+const SPOT_AT = (() => { const [a, b, c, d] = [0, 3, 6, 9].map(i => V(AT[i], AT[i + 1], AT[i + 2])); return new THREE.Matrix4().makeBasis(b, d, c.clone().negate()).setPosition(a).scale(V(SC, SC, SC)); })(), growth = (into, big = 1) => { const g = new THREE.Group(), q = {}; g.matrixAutoUpdate = false; g.matrix.copy(SPOT_AT); for (const k of ['polyp', 'stub', 'raw', 'cancer', 'ulcer']) { q[k] = N('spot_' + k).clone(); g.add(q[k]); if (big !== 1 && /polyp|stub|raw/.test(k)) q[k].scale.setScalar(big); } into.add(g); for (const m of meshes(g)) m.castShadow = false;
+  g.show = (what, off, flat) => { q.polyp.visible = what === 'polyp' && !off; q.stub.visible = what !== 'cancer'; q.raw.visible = what === 'clean' || what === 'polyp' && off; q.cancer.visible = q.ulcer.visible = what === 'cancer'; q.polyp.scale.y = big * (flat ? .42 : 1); }; g.pieces = q; return g; };       // flat: a polyp is soft, and lies down while the scope goes past it
+const bodySpot = own(growth(body, 1.6), 'bowel'), bodyLoop = loopTool('loop', body, .2, 1.6), bodyJaw = jawTool('forceps', body, .2); for (const t of [bodyLoop, bodyJaw]) { t.scale.setScalar(SC); t.traverse(o => { o.castShadow = false; }); }
+// the block of wall, cut through the middle: it leans towards you, so that the lining shows as well as the cut
+const wall = own(new THREE.Group(), 'wall'), block = new THREE.Group(); rig.add(wall); wall.add(block); block.rotation.x = .4; const piece = (id, ...names) => { const g = own(new THREE.Group(), id); for (const n of names) g.add(N(n).clone()); block.add(g); return g; };
+const deep = piece('wall', 'wall_soft', 'wall_muscle', 'wall_outer'), foot = piece('wall', 'wall_lining', 'wall_stub'), whole = piece('wall', 'clean_lining'), mark = piece('stub', 'clean_raw'), wallPolyp = piece('polyp', 'polyp_skin', 'polyp_stalk', 'polyp_core'), sick = piece('wall', 'sick_lining', 'sick_soft', 'sick_muscle', 'sick_outer'), wallCancer = piece('cancer', 'sick_cancer', 'sick_ulcer');
+const wallLoop = loopTool('loop', block, 1, 1.3), wallJaw = jawTool('forceps', block), lid = new THREE.Plane(V(0, -1, 0), 0), side = new THREE.Plane(V(-1, 0, 0), 0), cutAt = o => { for (const m of meshes(o)) { m.material = m.material.clone(); m.castShadow = false; m.material.clippingPlanes = [lid, side]; m.material.side = THREE.DoubleSide; } }; cutAt(wallLoop); cutAt(wallJaw); cutAt(wallPolyp);       // a tool comes into the close-up from its right: what lies beyond its edges is not drawn
+
+// ---- what the scope sees: a second camera at the scope's tip, inside a tube of the same way and width as the bowel in the body. From camera-pill-3d ----
+const wayAt = (t, to = V(0, 0, 0)) => { const i = clamp(t, 0, 1) * (COUNT - 1), a = Math.min(COUNT - 2, Math.floor(i)), f = i - a, j = a * 3; return to.set(WAY[j] + (WAY[j + 3] - WAY[j]) * f, WAY[j + 1] + (WAY[j + 4] - WAY[j + 1]) * f, WAY[j + 2] + (WAY[j + 5] - WAY[j + 2]) * f); }, INL = (() => { let l = 0; for (let i = 1; i < COUNT; i++) l += wayAt(i / (COUNT - 1)).distanceTo(wayAt((i - 1) / (COUNT - 1))); return l; })();
+const eye = new THREE.PerspectiveCamera(96, 1, .06, 60), inner = new THREE.Scene(), target = new THREE.WebGLRenderTarget(512, 512, { samples: 4 }), AROUND = 60, END = 15, LINE = Array.from({ length: COUNT }, (_, i) => V(WAY[i * 3], WAY[i * 3 + 1], WAY[i * 3 + 2])); { const a = LINE.at(-1), d = a.clone().sub(LINE.at(-7)).normalize(); for (let i = 1; i <= END; i++) LINE.push(a.clone().addScaledVector(d, i * .35)); }       // the blind end lies a little beyond the furthest place the tip goes
+const heading = (i, far = 5) => LINE[Math.min(LINE.length - 1, i + far)].clone().sub(LINE[Math.max(0, i - far)]).normalize();
+const lining = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { light: { value: V(0, 0, 0) }, dim: { value: 0 }, pit: { value: V(0, 0, 0) } }, vertexShader: `attribute float last; varying vec3 p, n; varying vec2 q; varying float e; void main(){ p = position; n = normal; q = uv; e = last; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+  fragmentShader: `varying vec3 p, n; varying vec2 q; varying float e; uniform vec3 light, pit; uniform float dim; float h(vec2 v){ return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); } float z(vec2 v){ vec2 i = floor(v), f = fract(v); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
+    void main(){ vec2 q_ = mix(q, p.xz * 1.3, step(.02, e)); vec3 to = light - p; float d = length(to); to /= d; vec3 m = normalize(n); m *= sign(dot(m, to)); float face = max(dot(m, to), 0.), far = 1. / (1. + d * d * .03); vec3 c = mix(vec3(.8, .4, .3), vec3(.88, .53, .42), z(q_ * 1.1)); c *= .9 + .16 * z(q_ * 4.);
+      float line = abs(z(q_ * vec2(1.1, 1.6) + 9.) - .5), thin = abs(z(q_ * vec2(2.7, 3.1) + 40.) - .5); c = mix(c, vec3(.62, .13, .11), .5 * smoothstep(.04, .0, line) + .34 * smoothstep(.035, .0, thin)); c *= mix(1., .86, e); float hole = length(p - pit); c *= mix(.12, 1., smoothstep(.2, .42, hole)); c *= 1. + .22 * exp(-pow((hole - .62) / .16, 2.));
+      far *= .4 + .6 * smoothstep(.3, 2.6, d); vec3 o = c * (.16 + .95 * pow(face, .8)) * far * 1.65 + vec3(1., .94, .88) * pow(face, 44.) * .4 * far; gl_FragColor = vec4(o * (1. - dim), 1.); }` });
+{ const R = LINE.length, pos = [], uv = [], last = [], idx = [], up = V(0, 0, 1), Y = V(0, 0, 0), hit = V(AT[0], AT[1], AT[2]), wideThere = hit.distanceTo(LINE[BESIDE]); let len = 0;
+  for (let i = 0; i < R; i++) { const T = heading(i, 3), P = LINE[i]; up.addScaledVector(T, -up.dot(T)).normalize(); Y.crossVectors(T, up); if (i) len += P.distanceTo(LINE[i - 1]); const over = Math.max(0, i - COUNT + 1), near = Math.exp(-(((i - BESIDE) / 13) ** 4)), round = Math.sqrt(Math.max(.0001, 1 - (over / END) ** 2)), r0 = ROOM[Math.min(COUNT - 1, i)] * (1 - near) + wideThere * near;
+    for (let j = 0; j <= AROUND; j++) { const a = j / AROUND * Math.PI * 2, fold = Math.pow(Math.abs(Math.cos(len * Math.PI / 4.3)), 11) * (.62 + .38 * Math.cos(a * 3 + .5 * Math.sin(len * .4))) * (1 - near) * clamp((len - 12) / 9) * clamp((i - 0) / 10), r = r0 * (1 - .36 * fold + .05 * Math.abs(Math.sin(len * Math.PI / 4.3)) * (1 - near) - .42 * Math.exp(-(((i - COUNT - 1) / 2.4) ** 2)) * Math.pow(Math.max(0, Math.cos(a - .9)), 1.5)) * round, c = Math.cos(a) * r, d = Math.sin(a) * r; pos.push(P.x + up.x * c + Y.x * d, P.y + up.y * c + Y.y * d, P.z + up.z * c + Y.z * d); uv.push(len, a * r0); last.push(over / END); const o = i * (AROUND + 1) + j; if (i && j) idx.push(o - AROUND - 2, o - AROUND - 1, o - 1, o - 1, o - AROUND - 1, o); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('last', new THREE.Float32BufferAttribute(last, 1)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, lining); m.frustumCulled = false; inner.add(m); inner.userData.tube = m; const k = ((R - 4) * (AROUND + 1) + 40) * 3; lining.uniforms.pit.value.set(pos[k], pos[k + 1], pos[k + 2]); }       // at the blind end: a fold to one side, and the small opening of the appendix
+const eyeSpot = growth(inner), paler = { polyp: '#e0685c', lining: '#cc806c', cancer: '#a8686a', slough: '#cbb98c', raw: '#b8453c' }, eyeLoop = loopTool(null, inner, .5, 1.5), eyeJaw = jawTool(null, inner, .5), lampLight = new THREE.DirectionalLight(0xfff4e6, 2.1); for (const m of meshes(eyeSpot)) { const c = paler[m.material.name]; if (c) { m.material = m.material.clone(); m.material.color.set(c); } } for (const t of [eyeLoop, eyeJaw]) t.scale.setScalar(SC); inner.add(lampLight, lampLight.target); inner.environment = stage.scene.environment; inner.environmentIntensity = .4; stage.canvas.addEventListener('webglcontextrestored', () => { inner.environment = stage.scene.environment; seen = ''; });
+const PORT = V(-5.2, -5.4, -3).multiplyScalar(SC);       // where a tool comes out, beside the camera
+const disc = own(new THREE.Group(), 'view'), glass = new THREE.Mesh(new THREE.CircleGeometry(1, 80), new THREE.MeshBasicMaterial({ map: target.texture, toneMapped: false })); { const b = new THREE.Mesh(new THREE.TorusGeometry(1.025, .035, 12, 90), new THREE.MeshStandardMaterial({ color: '#30373c', roughness: .45 })); b.castShadow = true; disc.add(glass, b); rig.add(disc); } const blank = new THREE.Mesh(glass.geometry, new THREE.MeshBasicMaterial({ color: '#39434a', toneMapped: false })); blank.position.z = .01; blank.userData.ghost = true; disc.add(blank);       // the screen before the scope goes in
+
+// ---- how it stands. s is what has happened; A is what is moving just now; told: the tour is open and has said that it is over, so its button starts everything again ----
+let s, A, seen = '', told = false; const SPOT = {}, SIZE = { r: 30, wall: 1.8, tip: 1, tool: 1 };
+const fresh = () => ({ back: false, card: '', ready: 0, depth: 0, far: false, found: false, removed: false, years: false, sampled: false, seen: false, out: false }), still = () => ({ tool: null, down: 0, near: 0, open: 0, low: 0, tight: 0, lift: 0, cut: false, jaw: SHUT, full: false, dim: 0, saying: false });
+const spot = () => s.years ? 'cancer' : s.removed ? 'clean' : 'polyp', close = () => s.found, onTable = () => !s.found || s.out ? null : s.years ? s.sampled ? 'samples' : 'forceps' : s.removed ? 'pot' : 'loop';
+
+// ---- where things lie. Z is how much larger than its model the body is drawn, and the scope with it. Three plans: the screen above them (a tall phone), above the scope (a short one), or at the right (a wide screen). Beside the body is one column: from the top the
+// close-up, the tool and the open tip, and at its foot, beside the place where it goes in, the scope with its handle ----
+const ABOVE = 15.2, BELOW = 9.4, TALL_ = TOP - LOW, HAND_ = 58;       // ABOVE, BELOW: how far the block of wall, with the polyp on it, reaches from its own zero. HAND_: how much height the handle and its coil take, at Z = 1
+function spots() {
+  const { lo, hi, side } = table, w = hi - lo, h = 2 * side, word = table.px(22), P = SPOT, both = 2 * BW + SIDE_, broad = (w - 2) / both, flat = Math.min(broad, h * .47 / TALL_), under = (h - TALL_ * flat - 3 * word) / 2.12, plan = P.plan = h > 1.2 * w && Math.min(under, w / 2.12) >= 46 ? 'tall' : w >= 1.3 * h ? 'wide' : 'short'; let Z, r, u0, u1, v0 = -side, v1 = side;
+  if (plan === 'tall') { Z = flat; r = Math.min((w - 8) / 2.12, under); const spare = Math.max(0, h - TALL_ * Z - word * 3 - 2.12 * r) / 3; P.view = [(lo + hi) / 2, side - spare - word - 1.06 * r]; v0 += spare * .5; v1 = P.view[1] - 1.06 * r - spare - 2; }
+  else if (plan === 'wide') { Z = Math.min((h - word - 1) / TALL_, (w - 8) / (both + TALL_)); r = Math.min(h - word - 2, w - both * Z - 6) / 2.12; v0 += Math.max(0, h - word - TALL_ * Z) * .4; P.view = [hi - 1.06 * r - .5, clamp(v0 + 1.06 * r + (TALL_ * Z - 2.12 * r) / 2, -side + 1.06 * r, side - word - 1.06 * r)]; }
+  else { Z = Math.min((h - word - 1) / TALL_, broad, (h - 17) / 115); r = Math.min(w - (2 * BW) * Z - 2, h - word - Math.max(80, HAND_ * Z + 8)) / 2.12; v0 += Math.max(0, h - word - TALL_ * Z) * (h > 180 ? .3 : 0); }
+  const bu = lo + BW * Z + .5; u0 = bu + BW * Z + .5; u1 = plan === 'wide' ? P.view[0] - 1.06 * r - 2 : hi - .5; if (plan === 'short') { P.view = [(u0 + u1) / 2, side - word - 1.06 * r]; v1 = P.view[1] - 1.06 * r - 1; } SIZE.r = r; P.scale = Z; P.body = [bu, v0 - LOW * Z];
+  const W_ = u1 - u0, H = v1 - v0, hand = HAND_ * Z; P.column = [u0, u1, v0, v1]; P.handle = [Math.max(u0 + 1.5 * Z, Math.min(u1 - 54.6 * Z, u0 + 30 * Z)), v0 + 36 * Z];
+  const tool = z => 15.4 * z + word + 1, block_ = z => (ABOVE + BELOW) * z + word, fit = Math.min((W_ - 3) / 29.8, 3.4), least = block_(1.6) + tool(1), stay = P.stay = H - hand - 2 >= least, room = H - (stay ? hand + 2 : 0), need = 15 + 2 * word; SIZE.tool = Math.min(1.8, W_ / 38, Math.max(.8, (room - word * 2 - 1 - 22.4 * Math.min(fit, 2)) / 15.4)); let z = Math.min(fit, (room - tool(SIZE.tool) - word) / (ABOVE + BELOW));
+  const own_ = room - tool(SIZE.tool) - block_(1.7) >= need; if (own_) z = Math.min(z, Math.max(1.7, (room - tool(SIZE.tool) - need - word) / (ABOVE + BELOW))); SIZE.wall = z; const spare = Math.max(0, room - tool(SIZE.tool) - block_(z) - (own_ ? need : 0)), gap = Math.min(10, spare / 3);
+  P.wall = [(u0 + u1) / 2 - 1.4, v1 - gap - ABOVE * z]; const under_ = P.wall[1] - BELOW * z - word - gap; P.tool = [(u0 + u1) / 2, under_ - word - 7.7 * SIZE.tool]; const low = P.tool[1] - 7.7 * SIZE.tool;
+  SIZE.tip = own_ ? Math.min(1.9, W_ / 52, (low - (v1 - room) - 2 * word) / 15) : Math.min(1.3, W_ / 52, 2 * BW * Z / 54); P.tipPlace = own_ ? 'own' : stay ? 'handle' : 'body'; const head = P.body[1] + TOP * Z; P.roomy = side - head - 3 * word >= 15 * SIZE.tip && plan !== 'tall'; P.tip = own_ ? [(u0 + u1) / 2 - 3 * SIZE.tip, (low + v1 - room) / 2 + word * .1] : P.tipPlace === 'handle' ? [(u0 + u1) / 2 - 3 * SIZE.tip, v0 + 30 * Z] : [lo + 26 * SIZE.tip + 1, P.roomy ? head + 2 * word + 7.5 * SIZE.tip : head - word - 7.5 * SIZE.tip]; disc.scale.setScalar(r);
+}
+const tipOut = () => B.inside && !B.apart, shrunk = () => tipOut() && SPOT.tipPlace === 'body' && !SPOT.roomy && s.found, above = () => SPOT.column[3] - SPOT.column[2] - HAND_ * SPOT.scale > 19 + 2 * table.px(22), early = () => !s.found && (above() || SPOT.tipPlace !== 'own'), area = () => { const [u0, u1, v0, v1] = SPOT.column; return [u0, u1 - 2, v0 + (above() ? HAND_ * SPOT.scale : 0), v1]; }, tipSize = () => { if (!early()) return SIZE.tip; const [u0, u1, v0, v1] = area(); return Math.min(2.6, (u1 - u0) / 33, (v1 - v0 - 2 * table.px(22)) / 15.5); }, tipAt = () => { if (!early()) return SPOT.tip; const [u0, u1, v0, v1] = area(); return [(u0 + u1) / 2 + 12 * tipSize(), (v0 + v1) / 2]; },       // until the polyp is found the column is free, so the open tip is drawn as large as it goes
+  handleHides = () => s.found && !SPOT.stay || tipOut() && (s.found ? SPOT.tipPlace === 'handle' : early() && !above()), size = () => SPOT.scale * (shrunk() ? .66 : 1);
+const bodyAt = () => shrunk() ? [SPOT.body[0], SPOT.body[1] + LOW * .34 * SPOT.scale] : SPOT.body, inBody = (x, y) => { const [u, v] = bodyAt(), k = size(); return [u + x * k, v + y * k]; };       // it shrinks towards its foot, where the scope goes in
+
+// ---- the scope's own line: from the handle, round its coil, to the body and in ----
+const lengthOf = p => { let l = 0; for (let i = 1; i < p.length; i++) l += p[i].distanceTo(p[i - 1]); return l; }, even = (p, n) => { const L = lengthOf(p), out = [p[0].clone()]; let k = 0, d = 0; for (let i = 1; i < n; i++) { const want = L * i / (n - 1); while (k < p.length - 2 && d + p[k].distanceTo(p[k + 1]) < want) d += p[k].distanceTo(p[++k]); const g = p[k].distanceTo(p[k + 1]) || 1; out.push(p[k].clone().lerp(p[k + 1], clamp((want - d) / g))); } return out; }, bez = (a, b, c, d, n = 26) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, m = 1 - t; return V(0, 0, 0).addScaledVector(a, m * m * m).addScaledVector(b, 3 * m * m * t).addScaledVector(c, 3 * m * t * t).addScaledVector(d, t * t * t); });
+const solve = (f, want, lo, hi) => { for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; lengthOf(f(m)) < want ? lo = m : hi = m; } return f((lo + hi) / 2); };
+function coiled(E, M, dir, r, turns, most) {       // most: how far it may reach to the left of the handle, so that it stays clear of the body
+        // out of the handle to the left, round and round under it, then along the foot of the table and up into the body
+  const z = SPOT.scale, p = [E], end = 360 * turns; for (let a = 6; a <= end; a += 6) { const k = r * (1 - .1 * a / end), t = a * Math.PI / 180, on = STEP(a / 85); p.push(V(E.x + Math.max(0, r - most) * on - k * Math.sin(t), E.y - 6 * z * on - r + k * Math.cos(t), E.z - 2.4 * z * a / 360)); }
+  const q = p.at(-1), low = M.y - 8 * z; return [...p, ...bez(q, V(q.x, Math.max(q.y - q.distanceTo(M) * .5, low), q.z), M.clone().addScaledVector(dir, -8 * z), M).slice(1)]; }
+const snug = (want, E, M, dir, most) => { for (let n = 1; n < 6; n++) { const p = solve(r => coiled(E, M, dir, r, n + .25, most), want, 2, 40).slice(0, 60 * n); if (n === 5 || E.y - Math.min(...p.map(q => q.y)) < 35 * SPOT.scale) return n + .25; } };       // how many turns the coil needs to stay beside the body
+let snugTo = 9, turns = 2.25, turned = '', traced = ''; function trace() {
+  const b = body.position, k = body.scale.x, h = handle.position, z = SPOT.scale, hid = handleHides(), key = [b.x, b.y, k, h.x, h.y, s.depth, s.ready, hid, SPOT.view, SIZE.r, table.side, B.apart, s.out].map(v => typeof v === 'number' ? v.toFixed(3) : String(v)).join(); if (key === traced) return false; traced = key;
+  const out = p => V(b.x + p.x * k, b.y + p.y * k, b.z + p.z * k), d = s.depth, E = V(h.x + .4, h.y, h.z), hole = out(wayAt(0)), rest = V(hole.x + 25 * z, hole.y - 2.6 * z, FLOOR + 2), M = rest.clone().lerp(hole, s.ready), dir = V(-1, .06, 0).lerp(V(0, 1, 0), s.ready).normalize(), left = (LONG - d * INL) * z; let pts; scope.visible = rings.visible = !(hid && (s.out || !s.found && s.depth === 0 && !s.ready)); scope.castShadow = !hid;
+  if (hid) pts = bez(V(hole.x + 20 * z, -table.side - 24, FLOOR + 3), V(hole.x + 13 * z, -table.side - 10, FLOOR + 3), M.clone().addScaledVector(dir, -9 * z), M, 60);       // the handle is off the table: the scope leaves the picture at its foot, where nothing lies in its way
+  else { const k_ = [h.x, h.y, hole.x, hole.y, z].map(v => v.toFixed(1)).join(); if (k_ !== turned) { turned = k_; snugTo = Math.max(2.5, h.x - SPOT.column[0]); turns = snug(LONG * z, E, hole, V(0, 1, 0), snugTo); } pts = solve(r => coiled(E, M, dir, r, turns, snugTo), left, 1, 40); }       // the coil shrinks as the scope goes in
+  const dry = lengthOf(pts); if (d > 0) for (let i = 1; i <= 140; i++) pts.push(out(wayAt(d * i / 140))); outer = dry / lengthOf(pts); const line = even(pts, 600); scope.trace(line, RT * k); ring(line, RT * k, LONG * z);
+  const c = info.cord, q = SC * z, F = V(h.x + c[2] * q, h.y - c[0] * q, h.z), v = SPOT.view, r = SIZE.r; cord.visible = !hid; if (!hid) {       // the cord to the screen
+    if (SPOT.plan === 'wide') { const up_ = clamp(F.y + 9 - v[1], -r * .9, r * .9), G = V(v[0] - Math.sqrt(r * r - up_ * up_), v[1] + up_, FLOOR + 3); cord.trace(bez(F, F.clone().add(V(0, 7, 0)), G.clone().add(V(-Math.max(2, (G.x - F.x) * .5), 0, 0)), G, 80), 5.6 * q); }
+    else { const u = SPOT.column[1] - .8, x = clamp(u, v[0] - r * .86, v[0] + r * .86), G = V(x, v[1] - Math.sqrt(r * r - (x - v[0]) ** 2), FLOOR + 3), T = V(u, Math.max(F.y + 5, Math.min(F.y + 14, G.y - 4)), FLOOR + 3); cord.trace([...bez(F, F.clone().add(V(0, 5, 0)), T.clone().add(V(0, -5, 0)), T, 30), ...bez(T, T.clone().lerp(G, .5).setX(u), G.clone().add(V(0, Math.min(-1, (T.y - G.y) * .3), 0)), G, 50).slice(1)], 5.6 * q); } }
+  return true;       // drawn once more, in case a part was still on its way
+}
+
+// ---- how it looks: lay() puts every part where the state has it ----
+const HIDE = { hide: true }, HIT = V(AT[0], AT[1], AT[2]), OUTW = V(AT[9], AT[10], AT[11]), ALONG = V(AT[3], AT[4], AT[5]), ROUNDW = OUTW.clone().cross(ALONG).negate(), TIP = wayAt(STOP), mix = (a, b, k) => a + (b - a) * k;
+const wireNow = () => A.tight > 0 ? [mix(OUT1, OUT2, A.tight), mix(WIDE1, WIDE2, A.tight)] : A.open > 0 ? [mix(.4, OUT1, A.open), mix(.3, WIDE1, A.open)] : [OUT3, WIDE3], basis = (g, dir, up) => { const y = up.clone().addScaledVector(dir, -up.dot(dir)).normalize(); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dir, y, dir.clone().cross(y))); }, UP = V(0, 1, 0), atSpot = (x, y, z) => V(x, y, z).applyMatrix4(SPOT_AT);
+function showTools() {
+  const t = A.tool, d = A.down, w = wireNow(), [out] = w, high = 2.1 * (1 - A.tight) + 10 * (1 - A.low), jaws = [A.jaw, A.full]; tableLoop.wire(OUT1, WIDE1); tableJaw.jaw(JAW, false);
+  // in the open tip: down the channel and out of its end
+  tipLoop.visible = t === 'loop' && d > 0; tipJaw.visible = t === 'forceps' && d > 0; tipLoop.position.x = tipJaw.position.x = -28 + 36 * clamp(d * 1.2); if (tipLoop.visible) tipLoop.wire(...w); tipJaw.jaw(...jaws);
+  // in the body, very small
+  { const dir = atSpot(0, 6, 0).sub(TIP).normalize(); for (const [g, n] of [[bodyLoop, 'loop'], [bodyJaw, 'forceps']]) { g.visible = t === n && d > .8; g.position.copy(TIP).addScaledVector(dir, 1.3 * A.near); basis(g, dir, OUTW); } if (bodyLoop.visible) bodyLoop.wire(...w); bodyJaw.jaw(...jaws); }
+  // at the wall in the close-up
+  { const c = Math.cos(9 * Math.PI / 180), k = Math.sin(9 * Math.PI / 180), dir = V(-c, -k, 0), away = (1 - A.near) * 26; wallLoop.visible = t === 'loop' && A.near > 0; wallLoop.position.set(0, BITE + .1 + high, 0).addScaledVector(dir, -out / 2 - away).add(V(24 * A.lift, 4 * A.lift, 0)); basis(wallLoop, dir, UP); if (wallLoop.visible) wallLoop.wire(...w); wallPolyp.position.set(24 * A.lift, A.lift ? 4 * A.lift : -.012, 0); }
+  { const e = 38 * Math.PI / 180, dir = V(-Math.cos(e), -Math.sin(e), 0); wallJaw.visible = t === 'forceps' && A.near > 0; wallJaw.position.set(10, 4.4, -1.2).addScaledVector(dir, -20 * (1 - A.near)); basis(wallJaw, dir, UP); wallJaw.jaw(...jaws); }
+  // on the screen: each tool comes out beside the camera and points at its target
+  const from = PORT.clone().applyQuaternion(eye.quaternion).add(eye.position), seenTool = d > .75 && !s.out; eyeLoop.visible = t === 'loop' && seenTool; eyeJaw.visible = t === 'forceps' && seenTool; const move = V(0, 0, 0);
+  if (eyeLoop.visible) { const goal = atSpot(0, BITE + .1 + high, 0), dir = goal.clone().sub(from).normalize(), end = goal.clone().addScaledVector(dir, -out / 2 * SC), start = from.clone().addScaledVector(dir, 2 * SC * clamp((d - .75) * 4)); eyeLoop.position.copy(start).lerp(end, A.near * (1 - .96 * A.lift)); basis(eyeLoop, dir, OUTW); eyeLoop.wire(...w); if (A.lift > 0) move.copy(eyeLoop.position).sub(end); }
+  eyeSpot.pieces.polyp.position.set(move.dot(ALONG), move.dot(OUTW), move.dot(ROUNDW)).divideScalar(SC);
+  if (eyeJaw.visible) { const goal = atSpot(-8.4, 5.4, 0), dir = goal.clone().sub(from).normalize(), end = goal.clone().addScaledVector(dir, -2.4 * SC); eyeJaw.position.copy(from).addScaledVector(dir, 2 * SC).lerp(end, A.near); basis(eyeJaw, dir, OUTW); eyeJaw.jaw(...jaws); }
+}
+function showSpot() {       // the same place in three pictures: in the body, on the screen and in the close-up
+  const what = spot(), off = A.lift >= 1 || s.removed, i = s.depth * (COUNT - 1), flat = !s.found && i > BESIDE - 22 && s.depth > 0; bodySpot.visible = s.found; bodySpot.show(what, off || A.lift > 0, flat && i > BESIDE - 9); eyeSpot.show(what, off, flat && i < BESIDE + 40); eyeSpot.pieces.raw.visible &&= what !== 'polyp' || A.cut;
+  const bud = what === 'polyp', gone = what === 'clean'; deep.visible = what !== 'cancer'; foot.visible = bud && !(A.lift > 0); whole.visible = gone || bud && A.lift > 0; mark.visible = whole.visible; wallPolyp.visible = bud && !off; sick.visible = wallCancer.visible = what === 'cancer';
+}
+function lay(step) {
+  const b = bodyAt(), k = size(), hid = handleHides(), z = SPOT.scale; let more = false; B.put(body, ...b, BZ, 0, { s: k }); handle.children[0].rotation.z = -Math.PI / 2; B.put(handle, ...SPOT.handle, FLOOR + 7, 0, { s: SC * z, hide: hid }); B.put(disc, ...SPOT.view, FLOOR + 4); disc.scale.setScalar(SIZE.r); blank.visible = s.depth <= 0 && !s.out; more = trace() || [[body, b], [handle, SPOT.handle]].some(([o, q]) => Math.abs(o.position.x - q[0]) + Math.abs(o.position.y - q[1]) > .02) || Math.abs(body.scale.x - k) > .002;       // the tube and the cord follow the body and the handle, which are put in place just after this
+  const now = onTable(), hole = inBody(0, -92); for (const [n, o, f] of [['loop', loop, 1], ['forceps', forceps, 1], ['pot', pot, 1], ['samples', samples, 1]]) A.tool === n ? B.put(o, ...(hid ? hole : [SPOT.handle[0] + 25 * z, SPOT.handle[1] - 6 * z]), 14, 0, { s: A.down > .3 ? .01 : SIZE.tool * .5 }) : B.put(o, ...SPOT.tool, FLOOR + 7, 0, { s: SIZE.tool * f, hide: now !== n || A.tool });
+  B.put(wall, ...SPOT.wall, FLOOR + 17, 0, { s: SIZE.wall, hide: !close() }); lid.constant = SPOT.wall[1] + (ABOVE + .2) * SIZE.wall; side.constant = SPOT.wall[0] + 14.9 * SIZE.wall; B.put(tip, ...tipAt(), FLOOR + 14, 0, { s: tipSize(), hide: !tipOut() }); tipShut.visible = false; tipOpen.visible = true; showTools(); showSpot(); return more;
+}
+const ALL = [body, handle, disc, loop, forceps, pot, samples, wall, tip];
+function pieces() {
+  for (const o of ALL) if (![handle, loop, forceps, tip].includes(o)) B.put(o, o.position.x, o.position.y, o.position.z, 0, HIDE); cord.visible = false; scope.visible = rings.visible = true; handle.children[0].rotation.z = 0; tableLoop.wire(OUT1, WIDE1); tableJaw.jaw(JAW, false); tipShut.visible = true; tipOpen.visible = false;
+  const { lo, hi, side } = table, w = hi - lo, h = 2 * side, up = w < h * 1.2, k = Math.min((h - 14) / 296, w * (up ? .42 : .3) / 148), from = lo + 148 * k + 9, W_ = hi - from, cells = [0, 1, 2, 3].map(i => up ? [from + W_ / 2, side - h * (i + .5) / 4 - 4] : [from + W_ * (.25 + .5 * (i % 2)), side - h * (.27 + .47 * (i >> 1))]), cw = up ? W_ - 6 : W_ / 2 - 8, ch = up ? h / 4 - 12 : h * .36, fit = (a, b) => Math.min(cw / a, ch / b, 3.4);
+  Object.assign(SPOT, { apart: { handle: [lo + 102 * k + 1, -143 * k], tube: cells[0], tip: cells[1], loop: cells[2], forceps: cells[3] }, half: ch / 2 }); B.put(handle, ...SPOT.apart.handle, 0, 0, { s: k }); B.put(tip, cells[1][0] + 11 * fit(36, 19), cells[1][1], 0, 0, { s: fit(36, 19) }); B.put(loop, ...cells[2], 0, 0, { s: fit(38, 15) }); B.put(forceps, ...cells[3], 0, 0, { s: fit(38, 13) });
+  const r = Math.min(ch * .42, cw * .29), p = [], [cu, cv] = cells[0]; for (let i = 0; i <= 330; i++) { const a = i / 330 * Math.PI * 5.2, q = r * (1 - .1 * i / 330); p.push(V(cu + q * Math.cos(a) * 1.5, cv + q * Math.sin(a), i * .02)); } traced = ''; outer = 1; scope.trace(p, RT * 1.2); ring(p, RT * 1.2, lengthOf(p));
+}
+{ const put = disc.scale.set.bind(disc.scale); disc.scale.set = (x, y, z) => put(x * SIZE.r, y * SIZE.r, z * SIZE.r); }
+const lineAt = i => { const a = clamp(Math.floor(i), 0, LINE.length - 2); return LINE[a].clone().lerp(LINE[a + 1], clamp(i - a)); };
+function picture() {       // the screen, drawn only when something in it has changed
+  if (!s || B.apart) return false; const r = stage.r, d = s.out ? STOP : s.depth, key = [d.toFixed(4), spot(), s.far, s.found, s.out, JSON.stringify(A)].join(); if (key === seen) return false; seen = key; const was = [r.getClearColor(new THREE.Color()), r.getClearAlpha()], u = lining.uniforms;
+  r.setRenderTarget(target); r.setClearColor(d > 0 ? '#0b0d0e' : '#1c2327', 1); r.clear(); if (d > 0) {
+    const i = d * (COUNT - 1), stop = STOP * (COUNT - 1), T = lineAt(i + 9), near = Math.exp(-(((i - stop) / 9) ** 2)) * (s.far ? 1 : 0); eye.position.copy(lineAt(i)); T.lerp(atSpot(-1, spot() === 'cancer' ? 3.4 : 6.5, 0), near * .8); eye.up.set(0, 0, 1); if (Math.abs(heading(Math.round(i)).z) > .9) eye.up.set(0, 1, 0); eye.lookAt(T); eye.updateMatrixWorld(); lampLight.position.set(-.5, .9, 1).applyQuaternion(eye.quaternion).add(eye.position); lampLight.target.position.copy(eye.position); u.light.value.copy(eye.position); u.dim.value = A.dim;
+    inner.userData.tube.geometry.setDrawRange(Math.max(0, Math.floor(i) - 5) * AROUND * 6, 150 * AROUND * 6); showSpot(); showTools(); if (s.out) eyeSpot.show(spot(), true, false); eyeSpot.visible = A.dim < .6; if (A.dim > .6) eyeLoop.visible = eyeJaw.visible = false; r.render(inner, eye); }
+  r.setRenderTarget(null); r.setClearColor(...was); return false;
+}
+stage.before.push(picture);
+
+// ---- what can be done. can() says why not, in words; act does it ----
+const can = { back: () => s.far ? null : W.why.notFar, remove: () => !s.found ? W.why.notFound : s.removed ? W.why.removed : null, sample: () => s.sampled ? W.why.sampled : null }, open = () => s.found && !s.years && !s.removed && !s.out;       // open: the choice is still to be made
+const ask = (part = 'wall') => { B.tour.step(); bench.pick(part); }, move = (ms, set) => { const mine = s; return play(ms, k => { if (s !== mine) return; set(k); B.redraw(); }); };       // a move belongs to the state it began with: Tidy up puts a new one in its place
+const years = async on => { bench.pick(null); await move(450, k => { A.dim = k; }); A.saying = on; if (on) { B.redraw(); await wait(1100); } s.years = on; s.back = !on; s.sampled = false; if (on) s.seen = true; await move(450, k => { A.dim = 1 - k; }); A.saying = false; B.redraw(); if (on) await wait(1100); ask(); };
+const act = {
+  async again() { s = fresh(); A = still(); seen = traced = ''; bench.pick(null); B.redraw(); },
+  async before() { s.card = 'before'; bench.pick(null); await act.ready(); },
+  async ready() { const from = s.ready; if (from < 1) await move(500 * (1 - from), k => { s.ready = Math.max(s.ready, from + (1 - from) * k); }); },
+  async in() { if (s.card === '') return bench.pick('body'); bench.pick(null);       // no way in misses the "Before" card: it opens first, and "Carry on" goes on from there
+    await act.ready(); const from = s.depth; await move(4600 * (1 - from) + 300, k => { s.depth = from + (1 - from) * k; }); s.depth = 1; s.far = true; },
+  async back() { bench.pick(null); const from = s.depth; await move(3400 * (from - STOP) / (1 - STOP) + 300, k => { s.depth = from + (STOP - from) * k; }); s.depth = STOP; s.found = true; B.redraw(); await wait(1100); ask(); },
+  async remove() {
+    bench.pick(null); Object.assign(A, still(), { tool: 'loop' }); await move(700, k => { A.down = k; }); await move(600, k => { A.near = k; A.open = clamp(k * 1.6); }); await move(600, k => { A.low = k; }); await move(700, k => { A.tight = k; }); await wait(350); A.cut = true; await move(900, k => { A.lift = k; }); s.removed = true; s.back = false; Object.assign(A, still()); ask(); },
+  async leave() { await years(true); }, async whatif() { await years(true); }, async today() { await years(false); },
+  async sample() { bench.pick(null); Object.assign(A, still(), { tool: 'forceps' }); await move(700, k => { A.down = k; }); await move(300, k => { A.jaw = mix(SHUT, JAW, k); }); await move(700, k => { A.near = k; }); await move(350, k => { A.jaw = mix(JAW, HELD, k); A.full = k > .7; }); await wait(250); await move(700, k => { A.near = 1 - k; }); await move(400, k => { A.down = 1 - k; }); s.sampled = true; Object.assign(A, still()); ask(); },
+  async finish() { bench.pick(null); s.out = true; await move(2200, k => { s.depth = STOP * (1 - k); }); s.depth = 0; await move(400, k => { s.ready = 1 - k; }); s.card = 'after'; ask('body'); }
+};
+const does = (k, run = act[k]) => ({ key: k, label: W.do[k], why: can[k]?.() || null, run });
+function choices(k) {
+  if (s.out) return k === 'body' ? [does('again')] : []; if (k === 'body' && s.depth === 0) return [does('before')]; if (['body', 'scope', 'handle', 'bowel'].includes(k) && !s.found) return [does(s.far ? 'back' : 'in')];
+  if (k === 'loop') return [does('remove')]; if (k === 'forceps') return [does('sample')]; if (!['wall', 'polyp', 'cancer', 'stub'].includes(k) || !s.found) return [];
+  return s.years ? s.sampled ? [does('today')] : [does('sample'), does('today')] : s.removed ? s.seen ? [does('finish'), does('whatif')] : [does('whatif'), does('finish')] : [does('remove'), does('leave')];
+}
+const list = lines => { const u = el('ul', null, { className: 'points' }); for (const t of lines) u.append(el('li', t)); return u; };
+function describe(id) {
+  const k = id.replace('part:', ''); let [name, job] = W.parts[k] || W.parts.tip, extra = []; if (B.apart) return { name, job, actions: [] };
+  if (k === 'body' && (s.out || s.depth === 0)) { [name, job, extra] = s.out ? W.after : W.before; extra = [list(extra)]; } if (k === 'wall' && s.found && !s.out) { const q = W.choice[s.years ? s.sampled ? 'sampled' : 'years' : s.removed ? s.back ? 'seen' : 'out' : 'ask']; [name, job] = q; if (q[2]) extra = [list(q[2])]; }
+  return { name, job, extra, actions: choices(k) };
+}
+bench.onpick = id => { if (id === 'body' && s.depth === 0 && !s.out) { s.card = 'before'; bench.used(); if (!s.ready && !bench.busy) act.ready(); } if (id === 'body' && s.out) s.card = 'after'; if (!bench.busy) B.changed(); };
+
+// ---- hands ----
+const SWIPE = () => 2.3 * clamp(17 * stage.scale(), 32, 46), ENOUGH = .6;       // SWIPE: px of finger for the whole way, by the length of the touch mark's arrow, which learning.js draws shorter on a small table: one swipe along it does it. Past ENOUGH of what is left it goes on by itself, and so it does close to the end; let go sooner and it stays
+function grab({ id }) {
+  if (bench.busy) return {}; if (!['scope', 'handle', 'body', 'bowel', 'small'].includes(id) || s.found || s.out) return { look: true };
+  if (s.card === '') return { free: () => { B.hold([]); return { move() {}, drop: () => { B.letGo(); bench.pick('body'); } }; } };       // the first swipe opens the "Before" card too
+  const from = s.depth, reach = SWIPE() / (table.k * stage.want.zoom), to = s.far ? STOP : 1, on = s.far ? -1 : 1, start = wayAt(from), i0 = from * (COUNT - 1), last = to * (COUNT - 1), low = Math.min(i0, last), high = Math.max(i0, last);
+  return { free: () => { let i = i0, up = 0, q = 0; s.ready = 1; B.hold([]); return {
+    // A finger can go straight up or down, as the arrow shows, or along the bowel itself, round its corners: the scope goes as far as whichever of the two has taken it further. Straight back the other way takes it back
+    move: (x, y) => { const k = size(), px = start.x + x / k, py = start.y + y / k, v = on * y / reach; let best = [1e9, i]; for (let j = Math.max(low, i - 45); j <= Math.min(high, i + 45); j++) { const w = wayAt(j / (COUNT - 1)), d = Math.hypot(w.x - px, w.y - py) + Math.abs(j - i) * .03; if (d < best[0]) best = [d, j]; } i = best[1]; const along = Math.abs(i - i0) / (high - low || 1);
+      up = Math.abs(x) * table.k < 16 ? Math.max(0, v) : Math.max(up, v); q = clamp(Math.max(up, along)); s.depth = q < .02 && v < 0 && Math.abs(y) > Math.abs(x) ? clamp(from + (s.far ? -v * (1 - STOP) : v), 0, s.far ? 1 : .999) : from + (to - from) * q * .999; B.redraw(); },
+    drop: () => { B.letGo(); if (q >= ENOUGH || Math.abs(s.depth - to) < (s.far ? 1 - STOP : 1) * .12) bench.run({ run: s.far ? act.back : act.in }); else B.changed(); } }; } };
+}
+function tapped({ id }) {       // one tap on the loop or the forceps uses it
+  if (B.apart) return { scope: 'part:tube', handle: 'part:handle', loop: 'part:loop', forceps: 'part:forceps' }[id] || 'part:tip'; if (id === 'loop' && open()) { bench.run({ key: 'remove', run: act.remove }, false, 'loop'); return null; } if (id === 'forceps' && s.years && !s.sampled) { bench.run({ key: 'sample', run: act.sample }, false, 'forceps'); return null; }
+  if (['bowel', 'small'].includes(id) && (s.card === '' && s.depth === 0 || s.out)) return 'body'; return id;
+}
+const NODES = { body: () => [back], scope: () => [scope], handle: () => [handle], view: () => [disc], loop: () => [loop], forceps: () => [forceps], pot: () => [pot], samples: () => [samples], wall: () => [deep, foot, whole, sick, wallPolyp, wallCancer, mark], polyp: () => [wallPolyp], stub: () => [mark], cancer: () => [wallCancer], tip: () => tipOpen.children.filter(o => o.userData.id === 'tip') }, nodes = id => { const k = id.replace('part:', ''); if (id !== k) return { tube: [scope], handle: [handle], tip: [tip], loop: [loop], forceps: [forceps] }[k]; return k in GUT ? [gut[k]] : NODES[k]?.() || tipOpen.children.filter(o => o.userData.id === k); };
+const shown = () => B.apart ? ['handle', 'tube', 'tip', 'loop', 'forceps'].map(k => 'part:' + k) : ['body', ...(scope.visible ? ['scope'] : []), ...(handleHides() ? [] : ['handle']), 'view', ...(onTable() ? [onTable()] : []), ...(close() ? ['wall', { polyp: 'polyp', clean: 'stub', cancer: 'cancer' }[spot()]] : []), 'bowel', 'small', ...(tipOut() ? ['tip.camera', 'tip.light', 'tip.channel', 'tip.pipe'] : [])];
+
+// ---- labels ----
+function labels() {
+  const l = [], put = (id, text, at, side = [0, 1]) => l.push({ id, text, at, side }), px = n => table.px(n); if (B.apart) { const a = SPOT.apart; for (const k of ['tube', 'tip', 'loop', 'forceps']) put('part:' + k, W.parts[k][0], [a[k][0], a[k][1] - SPOT.half]); put('part:handle', W.parts.handle[0], [a.handle[0], a.handle[1] - px(1)]); return l; }
+  const wide = SPOT.scale * table.k > 3.7, now = { polyp: W.view.polyp, clean: W.view.removed, cancer: W.view.years }[spot()]; if (!shrunk()) put('body', W.parts.body[0], [inBody(0, 0)[0], inBody(0, TOP)[1] + px(1)], [0, -1]); if (!shrunk()) { put('bowel', W.parts.bowel[0], inBody(1.5, -47), [0, 0]); if (wide) put('small', W.parts.small[0], inBody(4, -61.5), [0, 0]); if (s.found && !A.saying) put('spot', spot() === 'clean' ? W.view.removed : W.parts[spot()][0], wide ? inBody(24.5, SPOTY) : inBody(16.6, SPOTY + 1), [wide ? 1 : -1, 0]); }
+  const v = SPOT.view, text = s.out ? W.view.last : s.depth === 0 ? W.view.off : s.found ? now : s.far ? s.depth > .985 ? W.view.far : W.view.back : W.view.in; if (!A.saying) put('view', text, [v[0], v[1] + 1.06 * SIZE.r + px(.4)], [0, -1]); else put('later', W.view.later, v, [0, 0]);
+  if (!handleHides() && s.depth === 0 && !s.out) put('scope', W.parts.scope[0], [SPOT.handle[0] + 17 * SPOT.scale, SPOT.handle[1] + 7 * SPOT.scale], [0, -1]); const t = onTable(); if (t && !A.tool) put(t, W.parts[t][0], [SPOT.tool[0], SPOT.tool[1] + 8 * SIZE.tool], [0, -1]);
+  if (close()) put('wall', W.close, [SPOT.wall[0], SPOT.wall[1] - BELOW * SIZE.wall]); if (tipOut()) { const a = tipAt(), z = tipSize(), mid = a[0] + (early() ? -12 : 3) * z; put('tip', W.tipName, [mid, a[1] + 9.2 * z], [0, -1]); put('channel', W.parts['tip.channel'][0], [mid + (early() ? 6 : -10) * z, a[1] - 7.4 * z]); } return l;
+}
+const SPOTY = AT[1];
+
+// ---- the tour and the touch marks: the next step, worked out from how things stand ----
+function next() {
+  const step = (id, part, phase, run, words = id) => ({ id, part, key: id, phase, do: W.steps[words][0], why: W.steps[words][1], run: run || act[id] }), read = async () => { bench.picked === 'body' ? bench.pick(null) : bench.pick('body'); };
+  if (s.out) return s.card !== 'after' || bench.picked === 'body' ? step('after', 'body', 6, read) : null; if (s.depth === 0 && !s.far && (s.card === '' || bench.picked === 'body')) return { ...step(bench.picked === 'body' ? 'read' : 'before', 'body', 0, bench.picked === 'body' ? act.before : read), key: 'before' };
+  if (!s.found) { const k = s.far ? 'back' : 'in', at = s.far ? s.depth < .999 : s.depth > 0; return { ...step(k, 'scope', s.far ? 2 : 1), key: `${k}.${at ? Math.round(s.depth * 1000) : 0}` }; }       // part way, its mark has another name each time, so that a scope let go there stays there
+  if (s.years) return s.sampled ? step('today', 'wall', 5) : step('sample', 'forceps', 5); return !s.removed ? step('remove', 'loop', 3) : s.seen ? step('finish', 'wall', 6) : step('whatif', 'wall', 4);
+}
+function marks() {
+  let q = next(); if (!q || s.out || bench.busy) return []; if (q.id === 'read') { if (B.tour.on) return []; q = { id: 'in', key: 'in.0' }; }
+  if (q.id === 'before') return [{ id: 'body', key: 'before', sign: 'tap', at: inBody(0, -16.5) }]; if (q.id === 'in' || q.id === 'back') { const p = wayAt(Math.max(.004, s.depth)); return [{ id: 'scope', key: q.key, sign: 'swipe', at: q.id === 'in' ? inBody(p.x, p.y) : inBody(-.2, -76), to: [0, q.id === 'in' ? 30 : -30] }]; }
+  return [{ id: q.part, key: q.id, sign: 'tap', at: q.part === 'wall' ? [SPOT.wall[0], SPOT.wall[1] - 4.6 * SIZE.wall] : [SPOT.tool[0] - 8.5 * SIZE.tool, SPOT.tool[1]] }];       // on the tube: there is nothing to touch in the middle of a loop
+}
+stage.after.push(() => {       // the button for the next step carries the same sign in its card
+  told = B.tour.on && B.tour.q === null; if (!s || B.apart || bench.busy || bench.dragging) return; if (!B.inside && bench.picked?.startsWith('tip.')) bench.pick(null); const q = next(); for (const b of bench.bubble.querySelectorAll('.row button')) b.classList.toggle('asked', b.dataset.key === q?.key.split('.')[0]);
+});
+
+const ground = () => [lies(SPOT.body, [-BW, BW, LOW, TOP].map(q => q * SPOT.scale)), lies(SPOT.view, [-SIZE.r, SIZE.r, -SIZE.r, SIZE.r])], anew = () => { s = fresh(); A = still(); seen = traced = ''; };
+B.start({
+  spots, lay, pieces, describe, grab, tapped, nodes, labels, loose: () => [], ground, next, marks, leads: true, parts: () => shown().map(k => [k, (W.parts[k.replace('part:', '')] || W.parts.tip)[0]]), keep: () => [...Array(9).fill('view'), ...(close() ? ['wall'] : [])], hint: () => [0, SPOT.body[1] + TOP * SPOT.scale + table.px(40)],
+  reset: anew, begin: () => { if (s.out && told) { anew(); bench.pick(null); B.redraw(); } }, inside: { cut: () => [] }, colours: [{ name: W.colour, value: '#33383d', paint: [tint.black, tint.grip] }]
+});
+if (location.hash === '#test') { window.__scope = { get s() { return s; }, spot, get A() { return A; }, act, SPOT, SIZE, next, wayAt, inBody, B }; window.__stage = stage; }
+</script>
+</html>

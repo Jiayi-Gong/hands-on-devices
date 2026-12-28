@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Box-shaped inhaler, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="A light grey, box-shaped inhaler with rounded sides. A pale blue cover sits over the top, and a small window on the front shows 30.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+// The box-shaped inhaler on the shared bench. "Starting a page" at the top of learning.js says what each part of this page is for.
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, calm, clamp, el, heard, play } from '../learning.js';
+import { strips, Works } from './strips.js';
+import { PARTS, layOut } from './apart.js';
+
+// ---- the words. Where each fact comes from is in the private device notes ----
+const W = {
+  heading: "How a box-shaped inhaler works", alt: "A light grey, box-shaped inhaler with a pale blue cover and a dose counter. Drag the cover to open it.",
+  phases: ["get a dose ready", "breathe out", "breathe in", "hold your breath", "close the cover"],
+  hints: ["Drag the cover to open or close it. It can stop part of the way."],
+  about: ["The gear colours only tell the parts apart."],
+  links: [{ name: "Healthify: inhaler devices", url: "https://healthify.nz/medicines-a-z/i/inhaler-devices" }],
+  steps: {
+    open: { do: "Slide the cover down fully, until it clicks.", why: "One full opening gets one dose ready, and the counter drops by one." },
+    out: { do: "Breathe out, away from the inhaler.", why: "" },
+    breathe: { do: "Close your lips round the mouthpiece. Do not cover the air vents. Breathe in fast and deep.", why: "" },
+    hold: { do: "Hold your breath for as long as is comfortable, up to 10 seconds.", why: "Then breathe out slowly." },
+    close: { do: "Close the cover.", why: "This resets the gears for the next dose." }
+  },
+  finished: "That was the last step. After a dose, rinse your mouth with water and spit it out. Now try any part yourself.",
+  parts: {
+    cover: {"name": "Cover", "job": "Slides down until it clicks, which gets one dose ready. Closed, it keeps the mouthpiece clean."},
+    front: {"name": "Front casing", "job": "Has the air vent and counter window. Air comes in through the vent, which must not be blocked."},
+    counter: {"name": "Dose counter", "job": "Two number wheels. Drops by one at each full opening. A red flag shows from 9 down."},
+    strips: {"name": "Two foil strips", "job": "30 sealed pockets on each strip. One from each opens at a time, and together they are one dose."},
+    mouth: {"name": "Mouthpiece", "job": "Some of the air passes through the two open pockets and carries the powder along the channel to the mouth."},
+    gears: {"name": "Gears", "job": "Opening the cover turns them to move both strips, peel and wind up foil, and drive the counter."},
+    back: {"name": "Back casing", "job": "The back half of the casing. Its plate holds the gears in place."}
+  },
+  status: {
+    closedNew: "Cover closed, no dose ready. Opening it fully gets one ready.",
+    ready: "The cover has clicked. One dose is ready to breathe in.",
+    out: "You have breathed out. Now breathe in through the mouthpiece.",
+    breathed: "Dose breathed in. The cover must close and open again for the next dose.",
+    closedAfter: "Cover closed. Opening it fully gets the next dose ready.",
+    lost: "Cover closed with no breath in. That dose is lost.",
+    part: "Cover part open. No new dose is ready yet.",
+    partClosedReady: "Cover part closed. Closing it fully now loses the dose.",
+    partClosedDone: "Cover part closed. It must close fully before the next dose.",
+    lastDone: "The last dose has been breathed in. The inhaler is empty.",
+    empty: "No doses left. The inhaler is empty.",
+    whyClosed: "Nothing to breathe in until the cover is opened to the click."
+  },
+  noOut: ["You breathed in without breathing out first.", "Breathe out first, away from the inhaler."],
+  learning: "This inside view is for learning. The real inhaler is not opened.",
+  count: { name: "Counter", some: "{n}", low: "{n}, with a red flag", empty: "empty, all red" },
+  // "Try it without help": approved wording. The words that are not here are the tour's own
+  run: { task: "Take one dose from the box-shaped inhaler.", cover: "Closed, it keeps the mouthpiece clean.", tooSoon: "You tried to breathe in before the cover clicked.", doses: { what: "You took {n} doses.", why: "The task was one dose." },
+    why: { out: "The instructions for this inhaler say to breathe out first.", breathe: "Opening the cover only gets the dose ready. Your breath takes it in." } },
+  do: { open: "Open the cover", close: "Close the cover", out: "Breathe out", breathe: "Breathe in" }, slide: "Move the cover", colours: { cover: "Cover colour", body: "Body colour" }
+};
+// The colours: hex. Cover and body are the two a student can change; the rest only tell the parts apart.
+const PAINT = { cover: '#8fb3cc', body: '#d3d3cf', chassis: '#b9c2c9', plate: '#8b949c', manifold: '#6f8f86', gear: '#c9ab6a', wheel: '#7da07c', hub: '#7f93b8', ratchet: '#b0718a', strip: '#aeb4bb', lid: '#dfe2e6', powder: '#ffffff', metal: '#80868d' }, AIR = '#2f6f9f';
+const TABLE = -16.2, MIDDLE = 41.3;       // mm: how far the table lies below the middle of the inhaler, and that middle above its base
+const B = openBench({ ...W, least: { long: 134, wide: 106 }, turns: false, comfort: 1.25, floor: TABLE }), { stage, table, bench, put, world, redraw, changed } = B;
+
+// ---- the model: each main part in a group of its own, turning about the middle of the inhaler, so that the inhaler moves as one and comes apart ----
+const model = await loadModel('box-inhaler'), named = {}, part = n => named[n]; model.traverse(o => { named[o.name] = o; });
+const k = JSON.parse(part('strip_R').userData.sums), run = strips(k), tinted = {};       // every size comes from the model
+model.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true;
+  if (o.material.name === 'clear') { o.material = new THREE.MeshStandardMaterial({ transparent: true, opacity: .1, roughness: .1 }); o.castShadow = false; return; }
+  if (['strip', 'lid', 'metal'].includes(o.material.name)) { o.material = o.material.clone(); o.material.metalness = .25; }       // a page has little for bright metal to reflect, so it would look black
+  const name = o.material.name === 'mouthpiece' ? 'body' : o.material.name; if (PAINT[name]) { o.material = o.material.clone(); o.material.color.set(PAINT[name]); (tinted[name] ??= []).push(o.material); } });
+const group = {}, sizes = {}, holder = () => { const g = new THREE.Group(), q = new THREE.Group(); q.position.y = -MIDDLE; g.add(q); B.rig.add(g); return [g, q]; };
+for (const n in PARTS) { const [g, q] = holder(); for (const m of PARTS[n]) q.add(part(m)); g.userData.id = n; group[n] = g; g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); sizes[n] = { x: c.x, y: c.y, w: s.x, h: s.y, lo: b.min.z, hi: b.max.z }; }
+const pane = { min: { x: 2.6 - 4.95, y: 21.3 - 4 - MIDDLE }, max: { x: 2.6 + 4.95, y: 21.3 + 4 - MIDDLE } };       // the counter window: the same sizes as SPEC in build.py
+
+// The strips bend as they move, so their points are worked out afresh from where each one is on the flat strip.
+const soft = ['strip_R', 'strip_L', 'lid_R', 'lid_L', 'powder_R', 'powder_L'].map(n => { const o = part(n), a = o.geometry.attributes, [kind, side] = n.split('_'); o.frustumCulled = false; a.position.setUsage(THREE.DynamicDrawUsage);
+  const count = a.position.count, along = new Float32Array(count), across = new Float32Array(count), out = new Float32Array(count); for (let i = 0; i < count; i++) { along[i] = a.uv.getX(i); across[i] = 1 - a.uv.getY(i); out[i] = a.uv1.getX(i); }
+  return { o, kind, s: side === 'R' ? 1 : -1, along, across, out }; });
+function bend(m) {
+  const key = m + ' ' + [...works.taken]; if (key === laid) return; laid = key;
+  for (const { o, kind, s, along, across, out } of soft) { const at = run.at(kind, m), p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { let u = along[i], h = out[i], y = across[i]; if (kind === 'powder') { const j = Math.round(-u / k.pitch); if (works.taken.has(j)) { u = -j * k.pitch; h = -.9; y = 0; } }
+      const q = at(u + k.pitch * m, h); p.setXYZ(i, s * q[0], q[1], -(y + (kind === 'powder' || Math.abs(y) < 4 ? .7 : .6))); }
+    p.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.boundingSphere = o.geometry.boundingBox = null; }
+}
+
+// The breath: where the air goes in, through the pockets or past them, and out at the mouth.
+const V = (x, y, z) => new THREE.Vector3(x, z, -y), [air, breath] = holder();
+const ink = new THREE.MeshBasicMaterial({ color: AIR, transparent: true, opacity: .8 }), d = [Math.cos(k.open), Math.sin(k.open)], near = (h, y, t = 0) => [k.W[0] + d[0] * (k.wheel + h) + d[1] * t, y, k.W[1] + d[1] * (k.wheel + h) - d[0] * t];
+const ways = [-1, 1].flatMap(s => [
+  [[13, -25, 64], [4, -18, 61.6], [1.6, -13, 61.2], [1.3, -6, 58], near(1.6, k.ports[0]), near(-.4, k.ports[0]), near(-.8, .7), near(-.4, k.ports[1]), near(1.6, k.ports[1]), [1.2, 3.3, 61], [1.3, 2.9, 69], [1.5, k.mouth, 82], [2.2, k.mouth, 96]],
+  [[16, -26, 71], [6, -18.5, 66], [2.6, -13, 65.2], [2.35, -4, 64], [2.35, 2.6, 64.5], [2, 2.9, 69], [3, k.mouth, 82], [6, k.mouth, 96]]].map(w => new THREE.CatmullRomCurve3(w.map(([x, y, z]) => V(s * x, y, z)))));
+const cone = new THREE.ConeGeometry(1.2, 3.4, 16), tip = (w, t) => { const c = new THREE.Mesh(cone, ink); c.position.copy(w.getPointAt(t)); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), w.getTangentAt(t)); breath.add(c); };
+for (const w of ways) { breath.add(new THREE.Mesh(new THREE.TubeGeometry(w, 90, .3, 6), ink)); tip(w, .09); tip(w, .985); }
+const grain = new THREE.InstancedMesh(new THREE.SphereGeometry(.32, 8, 6), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .9 }), 60); grain.frustumCulled = false; breath.add(grain); breath.traverse(o => { o.userData.ghost = true; });
+// Breathing out: air that goes away over the top of the inhaler, to the side, never into it.
+const [side, puff] = holder(), away = [0, 5, 10].map(h => new THREE.CatmullRomCurve3([[-11, -6, 86 + h * .5], [-28, -6, 87 + h * .8], [-45, -6, 87 + h]].map(([x, y, z]) => V(x, y, z))));
+for (const w of away) { puff.add(new THREE.Mesh(new THREE.TubeGeometry(w, 40, .3, 6), ink)); const c = new THREE.Mesh(cone, ink); c.position.copy(w.getPointAt(.98)); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), w.getTangentAt(.98)); puff.add(c); }
+const speck = new THREE.InstancedMesh(new THREE.SphereGeometry(.55, 8, 6), new THREE.MeshBasicMaterial({ color: '#7fa6c4' }), 45); speck.frustumCulled = false; puff.add(speck); puff.traverse(o => { o.userData.ghost = true; });
+function blow() {
+  const o = new THREE.Object3D(), go = (all, n, ways, from, rate) => { for (let i = 0; i < n; i++) { const w = ways(i), q = from + (1 - from) * clamp((calm ? .5 : s.blow * rate) * 1.5 - .5 * i / n + (calm ? i / n - .5 : 0)); o.position.copy(w.getPointAt(q)); o.position.x += Math.sin(i * 7.1) * .5; o.position.z += Math.cos(i * 4.3) * .4; o.scale.setScalar(q > from && q < 1 ? 1 : 0); o.updateMatrix(); all.setMatrixAt(i, o.matrix); } all.instanceMatrix.needsUpdate = true; };
+  air.visible = !!s.blow && s.way === 'in'; side.visible = !!s.blow && s.way === 'out'; if (air.visible) go(grain, 60, i => ways[i % 2 ? 0 : 2], .42, 2600 / 2200); if (side.visible) go(speck, 45, i => away[i % 3], 0, 1.05);
+}
+const lines = () => !s.blow ? [] : (s.way === 'in' ? breath : puff).children.filter(o => !o.isInstancedMesh);       // the ground the breath covers, for what must keep clear of it
+const shows = () => !s.blow ? null : s.way === 'out' ? { way: 'out', area: [s.dev.u - 47, s.dev.u - 10, s.dev.v + 43, s.dev.v + 58], to: [-1, .15], z: [0, 8] } : { way: 'in', area: [s.dev.u - 16, s.dev.u + 16, s.dev.v + 16, s.dev.v + 56], to: [0, 1], z: [0, 26] };
+
+// ---- where things lie, and how the inhaler stands ----
+const SPOT = {}, FOOT = [-34, 50, -42, 42]; let s, plan, works, laid = '', fold = 1, dressed = '';       // the ground covers the open cover too
+const OFF = ['front', 'bezel', 'counter_plate', 'kick', 'mouthpiece'], home = () => [-8, SPOT.v];       // what is left out in the inside view, so that both strips show
+// In the inside view the number wheels show only through their window, where they always are, so that the counter can be read and the strips behind the wheels are not hidden.
+const edges = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => new THREE.Plane(new THREE.Vector3(x, y, 0).normalize())), ROUND = 2.6, wheels = []; for (const n of ['units', 'tens']) part(n).traverse(o => { if (o.isMesh) { o.material = o.material.clone(); wheels.push(o.material); } });
+function spots() { SPOT.v = table.upright ? clamp(table.side - 57, 0, table.side * .3) : 0; SPOT.foot = table.px(44) - table.side;
+  const lift = table.px(26), tall = table.wide - 2 * lift, clear = () => Object.entries(plan.at).every(([n, [u, v]]) => { const w = sizes[n].w * plan.scale / 2, h = sizes[n].h * plan.scale / 2; return table.buttons.every(b => u + w < b[0] || u - w > b[1] || v + h < b[2] || v - h - table.px(24) > b[3]); });
+  let wide = table.long - 6; do { plan = layOut(sizes, wide, tall, table.px(24)); for (const q of Object.values(plan.at)) q[1] += lift; wide -= 6; } while (!clear() && wide > 60);       // two lines of words lie along the foot, and no part lies under a button
+}
+const seeThrough = (m, a) => { m.transparent = a < 1; m.opacity = a; m.depthWrite = a === 1; m.needsUpdate = true; }, hood = part('cover');
+function dress(view) {
+  const { u, v } = s.dev; const mid = [u + (pane.min.x + pane.max.x) / 2, v + (pane.min.y + pane.max.y) / 2], half = [(pane.max.x - pane.min.x) / 2, (pane.max.y - pane.min.y) / 2];
+  for (const q of edges) { const { x, y } = q.normal, far = x && y ? (half[0] + half[1] - 2 * ROUND) * Math.SQRT1_2 + ROUND * .8 : Math.abs(x) * half[0] + Math.abs(y) * half[1]; q.constant = far - x * mid[0] - y * mid[1]; }       // the window has round corners: in a square one the red flags would show in a corner at 30, 15 and 10
+  if (dressed === view) return; dressed = view; const open = view === 'inside'; for (const n of OFF) part(n).visible = !open;
+  for (const m of wheels) { m.clippingPlanes = open ? edges : null; m.needsUpdate = true; } seeThrough(part('manifold').material, open ? .45 : 1); hood.traverse(o => { if (o.isMesh) { seeThrough(o.material, open ? .3 : 1); o.castShadow = !open; } });       // the cover's arms would hide what is behind them
+}
+function pose() {       // everything that moves inside, from how far the cover has turned
+  const goal = B.apart ? 0 : 1; if (fold !== goal) { fold = calm || Math.abs(goal - fold) < .01 ? goal : fold + (goal - fold) * .2; redraw(); }       // a cover that lies by itself lies straight
+  const now = works.cover, m = works.advance, a = run.gears(m), hub = run.hub(m), turn = -now * Math.PI / 180, [units, tens] = run.counter(m), z = (n, v) => { part(n).rotation.z = v; };       // turning anticlockwise as you face the counter
+  z('cover', turn * fold); z('ratchet', turn); z('drive', a.drive); z('idler', a.idler); z('small', a.small); z('kick', -a.base_R * 20 / 14); z('units', units); z('tens', tens);
+  for (const [n, q] of [['R', 1], ['L', -1]]) { z('index_' + n, a['index_' + n]); z('lid_gear_' + n, a['lid_' + n]); z('spool_' + n, a['base_' + n]); z('hub_' + n, q * hub); z('spring_' + n, (a['lid_' + n] + q * hub) / 2); }
+  part('legs').morphTargetInfluences[0] = run.legs(now, m); part('pawl').morphTargetInfluences[0] = run.pawl(m); bend(m); blow();
+}
+function lay() {
+  dress(B.inside ? 'inside' : 'outside'); pose(); for (const g of [...Object.values(group), air, side]) put(g, s.dev.u, s.dev.v);
+}
+function pieces() {       // each part by itself, flat on the table. The gears turn round, because their teeth face the back of the inhaler
+  dress('outside'); pose(); air.visible = side.visible = false;
+  for (const n in PARTS) { const { x, y, lo, hi } = sizes[n], [u, v] = plan.at[n], q = plan.scale, over = n === 'gears'; put(group[n], u - (over ? -x : x) * q, v - y * q, TABLE + .3 + (over ? hi : -lo) * q, 0, { s: q, ry: over ? Math.PI : 0 }); }
+}
+
+// ---- what can be done ----
+const S = W.status;
+function move(cover) {       // the cover, in degrees. One full opening is one dose, however it is moved. s.back: it has clicked and is on its way back, until it is closed or opened again
+  const was = works.done, had = clicked(), n = (works.move(cover > k.turn - 1e-6 ? k.turn : cover), works.done); s.blow = 0; if (clicked() && !had) B.sound('lever'); if (clicked()) s.back = true; else if (!works.cover || works.turned > 0) s.back = false; if (n > was && n < k.pockets && !works.taken.has(n)) { s.lost = true; s.out = false; } redraw();
+}
+function settled() { if (s.lost) { s.lost = false; const [what, why] = S.lost.split(/(?<=\.) /); bench.caution('lost', what, why, 'cover'); } }
+const turn = async to => { const a = works.cover; await play(1100 * Math.abs(to - a) / k.turn, q => move(a + (to - a) * q)); settled(); };
+const breathing = async (way, ms) => { s.way = way; const on = B.sound(way === 'in' ? 'breathInPlain' : 'breathOutLong', { seconds: ms / 1000 - .1 }); await play(ms, q => { s.blow = q; redraw(); }); s.blow = calm ? 1 : 0; redraw(); await heard(on, ms - 100); };       // with reduced motion the picture of the breath stays until something else is done
+const act = {
+  open: () => turn(k.turn), close: () => turn(0),
+  async out() { bench.calmDown(); s.out = s.aired = true; await breathing('out', 2300); if (!roomy()) { bench.pick(null); bench.note(status(), 'upper'); } },
+  async breathe() { bench.calmDown(); works.breathe(); s.gave = true; s.held = false; const first = blown(), run = B.alone.on; s.out = s.aired = false; await breathing('in', 2600); const tight = !roomy(), by = tight ? 'upper' : 'whole';
+    if (tight || table.upright && (calm || !first && !run)) bench.pick(null); if (!first) bench.caution('noOut', ...W.noOut, by); if (run) { if (!bench.picked) bench.note(status(), by); } else if (!B.tour.on && (first || !tight)) bench.note(`${W.steps.hold.do} ${W.steps.hold.why}`, by); },
+  async hold() { s.held = true; }
+};
+const clicked = () => works.turned >= 1, waiting = () => clicked() && works.advance < k.pockets - .5 && !works.taken.has(Math.round(works.advance));       // waiting: a dose lies open and has not been breathed in, however far the cover has come back
+const goesBack = () => s.back && !waiting(), empty = () => works.left < 1 && !waiting();       // one rule for the tour, the marks and the card. goesBack: the only thing left to do with the cover is to close it. empty: no dose left to get, or to breathe in
+const isOpen = () => works.cover >= k.turn - 1e-6, count = () => works.left < 0 ? W.count.empty : works.left < 10 ? W.count.low.replace('{n}', works.left) : W.count.some.replace('{n}', works.left);
+const blown = () => s.out || B.alone.on && s.aired;       // in a run a breath out counts until the next breath in, though the cover was closed and opened in between
+// In a run a line says how the inhaler stands, and not what comes next or what was lost: its first words. The two that say it is empty stay whole.
+const said = t => !B.alone.on || t === S.empty || t === S.lastDone ? t : t.startsWith('Cover closed') ? 'Cover closed.' : t.split(/(?<=\.) /)[0];
+function status() {
+  const w = works, n = Math.floor(w.advance + 1e-9);
+  return said(w.left < 0 ? S.empty : w.ready ? s.out ? S.out : S.ready : isOpen() ? (w.left ? S.breathed : S.lastDone) : w.cover > 0 ? (!clicked() ? S.part : waiting() ? S.partClosedReady : w.left ? S.partClosedDone : S.lastDone) : n >= 1 && n < k.pockets && !w.taken.has(n) ? S.lost : !n ? S.closedNew : w.left ? S.closedAfter : S.empty);
+}
+const noBreath = () => works.ready ? null : empty() && (works.left < 0 || !isOpen()) ? S.empty : isOpen() ? status() : S.whyClosed;
+// In a run only a breath in tried before the cover has ever clicked is about a step left out. Any other breath that comes too soon or too late is refused with other words, which are never shown, so that the list does not name it.
+const refused = way => { const why = noBreath(); return B.alone.on && why === S.whyClosed && (way === 'out' || works.done || clicked()) ? 'not now' : why; };
+
+// ---- the card beside each part ----
+const shown = n => PARTS[n].some(m => part(m).visible) && (B.inside || !['strips', 'gears'].includes(n));
+function slider() {
+  const l = el('label', W.slide + ' ', { className: 'row' }), r = el('input', null, { type: 'range', min: 0, max: k.turn, step: 1, value: works.cover }), say = () => r.setAttribute('aria-valuetext', works.cover <= 0 ? 'closed' : isOpen() ? 'fully open' : `${Math.round(100 * works.cover / k.turn)} per cent open`);
+  r.dataset.key = 'range'; r.oninput = () => { move(+r.value); say(); bench.info.textContent = info(); }; r.onchange = () => { settled(); bench.refresh(); changed(); }; say(); l.append(r); return [l];
+}
+const info = () => `${W.count.name}: ${count()}. ${status()}`, A = (key, why) => ({ key, label: W.do[key], why, run: act[key] });
+function describe(id) {
+  if (B.apart) return { ...W.parts[id.slice(5)], actions: [] }; if (!shown(id)) return null;
+  const q = { ...W.parts[id], actions: [] }, cover = A(isOpen() || goesBack() ? 'close' : 'open');
+  if (id === 'cover') Object.assign(q, { info: info(), extra: slider(), actions: B.alone.on ? [cover] : [cover, A(works.ready && !s.out ? 'out' : 'breathe', noBreath())] }, B.alone.on && { job: W.run.cover });
+  else if (id === 'mouth') Object.assign(q, { info: info(), actions: [cover, A('out', refused('out')), A('breathe', refused('breathe'))] });
+  else if (id === 'counter') Object.assign(q, { info: info(), lens: { at: world(s.dev.u + 2.6, s.dev.v + 21.3 - MIDDLE, 13), mm: 18 } });
+  return q;
+}
+// In the inside view the cover is see-through and the number wheels show only in their window, so a tap means what is seen there.
+const seen = ({ x, y }) => { x -= s.dev.u; y -= s.dev.v; return x > pane.min.x && x < pane.max.x && y > pane.min.y && y < pane.max.y; };
+function behind(p) { const at = stage.cam.position, q = new THREE.Raycaster(at, p.clone().sub(at).normalize()), all = []; for (const n in PARTS) if (n !== 'cover' && (n !== 'counter' || seen(p))) group[n].traverseVisible(o => { if (o.isMesh) all.push(o); }); for (let o = q.intersectObjects(all, false)[0]?.object; o; o = o.parent) if (o.userData.id) return o.userData.id; return 'cover'; }
+const tapped = hit => B.apart ? `part:${hit.id}` : B.inside && ['cover', 'counter'].includes(hit.id) ? behind(hit.point) : shown(hit.id) ? hit.id : 'front';
+
+// ---- fingers: the cover follows the finger round its pivot; anything else moves the inhaler ----
+const END = 8;       // degrees: let go this near either end, the cover goes the rest of the way
+const roomy = () => !table.upright || (s.dev.v - 43 + table.side) * table.k > 270;       // on a short phone the card would hide the inhaler, so a small note beside it says how it stands
+function grab({ id, point }) {
+  const all = [...Object.values(group), air, side]; if (id !== 'cover') return { free: () => B.carry(s.dev, FOOT, all, () => { bench.refresh(); changed(); }) };
+  const x0 = point.x - s.dev.u - k.H[0], y0 = point.y - s.dev.v + MIDDLE - k.H[1], angle = (x, y) => Math.atan2(y0 + y, x0 + x); let a = angle(0, 0), at = works.cover;
+  return { free: () => { s.from = works.cover; B.hold([group.cover]); return { move: (x, y) => { const b = angle(x, y); let d = b - a; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; a = b; at -= d * 180 / Math.PI; const c = clamp(at, 0, k.turn); move(c > k.turn - 4 ? k.turn : c); }, drop: () => { const c = works.cover; if (c > s.from && c >= k.turn - END) move(k.turn); if (c < s.from && c <= END) move(0); const lost = s.lost; B.letGo(); settled(); if (roomy() && !B.alone.on) bench.pick('cover'); else if (!lost || B.alone.on) bench.note(status(), 'whole'); changed(); } }; } };
+}
+
+// ---- the tour: which step comes next, read from the inhaler ----
+const step = (id, phase, at) => ({ id, part: at, key: id, phase, run: act[id], ...W.steps[id], ...B.alone.on && W.run.why[id] && { why: W.run.why[id] } });       // in a run the reason is read only on the end list, where these two have their own
+const refill = () => { works = new Works(k); Object.assign(s, { back: false, out: false, held: false, lost: false, blow: 0 }); redraw(); };       // a new inhaler, with its cover closed
+function next() {       // a dose that is ready comes first, whichever dose of the tour it is
+  if (B.alone.on && works.taken.size) return goesBack() ? step('close', 4, 'cover') : null;       // the task is one dose: "Stuck? Show me" must not lead to another
+  if (works.ready) return blown() ? step('breathe', 2, 'mouth') : step('out', 1, 'mouth'); if (s.gave && isOpen() && !s.held && works.taken.has(Math.round(works.advance))) return step('hold', 3, 'mouth');
+  if (goesBack()) return step('close', 4, 'cover'); if (s.gave && !works.cover) return null; if (!empty()) return step('open', 0, 'cover');
+  if (s.gave) return null; const [what, why] = S.empty.split(/(?<=\.) /); return { id: 'empty', part: 'counter', key: null, phase: 0, do: what, why, run: refill };       // the last dose was lost: Next brings a new inhaler
+}
+
+// ---- touch marks, on the two ends of the cover, which turn with it, and on the mouthpiece ----
+const FAR = [15, 29], NEAR = [-15, 25], swung = ([x, y], deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), q = Math.sin(a); return [s.dev.u + k.H[0] + x * c + y * q, s.dev.v + k.H[1] - MIDDLE + y * c - x * q]; };       // a spot on the cover near the edge that leads as it opens, and one near the edge that leads as it closes, from the pivot; and where one of them is, so far open
+function marks() {
+  if (B.alone.on) return []; const l = [], c = works.cover, to = (p, d) => { const a = swung(p, c), b = swung(p, d); return { at: a, to: [b[0] - a[0], b[1] - a[1]] }; };
+  if (works.ready) return [{ id: 'mouth', sign: 'tap', at: [s.dev.u, s.dev.v + (B.inside ? 34 : 36)], key: s.out ? 'breathe' : 'out' }];       // nothing that would lose the dose
+  if (!isOpen() && !goesBack()) l.push({ id: 'cover', sign: 'open', ...to(FAR, k.turn), key: 'open' });
+  if (goesBack() || !s.back && c > 0) l.push({ id: 'cover', sign: 'swipe', ...to(NEAR, c - 4), key: s.back ? 'close' : 'close.part' }); return l;       // before the click it is a mark of its own
+}
+const takes = id => id !== 'cover' ? [] : [...s.from < k.turn - 1e-6 ? [swung(FAR, k.turn)] : [], ...s.from > 0 ? [swung(NEAR, 0)] : []];       // the end it did not start from; both if it was part of the way
+
+function labels() {
+  say();       // here too, so that the whole text is back once a run is over
+  const list = [], add = (id, text, at) => list.push({ id, text, at, side: [0, 1] }), lines = B.inside ? 3 : 1, under = (n, v = Math.max(s.dev.v - 43, table.px(22 * lines) - table.side)) => [B.apart ? 0 : s.dev.u, v - table.px(23 * n)];
+  if (B.apart) for (const n in PARTS) add(`part:${n}`, W.parts[n].name, [plan.at[n][0], plan.at[n][1] - sizes[n].h * plan.scale / 2 - table.px(3)]); else add('count', `${W.count.name}: ${count()}`, under(0));
+  if (B.apart || B.inside) W.learning.split(/(?<=\.) /).forEach((t, i) => add(`learning${i}`, t, B.apart ? under(i, SPOT.foot) : under(i + 1))); return list;
+}
+
+// ---- "Try it without help" ----
+// what a screen reader says of the picture. In a run only its first sentence, because the rest is what to do
+const say = () => stage.canvas.setAttribute('aria-label', B.alone.on ? W.alt.split(/(?<=\.) /)[0] : W.alt);
+const counts = (id, missed, before) => ({ id, tour: id, do: W.steps[id].do, why: W.run.why[id] || W.steps[id].why, missed, before }), clickOpen = () => { works.move(k.turn); s.back = true; };       // clickOpen: a dose lies ready, with no sound
+// For the tests: a button on a part's card; and a real drag (B.finger in learning.js) of the cover along its own way, from one place to the next, in degrees.
+const tap = (id, key) => async () => { const a = describe(id).actions.find(q => q.key === key); if (!a) throw new Error(`the card of the ${id} has no ${key}`); await bench.run(a, false, id); };
+const slide = (spot, ...to) => () => { const at = deg => B.px(swung(spot, deg)); let a, was; return B.finger('cover', () => { was = works.cover; return a = at(was); }, () => to.flatMap(d => { const from = was; was = d; return [1, 2, 3, 4, 5, 6].map(i => at(from + (d - from) * i / 6).slice(0, 2).map((q, n) => q - a[n])); }), { steps: 3 }); };
+
+if (location.hash === '#test') window.__box = { move, get s() { return s; }, get works() { return works; }, B, world, k, plan: () => plan };
+B.start({
+  spots, lay, pieces, describe, grab, tapped, labels, next, reset: () => { say(); works = new Works(k); s = { dev: { u: 0, v: 0 }, from: 0, back: false, out: false, aired: false, held: false, way: 'in', blow: 0, lost: false, gave: false }; laid = ''; [s.dev.u, s.dev.v] = home(); },
+  nodes: id => id === 'breath' ? lines() : id === 'whole' ? [...Object.values(group), ...lines()] : id === 'upper' ? [group.mouth, ...lines()] : [group[id.replace('part:', '')]], parts: () => Object.keys(PARTS).filter(n => B.apart || shown(n)).map(n => [B.apart ? `part:${n}` : n, W.parts[n].name]),
+  loose: () => [{ it: s.dev, foot: FOOT, home: home() }], marks, takes, breath: shows, read: () => [[s.dev.u + pane.min.x, s.dev.u + pane.max.x, s.dev.v + pane.min.y, s.dev.v + pane.max.y], ...works.ready ? [] : [[s.dev.u - 21, s.dev.u + 21, s.dev.v + 33, s.dev.v + 40]]], inside: { cut: () => [] },       // lay() leaves out whole parts in place of a cut, which would go through the strips themselves
+  keep: id => [...s.blow ? ['breath'] : [], ...B.inside ? ['mouth', 'strips', 'cover'] : id === 'cover' ? ['mouth', 'counter'] : id === 'mouth' ? ['cover', 'counter'] : ['cover']], hint: () => [0, SPOT.v - 43 - table.px(44)],
+  begin: () => { s.gave = false; if (empty()) refill(); },       // an empty inhaler has no dose to show, so the tour starts with a new one
+  alone: {
+    task: W.run.task, given: () => works.taken.size > 0, shows: t => t !== S.whyClosed && Object.values(S).some(q => said(q) === t),
+    steps: [       // works.taken: the doses breathed in
+      counts('open', () => works.taken.size > 1 ? { what: W.run.doses.what.replace('{n}', works.taken.size), why: W.run.doses.why } : !works.done && !clicked(), () => {}),
+      counts('out', () => !s.aired && !works.taken.size, clickOpen),       // a dose breathed in without a breath out has its own caution
+      counts('breathe', () => !works.taken.size, () => { clickOpen(); s.out = true; })
+    ],
+    slips: { noOut: 'out', lost: 'breathe' }, tries: { [S.whyClosed]: { step: 'open', what: W.run.tooSoon } },
+    act: {
+      open: tap('cover', 'open'), close: tap('cover', 'close'), out: tap('mouth', 'out'), breathe: tap('mouth', 'breathe'), dragOpen: slide(FAR, k.turn), dragClose: slide(NEAR, 0), dragPart: slide(FAR, 40), dragBackPart: slide(NEAR, k.turn - 30), dragThereAndBack: slide(FAR, k.turn, 0),
+      bodyDown: () => B.finger('front', () => B.px([s.dev.u, s.dev.v - 26]), [[0, 60]]), mouthDown: () => B.finger('mouth', () => B.px([s.dev.u, s.dev.v + 36]), [[0, 60], [0, -20]]),
+      breatheAndFinish: () => Promise.all([tap('mouth', 'breathe')(), B.alone.finish()]), again: () => B.alone.begin(), stuck: () => B.alone.stuck()
+    }
+  },
+  colours: [{ name: W.colours.cover, value: PAINT.cover, paint: tinted.cover }, { name: W.colours.body, value: PAINT.body, paint: tinted.body }]
+});
+</script>
+</html>

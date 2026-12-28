@@ -1,0 +1,122 @@
+{
+  "heading": "1. Box-shaped inhaler",
+  "right": ["open", "out", "breathe", "close"],
+  "early": ["open", "out"],
+  "fixed": { "step": "breathe", "run": ["open", "out", "close", "open", "out", "breathe", "close"] },
+  "leaveOut": {
+    "open": {
+      "run": [],
+      "list": [["open", "Slide the cover down fully, until it clicks."], ["out", "Breathe out, away from the inhaler."], ["breathe", "Close your lips round the mouthpiece. Do not cover the air vents. Breathe in fast and deep."]]
+    },
+    "out": {
+      "run": ["open"],
+      "list": [["out", "Breathe out, away from the inhaler."], ["breathe", "Close your lips round the mouthpiece. Do not cover the air vents. Breathe in fast and deep."]]
+    },
+    "breathe": {
+      "run": ["open", "out"],
+      "list": [["breathe", "Close your lips round the mouthpiece. Do not cover the air vents. Breathe in fast and deep."]]
+    }
+  },
+  "extra": {
+    "all done well, and the cover left open": {
+      "run": ["open", "out", "breathe"],
+      "list": []
+    },
+    "all done well, the cover moved by the finger": {
+      "run": ["dragOpen", "out", "breathe", "dragClose"],
+      "list": []
+    },
+    "never breathed out": {
+      "run": ["open", "breathe", "close"],
+      "list": [["out", "You breathed in without breathing out first."]]
+    },
+    "breathed in before the cover clicked, then all done well": {
+      "run": ["breathe", "open", "out", "breathe", "close"],
+      "list": [["open", "You tried to breathe in before the cover clicked."]]
+    },
+    "breathed in with the cover part open, then all done well": {
+      "run": ["dragPart", "breathe", "open", "out", "breathe"],
+      "list": [["open", "You tried to breathe in before the cover clicked."]]
+    },
+    "breathed in before the cover clicked, and left at that": {
+      "run": ["breathe"],
+      "list": [["open", "Slide the cover down fully, until it clicks."], ["out", "Breathe out, away from the inhaler."], ["breathe", "Close your lips round the mouthpiece. Do not cover the air vents. Breathe in fast and deep."]]
+    },
+    "breathed out too soon, which is no mistake, then all done well": {
+      "run": ["out", "dragPart", "out", "open", "out", "breathe", "close"],
+      "list": []
+    },
+    "breathed in and out again after the dose, with the cover open and closed": {
+      "run": ["open", "out", "breathe", "breathe", "out", "dragBackPart", "breathe", "close", "breathe", "out"],
+      "list": []
+    },
+    "clicked, then breathed in with the cover part closed, then opened again and all done well": {
+      "run": ["open", "out", "dragBackPart", "breathe", "open", "breathe", "close"],
+      "list": []
+    },
+    "opened and closed with no breath in, and left at that": {
+      "run": ["open", "close"],
+      "list": [["breathe", "Cover closed with no breath in."], ["out", "Breathe out, away from the inhaler."]]
+    },
+    "opened and closed by the finger in one movement, then breathed in with the cover closed": {
+      "run": ["dragThereAndBack", "breathe"],
+      "list": [["breathe", "Cover closed with no breath in."], ["out", "Breathe out, away from the inhaler."]]
+    },
+    "breathed out, closed and opened again, then breathed in": {
+      "run": ["open", "out", "close", "open", "breathe", "close"],
+      "list": [["breathe", "Cover closed with no breath in."]]
+    },
+    "a second dose": {
+      "run": ["open", "out", "breathe", "close", "open", "out", "breathe", "close"],
+      "list": [["open", "You took 2 doses."]]
+    },
+    "a second dose, without breathing out": {
+      "run": ["open", "out", "breathe", "close", "open", "breathe", "close"],
+      "list": [["out", "You breathed in without breathing out first."], ["open", "You took 2 doses."]]
+    },
+    "three doses": {
+      "run": ["open", "out", "breathe", "close", "open", "out", "breathe", "close", "open", "out", "breathe"],
+      "list": [["open", "You took 3 doses."]]
+    },
+    "one dose, and a second one made ready and lost": {
+      "run": ["open", "out", "breathe", "close", "open", "close"],
+      "list": [["breathe", "Cover closed with no breath in."]]
+    },
+    "one dose, and a second one left ready": {
+      "run": ["open", "out", "breathe", "close", "open", "stuck"],
+      "list": []
+    },
+    "opened part of the way only": {
+      "run": ["dragPart"],
+      "list": [["open", "Slide the cover down fully, until it clicks."], ["out", "Breathe out, away from the inhaler."], ["breathe", "Close your lips round the mouthpiece. Do not cover the air vents. Breathe in fast and deep."]]
+    },
+    "opened in two goes, then all done well": {
+      "run": ["dragPart", "dragOpen", "out", "breathe"],
+      "list": []
+    },
+    "the inhaler moved about the table before each step": {
+      "run": ["bodyDown", "open", "bodyDown", "out", "bodyDown", "breathe", "bodyDown", "close"],
+      "list": []
+    },
+    "a drag that starts on the mouthpiece, down and up, in place of the cover": {
+      "run": ["open", "mouthDown", "out", "mouthDown", "breathe", "mouthDown"],
+      "list": []
+    },
+    "Stuck? Show me before each step, and once more when all is done": {
+      "run": ["stuck", "open", "stuck", "out", "stuck", "breathe", "close", "stuck"],
+      "list": [["open", "Slide the cover down fully, until it clicks."], ["out", "Breathe out, away from the inhaler."], ["breathe", "Close your lips round the mouthpiece. Do not cover the air vents. Breathe in fast and deep."]]
+    },
+    "I've finished pressed during the breath in": {
+      "run": ["open", "out", "breatheAndFinish"],
+      "list": []
+    },
+    "I've finished pressed during a breath in without breathing out": {
+      "run": ["open", "breatheAndFinish"],
+      "list": [["out", "You breathed in without breathing out first."]]
+    },
+    "all done well, then Try again and nothing done": {
+      "run": ["open", "out", "breathe", "close", "again"],
+      "list": [["open", "Slide the cover down fully, until it clicks."], ["out", "Breathe out, away from the inhaler."], ["breathe", "Close your lips round the mouthpiece. Do not cover the air vents. Breathe in fast and deep."]]
+    }
+  }
+}

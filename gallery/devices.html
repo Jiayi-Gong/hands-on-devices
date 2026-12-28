@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Device library</title>
+<meta name="claude:search" content="A library of medical devices modelled in 3D at life size. One bench to play on, with a strip of devices to choose from and a strip of hints, each opening and closing. Turn a device, work its moving parts and take it apart. A 3D model viewer for inhalers, injection devices and a camera pill.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;600&display=swap">
+<style>
+  /* The bench is the page; the two strips sit beside it and never over it. Phone: hints on top, devices below. Wider: devices left, hints right */
+  :root{ --strip:#22282c; --raised:#3a4348; --ink:#f4f3f1; --dim:#c3c8cb; --accent:#ffd84a; --bench:#e9e5de; --edge:48px }
+  *{ box-sizing:border-box; min-width:0 }
+  body{ position:fixed; inset:0; margin:0; display:grid; overflow:hidden; background:var(--strip); color:var(--ink); font:400 17px/1.4 'Barlow Semi Condensed',system-ui,sans-serif;
+    grid-template:"hints" auto "bench" minmax(0,1fr) "devices" auto / minmax(0,1fr) }
+  [hidden]{ display:none !important }
+  h1{ position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%) }
+  main{ grid-area:bench; background:var(--bench) } iframe{ display:block; width:100%; height:100%; border:0 }
+  .strip{ color-scheme:dark; display:grid; grid-template-rows:auto minmax(0,1fr) } #devices{ grid-area:devices } #hints{ grid-area:hints } #hints[hidden]{ display:none }
+  .edge{ width:100%; min-height:var(--edge); padding:0 16px; display:flex; gap:12px; align-items:center; border:0; background:none; color:inherit; font:inherit; font-weight:600; text-align:left; cursor:pointer }
+  .edge .more{ margin-left:auto } .edge::after{ content:""; flex:none; width:8px; height:8px; border:solid; border-width:0 2px 2px 0; rotate:var(--closed); translate:0 var(--nudge,0) }
+  .edge[aria-expanded=true]::after{ rotate:var(--open) }
+  #devices{ --closed:225deg; --open:45deg } #hints{ --closed:45deg; --open:225deg } #hints .edge::after{ margin-left:auto }
+  ul{ margin:0; padding:0; list-style:none } #list{ display:flex; gap:4px; padding:0 8px 10px; overflow-x:auto }
+  #list li{ flex:0 0 124px } #list a{ display:grid; gap:4px; height:100%; align-content:start; padding:6px; color:inherit; font-size:15px; line-height:1.2; text-decoration:none }
+  #list img{ display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:contain; background:#dcdad7 } #list small{ color:var(--dim); font-size:14px }
+  #list a:hover{ background:var(--raised) } #list a[aria-current]{ background:var(--ink); color:var(--strip); font-weight:600 } #list a[aria-current] small{ color:inherit; font-weight:400 }
+  #text{ max-height:30vh; padding:0 16px 14px; overflow-y:auto } #text p,#text ul{ margin:0 0 8px } #text ul{ padding-left:18px; list-style:disc } #text h2,#text h3{ margin:0 0 6px; font-size:21px; line-height:1.2 } #text h3{ margin-top:14px; font-size:18px } #text a{ color:inherit; display:inline-block; padding:8px 0 }
+  :focus-visible{ outline:4px solid var(--accent); outline-offset:-4px }       /* browsers show this for a keyboard, not after a tap */
+  @media (min-width:768px){
+    body{ grid-template:"devices bench hints" minmax(0,1fr) / auto minmax(0,1fr) auto }
+    #devices .more,.edge i{ display:none } .strip{ width:46px } .strip:has([aria-expanded=true]){ width:172px } #hints:has([aria-expanded=true]){ width:268px }
+    .strip:has([aria-expanded=false]){ grid-template-rows:minmax(0,1fr) } .edge[aria-expanded=false]{ padding:0; justify-content:center; writing-mode:vertical-rl } #hints .edge[aria-expanded=false]::after{ margin:0 }
+    #devices{ --closed:-45deg; --open:135deg } #hints{ --closed:135deg; --open:-45deg } #devices .edge::after{ margin-left:auto } #devices .edge[aria-expanded=false]::after{ margin:0 }
+    #list{ display:grid; align-content:start; overflow:hidden auto } #text{ max-height:none }
+  }
+  @media (max-width:767px){ .edge b{ display:none } #hints .edge b{ display:inline } .edge i{ font-style:normal } }
+</style>
+</head>
+<body>
+<h1>Medical devices in 3D</h1>
+<nav class="strip" id="devices" aria-label="Devices"><button class="edge" aria-expanded="false" aria-controls="list"><b>Devices</b><i id="name"></i><span class="more">All devices</span></button>
+  <!-- A new device is one more <li>: data-page is its demo.html, and its hints go in the template. No template: the page has its own tour and hints strip, so this one goes away. test_library.py fails if one is missing. The first is the one the page opens on. -->
+  <ul id="list" hidden>
+    <li><a href="#capsule-inhaler" data-page="capsule-inhaler-3d/demo.html"><img src="capsule-inhaler-3d/poster.webp" width="1280" height="720" alt=""><span>Capsule inhaler</span></a></li>
+    <li><a href="#one-button-capsule-inhaler" data-page="one-button-capsule-inhaler-3d/demo.html"><img src="one-button-capsule-inhaler-3d/poster.webp" width="1280" height="720" alt=""><span>One-button capsule inhaler</span></a></li>
+    <li><a href="#camera-pill" data-page="camera-pill-3d/demo.html"><img src="camera-pill-3d/poster.webp" width="1280" height="720" alt=""><span>Camera pill</span></a></li>
+    <li><a href="#box-inhaler" data-page="box-inhaler-3d/demo.html"><img src="box-inhaler-3d/poster.webp" width="1280" height="720" alt=""><span>Box-shaped inhaler</span></a></li>
+    <li><a href="#puffer-spacer" data-page="puffer-spacer-3d/demo.html"><img src="puffer-spacer-3d/poster.webp" width="1280" height="720" alt=""><span>Metered dose inhaler and spacer</span></a></li>
+    <li><a href="#blister-pack" data-page="blister-pack-3d/demo.html"><img src="blister-pack-3d/poster.webp" width="1280" height="720" alt=""><span>Weekly blister pack</span></a></li>
+    <li><a href="#twist-base-inhaler" data-page="twist-base-inhaler-3d/demo.html"><img src="twist-base-inhaler-3d/poster.webp" width="1280" height="720" alt=""><span>Twist-base inhaler</span></a></li>
+    <li><a href="#auto-injector" data-page="auto-injector-3d/demo.html"><img src="auto-injector-3d/poster.webp" width="1280" height="720" alt=""><span>Adrenaline auto-injector</span></a></li>
+    <li><a href="#round-disk-inhaler" data-page="round-disk-inhaler-3d/demo.html"><img src="round-disk-inhaler-3d/poster.webp" width="1280" height="720" alt=""><span>Round disk inhaler</span></a></li>
+    <li><a href="#pca-pump" data-page="pca-pump-3d/demo.html"><img src="pca-pump-3d/poster.webp" width="1280" height="720" alt=""><span>PCA pump</span></a></li>
+    <li><a href="#spirometer" data-page="spirometer-3d/demo.html"><img src="spirometer-3d/poster.webp" width="1280" height="720" alt=""><span>Clinic spirometer</span></a></li>
+    <li><a href="#infusion-lines" data-page="infusion-lines-3d/demo.html"><img src="infusion-lines-3d/poster.webp" width="1280" height="720" alt=""><span>Infusion lines compared</span></a></li>
+    <li><a href="#syringe-driver" data-page="syringe-driver-3d/demo.html"><img src="syringe-driver-3d/poster.webp" width="1280" height="720" alt=""><span>Syringe driver</span></a></li>
+    <li><a href="#vial-syringe" data-page="vial-syringe-3d/demo.html"><img src="vial-syringe-3d/poster.webp" width="1280" height="720" alt=""><span>Syringe, vial and ampoule</span></a></li>
+    <li><a href="#insulin-pen" data-page="insulin-pen-3d/demo.html"><img src="insulin-pen-3d/poster.webp" width="1280" height="720" alt=""><span>Insulin pen</span></a></li>
+    <li><a href="#dropper-bottles" data-page="dropper-bottles-3d/demo.html"><img src="dropper-bottles-3d/poster.webp" width="1280" height="720" alt=""><span>Eye, ear and mouth droppers</span></a></li>
+    <li><a href="#glucose-meter" data-page="glucose-meter-3d/demo.html"><img src="glucose-meter-3d/poster.webp" width="1280" height="720" alt=""><span>Blood glucose meter</span></a></li>
+    <li><a href="#blood-pressure" data-page="blood-pressure-3d/demo.html"><img src="blood-pressure-3d/poster.webp" width="1280" height="720" alt=""><span>Blood pressure monitor</span></a></li>
+    <li><a href="#prefilled-injections" data-page="prefilled-injections-3d/demo.html"><img src="prefilled-injections-3d/poster.webp" width="1280" height="720" alt=""><span>Prefilled syringe and pen</span></a></li>
+    <li><a href="#elastomeric-pump" data-page="elastomeric-pump-3d/demo.html"><img src="elastomeric-pump-3d/poster.webp" width="1280" height="720" alt=""><span>Elastomeric pump</span></a></li>
+    <li><a href="#gastroscopy" data-page="gastroscopy-3d/demo.html"><img src="gastroscopy-3d/poster.webp" width="1280" height="720" alt=""><span>Gastroscopy</span></a></li>
+    <li><a href="#soft-mist-inhaler" data-page="soft-mist-inhaler-3d/demo.html"><img src="soft-mist-inhaler-3d/poster.webp" width="1280" height="720" alt=""><span>Soft mist inhaler</span></a></li>
+    <li><a href="#colonoscopy" data-page="colonoscopy-3d/demo.html"><img src="colonoscopy-3d/poster.webp" width="1280" height="720" alt=""><span>Colonoscopy</span></a></li>
+  </ul></nav>
+<main id="bench"></main>
+<aside class="strip" id="hints" aria-label="Hints"><button class="edge" aria-expanded="false" aria-controls="text"><b>Hints</b></button><div id="text" hidden></div></aside>
+<script>
+{
+  const $ = id => document.getElementById(id), links = [...document.querySelectorAll('a[data-page]')], phone = matchMedia('(max-width:767px)'), roomy = matchMedia('(min-width:1100px)');
+  const strips = ['devices', 'hints'].map(id => ({ edge: $(id).querySelector('.edge'), inside: $(id).lastElementChild }));
+  const set = (s, open) => {
+    if (!open && s.inside.contains(document.activeElement)) s.edge.focus();       // before it is hidden, so the focus marker shows only if it already did
+    s.edge.setAttribute('aria-expanded', open); s.inside.hidden = !open;
+    if (open) s.inside.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (open && !roomy.matches) for (const o of strips) if (o !== s) set(o, false);       // the bench keeps most of a small screen
+  };
+  for (const s of strips) s.edge.addEventListener('click', () => set(s, s.inside.hidden));
+  $('list').addEventListener('click', e => { if (phone.matches && e.target.closest('a')) set(strips[0], false); });
+  const show = () => {
+    const a = links.find(l => l.getAttribute('href') === location.hash) || links[0], f = document.createElement('iframe');
+    for (const l of links) l === a ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current');
+    f.src = a.dataset.page; f.title = $('name').textContent = a.querySelector('span').textContent;
+    const h = document.createElement('h2'); h.textContent = f.title; const t = a.parentElement.querySelector('template'); $('hints').hidden = !t; $('text').replaceChildren(h, t ? t.content.cloneNode(true) : '');
+    $('bench').replaceChildren(f);       // a new frame each time: Back then goes to the device before, and a closed one frees its graphics
+  };
+  addEventListener('hashchange', show); show();
+}
+</script>
+</body>
+</html>

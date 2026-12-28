@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vial and syringe, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+  .ml{ display:flex; gap:8px; align-items:center } .ml b{ font-size:22px; font-variant-numeric:tabular-nums; min-width:3.4em }
+</style>
+<img class="poster" src="poster.webp" alt="A vial of powder, a glass ampoule and its opener, a syringe, two covered needles, an alcohol wipe and a sharps bin.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, lies, play, wait, clamp, el } from '../learning.js';
+
+// Every word a student reads. The facts behind them are in the private device notes.
+const W = {
+  heading: "Draw up medicine from a vial",
+  alt: "A vial of powder, a glass ampoule, an ampoule opener, a syringe, a filter needle, a drawing-up needle, an alcohol wipe and a sharps bin on a bench.",
+  finished: "That was the last step. Start again, or try any part yourself.",
+  phases: ["get the vial ready", "open the glass ampoule", "draw up the diluent", "change the needle", "add the diluent", "draw up", "clear the bubbles", "check and tidy"],
+  hints: ["Drag the plunger to pull or push it.", "Drag the syringe to the ampoule or the vial. Drag it away to take it out.", "Tap See inside to look inside the parts."],
+  about: ["The volumes and colours are only examples.", "The sharps bin is drawn smaller than in real life.", "Ampoule openers differ. Yours may look different.", "Here the powder dissolves faster than in real life."],
+  parts: {
+    vial: {"name": "Vial", "job": "A small glass bottle. It holds the powder."},
+    stopper: {"name": "Stopper", "job": "Rubber, in the mouth of the vial. The needle goes through it."},
+    seal: {"name": "Seal", "job": "Aluminium. It holds the stopper on and goes round the neck."},
+    cap: {"name": "Flip-off cap", "job": "Plastic. It shows the vial has not been opened. Snap it off."},
+    barrel: {"name": "Syringe barrel", "job": "A clear tube. Read the volume in mL on its scale."},
+    plunger: {"name": "Plunger", "job": "Slides in the barrel. Its black rubber end seals the barrel."},
+    needle: {"name": "Drawing-up needle", "job": "This needle goes into the vial. It is not for injecting."},
+    cover: {"name": "Needle cover", "job": "Keeps the needle clean and covered until use."},
+    amp: {"name": "Glass ampoule", "job": "Holds the diluent, the liquid you add to the powder."},
+    ampTop: {"name": "Ampoule top", "job": "Glass. Snap it off to open the ampoule."},
+    bin: {"name": "Sharps bin", "job": "For used needles and glass. It lowers the risk of a needle-stick injury."},
+    wipe: {"name": "Alcohol wipe", "job": "Wipes the stopper. This prevents bacterial contamination of the medicine."},
+    opener: {"name": "Ampoule opener", "job": "A metal tube. It covers the glass top to protect your fingers."},
+    filter: {"name": "Filter needle", "job": "Draws up from the glass ampoule. Its filter holds back bits of glass."},
+    fcover: {"name": "Filter needle cover", "job": "Keeps the filter needle clean and covered until use."},
+    inFilter: {"name": "Filter", "job": "Sits inside the needle hub. It holds back bits of glass."}
+  },
+  do: {
+    capOff: "Flip cap off",
+    wipe: "Wipe stopper",
+    needleOn: "Screw needle on",
+    needleOff: "Unscrew needle",
+    coverOff: "Pull cover off",
+    coverOn: "Put cover on",
+    toAmp: "Put in ampoule",
+    toVial: "Move to vial",
+    draw: "Pull to draw up",
+    ampAir: "Push air out",
+    air: "Pull air in",
+    push: "Push diluent in",
+    airIn: "Push air in",
+    airBack: "Push bubble back",
+    aside: "Move to new place",
+    lean: "Tilt syringe",
+    upright: "Put syringe upright",
+    pierce: "Push needle in",
+    out: "Take needle out",
+    dissolve: "Hold to dissolve",
+    turn: "Turn vial over",
+    tap: "Tap syringe",
+    check: "Look for bits",
+    toBin: "Put in bin",
+    again: "Start again",
+    ampTap: "Tap ampoule",
+    openerOn: "Put opener on",
+    openerOff: "Take opener off",
+    snap: "Snap top off",
+    topBin: "Put top in bin",
+    filterOn: "Screw filter needle on",
+    filterOff: "Unscrew filter needle"
+  },
+  why: {
+    capOn: "The cap is still on the vial. Flip it off first.",
+    coverOn: "The cover is still on the needle. Pull it off first.",
+    noNeedle: "There is no needle on the syringe. Screw one on first.",
+    needleOn: "A needle is already on the syringe. Unscrew it first.",
+    ampShut: "The ampoule is still closed. Snap its top off first.",
+    ampEmpty: "The ampoule is empty. Move to the vial.",
+    vialEmpty: "There is no liquid left in the vial. Start again.",
+    needDiluent: "There is no liquid in the vial. Push the diluent in first.",
+    needDissolve: "Some powder has not dissolved. Let it all dissolve first.",
+    stillIn: "The needle is still in. Take it out first.",
+    spill: "That would spill liquid on the table. Put the needle in the vial first.",
+    max: "6 mL is the most in this example. Push the plunger in.",
+    used: "This needle is finished with. Put it in the sharps bin.",
+    binOnly: "This bin takes only needles and glass.",
+    stuck: "The plunger cannot move yet. Push the needle through the stopper first.",
+    needOpener: "The top is already off. You do not need the opener now."
+  },
+  caution: {
+    noWipe: {"what": "The needle touched a stopper you had not wiped.", "why": "Bacteria could get into the medicine."},
+    noAir: {"what": "You drew up without pushing air in first.", "why": "It is harder to draw up, and pressure can build up."},
+    bubbles: {"what": "The needle came out with bubbles still in the syringe.", "why": "Air could get into the patient."},
+    straight: {"what": "The needle went in without a slant.", "why": "This is more likely to cut bits of rubber from the stopper."},
+    same: {"what": "The needle went in at the same place again.", "why": "This is more likely to cut bits of rubber from the stopper."},
+    bits: {"what": "There are bits of rubber in the syringe.", "why": "They could get into the patient."},
+    bare: {"what": "You snapped the top with nothing over it.", "why": "Cover the top first to protect your fingers."},
+    towards: {"what": "You snapped the top towards you.", "why": "Have the dot facing you. Snap the top away from you."},
+    noFilter: {"what": "You drew up from glass without the filter needle.", "why": "Bits of glass can get into the syringe."},
+    filterLeft: {"what": "You pushed the diluent in through the filter needle.", "why": "Change it for the drawing-up needle first."},
+    glass: {"what": "There are bits of glass in the syringe.", "why": "Do not inject this liquid."}
+  },
+  said: {
+    airReturns: "The diluent pushed air out of the vial into the syringe.",
+    dissolving: "The powder is dissolving. Keep holding.",
+    dissolved: "All the powder has dissolved.",
+    clear: "You looked and found no bits of rubber or glass.",
+    bits: "There is a bit of rubber in the syringe. Do not inject it.",
+    hole: "There is already a hole here. Choose another place."
+  },
+  steps: {
+    capOff: {"do": "Flip the cap off the vial.", "why": "The cap shows the vial has not been opened."},
+    wipe: {"do": "Wipe the stopper for 30 seconds. Let it air dry.", "why": "This prevents bacterial contamination of the medicine."},
+    needleOn: {"do": "Screw the drawing-up needle onto the syringe.", "why": "This needle goes into the vial."},
+    coverOff: {"do": "Pull the cover off the drawing-up needle.", "why": ""},
+    toAmp: {"do": "Put the filter needle into the ampoule.", "why": ""},
+    draw: {"do": "Pull the plunger to 4 mL in this example.", "why": "Keep the needle opening in the liquid."},
+    ampAir: {"do": "Push the air out first.", "why": "Air takes the place of liquid, so the dose would be short."},
+    toVial: {"do": "Move the syringe to the vial.", "why": ""},
+    aside: {"do": "Move the needle to a new place on the stopper.", "why": "A new place is less likely to cut bits of rubber."},
+    lean: {"do": "Tilt the syringe. Keep the slot of the needle facing up.", "why": "At 45 to 60 degrees to the stopper, rubber bits are less likely."},
+    pierce: {"do": "Push the needle in. Bring it upright as it goes.", "why": "This is less likely to cut bits of rubber from the stopper."},
+    push: {"do": "Push the plunger to add the diluent.", "why": "Keep the needle tip above the liquid."},
+    dissolve: {"do": "Hold until all the powder dissolves.", "why": "All must dissolve for the correct strength. This may take several minutes."},
+    turn: {"do": "Turn the vial upside down. Keep the needle in.", "why": "The needle opening must be in the liquid to draw up."},
+    airIn: {"do": "Push in as much air as the liquid you want.", "why": "It is easier to draw up. It also limits pressure building up."},
+    drawUp: {"do": "Pull the plunger to 4 mL in this example.", "why": "Keep the needle opening in the liquid."},
+    tap: {"do": "Tap the syringe so bubbles gather at the needle end.", "why": "Then you can push the air out."},
+    airBack: {"do": "Push the air back into the vial.", "why": "This keeps air out of the patient."},
+    topUp: {"do": "Pull the plunger to 4 mL again in this example.", "why": "The bubbles had taken up some of the volume."},
+    out: {"do": "Take the needle out of the vial.", "why": ""},
+    air: {"do": "Pull in 4 mL of air in this example.", "why": "Use as much air as the liquid you want."},
+    check: {"do": "Look for bits of rubber or glass in the syringe.", "why": "If you see any, do not inject the liquid."},
+    needleOff: {"do": "Unscrew the needle.", "why": "This needle is not for injecting."},
+    toBin: {"do": "Put the needle straight into the sharps bin.", "why": "This lowers the risk of a needle-stick injury."},
+    again: {"do": "Start again with a new set.", "why": ""},
+    ampTap: {"do": "Tap the top of the ampoule.", "why": "This brings the liquid down to the bottom."},
+    openerOn: {"do": "Put the opener over the top of the ampoule.", "why": "It covers the glass to protect your fingers."},
+    snap: {"do": "With the dot facing you, snap the top away from you.", "why": "The top stays in the opener."},
+    topBin: {"do": "Put the glass top in the sharps bin.", "why": "Glass and used needles go in this bin."},
+    filterOn: {"do": "Screw the filter needle onto the syringe.", "why": "Its filter holds back bits of glass."},
+    fcoverOff: {"do": "Pull the cover off the filter needle.", "why": ""},
+    filterOff: {"do": "Unscrew the filter needle.", "why": "Change it before the diluent goes into the vial."},
+    filterBin: {"do": "Put the filter needle straight into the sharps bin.", "why": "This lowers the risk of a needle-stick injury."}
+  },
+  start: "First, flip the cap off the vial.",
+  // "Try it without help": only the words the page does not have yet. The rest are the tour's and the caution notes' own. All of it is approved wording
+  run: {"task": "Add 4 mL of diluent to the powder. Then draw up 4 mL.", "diluent": "The task was 4 mL of diluent.", "added": {"what": "You added {n} mL of diluent.", "why": "The task was 4 mL."}, "drew": {"what": "You drew up {n} mL.", "why": "The task was 4 mL."}, "tooSoon": "You tried to turn the vial over before all the powder had dissolved.", "bin": "Put the used needles and the glass top in the sharps bin."},
+  // What stays, in a run, of the words that would give a step away
+  cut: {"dissolving": "The powder is dissolving.", "hole": "There is already a hole here.", "max": "6 mL is the most in this example.", "opener": "A metal tube.", "wipe": "", "filter": "", "needle": "", "bin": ""}
+};
+const READ = { mL: v => `${v.toFixed(1)} mL`, slider: 'Volume in the syringe', cap: 'Cap colour' };
+
+// ---- sizes in mm, the same numbers as SPEC in build.py. Every part lies along its own x; on the table x points up the screen, so that liquid lies as it would ----
+const ML = 1000 / (Math.PI * 7.25 ** 2), THUMB = 92.9, MOUTH = -7.3, FACE = 47.84, PLUG = 39.5, OPEN = 39, IN = 26, LOW = 37, SPAN = 217;       // IN and LOW: where the needle's tip stops in the vial, upright and turned over
+const TIPS = { needle: 62.5, filter: 69.8 }, HANG = { needle: 58, filter: 65 }, COVER = { needle: 'cover', filter: 'fcover' }, OF = { cover: 'needle', fcover: 'filter' };       // TIPS: from the 0 line to the tip. HANG: how far a covered needle hangs below its open end
+const EXAMPLE = 4, MOST = 6, FULL = 5, BUBBLE = .4, TRAP = .5, LEAN = 40, HOLES = [0, 2.7, -2.7, 1.35, -1.35], T = 260;
+const B = openBench({ ...W, links: [{ name: 'Healthify: medicines', url: 'https://healthify.nz/medicines-a-z' }, { name: 'New Zealand Formulary', url: 'https://www.nzf.org.nz/' }], least: { long: 222, wide: 136 }, turns: false, floor: -15 }), { stage, table, rig, bench, tour, put, redraw, changed, home, hold, letGo, carry } = B;
+const model = await loadModel('vial-syringe'), paint = {}, P = n => model.getObjectByName(n), spaceOf = n => JSON.parse(P(n).userData.space);
+const VIAL = spaceOf('vial').filter(q => q[0] < PLUG), AMP = spaceOf('ampoule'), TOP = spaceOf('amp_top'), BARREL = [[-1.3, .9], [0, 7.25], [90, 7.25]]; VIAL.push([PLUG, 6.3]);
+const thin = { glass: 4, plastic: 5, cover: 6, amp: 4 };
+model.traverse(o => { if (!o.isMesh) return; const m = o.material; paint[m.name] = m; o.castShadow = !thin[m.name] && m.name !== 'ink' && m.name !== 'dot'; o.receiveShadow = m.name === 'bin'; if (thin[m.name]) { m.depthWrite = false; o.renderOrder = thin[m.name]; } });
+Object.assign(paint.glass, { opacity: .2 }); Object.assign(paint.plastic, { opacity: .24 }); paint.plastic.color.set('#dfe7ea'); paint.amp.color.set('#c3dbe0'); paint.amp.opacity = .34; paint.cover.opacity = .32; paint.cover.color.set('#cfd8dc'); paint.steel.color.set('#7a8187'); paint.wipe.color.set('#ffffff'); paint.rod.color.set('#f1f3f3'); paint.label.color.set('#dfe5e7'); paint.seal.color.set('#a9afb3'); Object.assign(paint.seal, { metalness: .62, roughness: .32 }); paint.opener.color.set('#86a6c0'); Object.assign(paint.opener, { metalness: .55, roughness: .36 });
+// Each part gets a stand: put() places the stand, and the frame inside it turns and scales the part.
+const part = {}, rest = new THREE.Object3D(); rig.add(rest); for (const n of ['stopper', 'seal']) model.add(P(n));
+for (const [id, names] of Object.entries({ vial: ['vial'], stopper: ['stopper'], seal: ['seal'], cap: ['cap'], barrel: ['barrel'], plunger: ['plunger'], needle: ['needle'], cover: ['cover'], filter: ['filter_needle'], fcover: ['filter_cover'], amp: ['ampoule'], ampTop: ['amp_top'], opener: ['opener'], bin: [], wipe: ['wipe'] })) {
+  const o = new THREE.Group(), frame = new THREE.Group(); frame.matrixAutoUpdate = false; o.userData.id = id; o.add(frame); for (const n of names) { const q = P(n); frame.add(q); } rig.add(o); part[id] = { o, frame };
+}
+const powder = part.vial.frame.getObjectByName('powder');
+{       // the sharps bin of the insulin pen's page, seen from above, made larger so that a needle with its hub goes in
+  const skin = new THREE.MeshStandardMaterial({ color: '#5b6670', roughness: .5 }), o = new THREE.Shape(), r = 13, k = 4, TABLE = -15 / 1.26; o.moveTo(-r + k, -r); o.lineTo(r - k, -r); o.quadraticCurveTo(r, -r, r, -r + k); o.lineTo(r, r - k); o.quadraticCurveTo(r, r, r - k, r); o.lineTo(-r + k, r); o.quadraticCurveTo(-r, r, -r, r - k); o.lineTo(-r, -r + k); o.quadraticCurveTo(-r, -r, -r + k, -r);
+  const b = new THREE.Mesh(new THREE.ExtrudeGeometry(o, { depth: 14, bevelSize: .8, bevelThickness: .8, bevelSegments: 2, curveSegments: 40 }), skin), d = new THREE.Mesh(new THREE.CircleGeometry(9, 40), new THREE.MeshBasicMaterial({ color: '#1b1e21' })), lip = new THREE.Mesh(new THREE.TorusGeometry(9.3, .7, 10, 48), new THREE.MeshStandardMaterial({ color: '#8d98a1', roughness: .4 })), g = new THREE.Group();
+  b.position.z = TABLE + .8; d.position.z = lip.position.z = TABLE + 15.7; b.castShadow = true; g.add(b, d, lip); g.scale.setScalar(1.26); part.bin.frame.add(g);
+}
+
+// ---- liquid ----
+const fluid = (colour, opacity) => new THREE.MeshStandardMaterial({ color: colour, transparent: true, opacity, roughness: .15, depthWrite: false }), WATER = new THREE.Color('#58a4cb'), MILK = new THREE.Color('#f3f1ea'), DONE = new THREE.Color('#d99a22');
+function pool(id) { const g = [fluid('#7fb9d6', .62), fluid('#3f7f9e', .8)].map((m, i) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.renderOrder = 2 + i * .5; part[id].frame.add(q); return q; }); return { body: g[0], skin: g[1] }; }
+const pools = { vial: pool('vial'), amp: pool('amp'), top: pool('ampTop'), syr: pool('barrel') };
+const width = (prof, x) => { for (let i = 1; i < prof.length; i++) if (x <= prof[i][0] && prof[i][0] > prof[i - 1][0]) { const [a, p] = prof[i - 1], [b, q] = prof[i]; return p + (q - p) * clamp((x - a) / (b - a)); } return prof.at(-1)[1]; };
+const lathe = pts => { const g = new THREE.LatheGeometry(pts.map(([x, r]) => new THREE.Vector2(r, x)), 40); g.rotateZ(-Math.PI / 2); return g; };
+function fill(p, prof, lo, hi, level, colour, opacity = .78) {       // the space between two heights. level: the end that is a free surface
+  const on = hi - lo > .12; p.body.visible = p.skin.visible = on; if (!on) return; p.body.material.color.copy(colour); p.body.material.opacity = opacity; p.skin.material.color.copy(colour).multiplyScalar(.62); p.skin.visible = level != null; const key = `${lo.toFixed(2)} ${hi.toFixed(2)} ${level}`; if (p.key === key) return; p.key = key;
+  const r = x => Math.max(.02, width(prof, x) - .12), ring = [[lo, 0], [lo, r(lo)], ...prof.filter(q => q[0] > lo + .05 && q[0] < hi - .05 && q[1] > .2).map(([x, w]) => [x, w - .12]), [hi, r(hi)], [hi, 0]]; p.body.geometry.dispose(); p.body.geometry = lathe(ring);
+  if (level != null) { const x = level > 0 ? hi : lo, w = r(x) + .03; p.skin.geometry.dispose(); p.skin.geometry = lathe([[x - .22, 0], [x - .22, w], [x + .22, w], [x + .22, 0]]); }
+}
+const volume = (prof, x) => { let v = 0; for (let i = 1; i < prof.length; i++) { const [a, p] = prof[i - 1], [b, q] = prof[i]; if (b <= a || x <= a) continue; const h = Math.min(b, x), m = p + (q - p) * (h - a) / (b - a); v += Math.PI * (h - a) * (p * p + p * m + m * m) / 3; } return v / 1000; }, brim = volume(VIAL, PLUG);
+const height = (prof, ml) => { let a = prof[0][0], b = prof.at(-1)[0]; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; volume(prof, m) < ml ? a = m : b = m; } return b; };
+// Bubbles on the wall of the barrel, crumbs of rubber, and specks of powder still to dissolve. They are looked at, not touched.
+const dots = (id, n, r, m, edge) => Array.from({ length: n }, (_, i) => { const q = new THREE.Mesh(new THREE.SphereGeometry(r * (.7 + .6 * ((i * 37 % 10) / 10)), 14, 10), m); q.userData.ghost = true; q.renderOrder = 3; if (edge) { const e = new THREE.Mesh(q.geometry, edge); e.scale.setScalar(1.28); e.userData.ghost = true; e.renderOrder = 2.8; q.add(e); } part[id].frame.add(q); return q; });
+const flat = (c, side) => new THREE.MeshBasicMaterial({ color: c, side: side ?? THREE.FrontSide }), bubbles = dots('barrel', 9, 1.05, flat('#ffffff'), flat('#33566a', THREE.BackSide)), rubber = dots('barrel', 2, .75, flat('#2c2f31')), crumbs = dots('vial', 2, .75, flat('#2c2f31')), specks = dots('vial', 16, .6, flat('#ffffff'));
+const flake = new THREE.TetrahedronGeometry(1.05), shard = flat('#e9fbff'), rim = flat('#1f5a66', THREE.BackSide), flakes = id => Array.from({ length: 4 }, (_, i) => { const q = new THREE.Mesh(flake, shard), e = new THREE.Mesh(flake, rim); q.rotation.set(i * 1.3, i * 2.1, i); e.scale.setScalar(1.45); q.renderOrder = 3; e.renderOrder = 2.8; q.userData.ghost = e.userData.ghost = true; q.add(e); part[id].frame.add(q); return q; }), glass = { amp: flakes('amp'), filter: flakes('filter'), syr: flakes('barrel'), vial: flakes('vial') };       // bits of glass, larger than life
+
+// ---- the state ----
+let s, round = 0;
+const lone = () => ({ at: 'table', k: 0, u: 0, v: 0, t: 0, s: 1, used: false }), fresh = () => ({ n: ++round, taps: 0, cap: { on: true, lift: 0, u: 0, v: 0 }, wiped: false, wipe: { u: 0, v: 0, rub: 0 }, top: { on: true, away: 0, s: 1, u: 0, v: 0 }, opener: { on: false, has: false, up: 0, u: 0, v: 0 }, tapped: false, amp: FULL, bits: 0, glass: { amp: false, filter: false, syr: false, vial: false },
+  nd: { needle: lone(), filter: lone() }, cv: { needle: { on: true, u: 0, v: 0 }, filter: { on: true, u: 0, v: 0 } }, fit: null, syr: { u: 0, v: 0, at: 'home', t: 0, lean: 0, pull: 0, spot: 0 }, ml: 0, liq: 0, bub: 0, due: BUBBLE, sol: false, checked: false, vial: { t: 0, liq: 0, powder: 1, wet: false, air: 0, bits: 0, lift: 0, holes: [] }, noAir: false, poured: false, dil: 0, added: 0, changed: false, hadFilter: false });       // the last four for the end list of a run: diluent in the syringe, straight from the ampoule, and in all pushed into the vial; is there no filter needle left to change; was it ever on
+// fit: the needle on the syringe, 'needle', 'filter' or none. syr.at: 'home' (free on the table), 'amp', 'stopper' (tip resting on it) or 'vial'. t: 0 with the needle down, 1 with it up. spare(): air left in the syringe that is not a stuck bubble
+const upended = () => (s.syr.at === 'vial' ? s.vial.t : s.syr.t) > .5, spare = () => Math.max(0, s.ml - s.liq - s.bub), bare = () => s.fit && !s.cv[s.fit].on, inside = () => s.syr.at === 'vial', turned = () => inside() && s.vial.t > .5, TIP = () => TIPS[s.fit || 'needle'];
+// ---- where things belong: worked out from the size of the table ----
+const SPOT = {}; let F = 1, base = -100;       // F: on a table too short for a syringe standing in a vial, everything is drawn a little smaller
+function spots() {
+  const H = table.side * 2, px = table.px(22), left = Math.max(table.lo, ...table.buttons.filter(b => b[0] < 0).map(b => b[1])), right = Math.min(table.hi, ...table.buttons.filter(b => b[0] > 0).map(b => b[0])); F = Math.min(1, (H - px) / 209, (H - 2) / (SPAN + 1)); base = -table.side + px + clamp((H - px - 209 * F) * .3, 0, 24);
+  const wide = clamp((right - left) / F / 150, 1, 1.45), cols = [27, 18, 30, 37 * wide].map(w => w * F), gap = Math.min(42, (right - left - cols.reduce((a, b) => a + b)) / 5), all = cols.reduce((a, b) => a + b) + gap * 3; let x = (left + right - all) / 2; const [vial, amp, syr, side] = cols.map(w => { const c = x + w / 2; x += w + gap; return c; }), at = q => side + q * F * wide;
+  const row = base + 34 * F + px, up = row + 80 * F + px * 1.1; Object.assign(SPOT, { vial: [vial, base], amp: [amp, base], bin: [side, base + 17 * F], filter: [at(-14), row + 66 * F], needle: [at(-3.5), row + 58 * F], opener: [at(10), row], wipe: [at(-6), up + 12 * F], cap: [at(-6), up + 24 * F + px + 11 * F], cover: [at(10), up + 58 * F], fcover: [at(16), up + 66 * F], top: [syr, base + 172 * F] });
+  SPOT.syr = [syr, base + (TIPS.filter + 2) * F]; SPOT.syrUp = [syr, base + (THUMB + EXAMPLE * ML + 2) * F];
+}
+const syrHome = () => s.syr.t > .5 ? SPOT.syrUp : SPOT.syr, sway = () => (s.syr.t > .5 ? -1 : 1);
+const foot = { cap: () => [-11 * F, 11 * F, -11 * F, 11 * F], top: () => [-5 * F, 5 * F, 0, 27 * F], opener: () => [-8.5 * F, 8.5 * F, 0, 80 * F], cover: k => [-4 * F, 4 * F, -HANG[k] * F, -10 * F], needle: k => [-4 * F, 4 * F, -HANG[k] * F, 0], wipe: () => [-12 * F, 12 * F, -12 * F, 12 * F], syr: () => { const a = [s.fit ? -TIP() : -12, THUMB + s.ml * ML].map(v => v * F * sway()); return [-14 * F, 14 * F, Math.min(...a), Math.max(...a)]; } };
+
+// ---- laying the parts out. A part that is free glides to its place; what is joined moves as one ----
+const now = new Map(), M = new THREE.Matrix4(), rot = (axis, a) => new THREE.Matrix4()[`makeRotation${axis}`](a);
+let step = 1, more = false;
+function glide(key, u, v, exact) { let q = now.get(key); if (!q || exact || step === 1) { q = { u, v }; now.set(key, q); return q; } for (const [k, g] of [['u', u], ['v', v]]) { const d = g - q[k]; if (Math.abs(d) < .02) q[k] = g; else { q[k] += d * step; more = true; } } return q; }
+function set(id, u, v, { z = 0, x = 0, lean = 0, t = 0, twist = 0, face = false, away = 0, size = 1 } = {}) {       // x: which point along the part stands at u, v. t: turned over, half a turn round and half a turn about itself, so that its scale still faces the student. away: tilted away from the student
+  const { o, frame } = part[id]; put(o, u, v, z, 0, { on: rest }); frame.matrix.copy(rot('Z', -lean * Math.PI / 180)).multiply(rot('X', Math.PI * t - away)).multiply(rot('Y', Math.PI * t)); if (face) frame.matrix.multiply(rot('X', Math.PI / 2)); frame.matrix.scale(new THREE.Vector3(1, 1, 1).multiplyScalar(F * Math.max(.001, size))).multiply(rot('Z', Math.PI / 2)).multiply(rot('X', twist)).multiply(M.makeTranslation(-x, 0, 0)); frame.matrixWorldNeedsUpdate = true;
+}
+const middle = SPAN / 2, joined = () => { const a = SPOT.vial[1] + middle * F, b = table.side - 1 - middle * F, t = s.vial.t; return a + (b - a) * t; };       // the vial and the syringe in it turn over about their common middle
+const deep = () => IN + (LOW - IN) * s.vial.t;
+function zero() {       // where the syringe's 0 line stands now
+  const y = s.syr, sp = SPOT.vial; if (y.at === 'amp') return { u: SPOT.amp[0], v: SPOT.amp[1] + (1 + TIP() + y.pull) * F, z: 0 };
+  if (y.at === 'stopper') { const a = y.lean * Math.PI / 180, r = (TIP() - y.pull) * F; return { u: sp[0] + y.spot * F + r * Math.sin(a), v: sp[1] + (FACE + .1) * F + r * Math.cos(a), z: 0 }; }
+  if (y.at === 'vial') { const a = Math.PI * s.vial.t, d = ((y.tip ?? deep()) + TIP() + y.pull - middle) * F; return { u: sp[0] + y.spot * F * Math.cos(a), v: joined() + d * Math.cos(a), z: d * Math.sin(a) }; } return null;
+}
+function lay(k) {
+  step = k; more = false; put(rest, 0, 0); for (const q of Object.values(part)) q.o.visible = true;
+  const y = s.syr, V = s.vial, z = zero(), at = z || glide('syr', y.u, y.v), t = inside() ? V.t : y.t, lean = y.at === 'stopper' ? y.lean : 0, how = { z: z?.z || 0, lean, t }; if (z) now.set('syr', { u: z.u, v: z.v });
+  const vt = Math.PI * V.t, d = inside() ? -middle * F : -23 * F, vv = inside() ? joined() : SPOT.vial[1] + 23 * F + V.lift, vial = { z: d * Math.sin(vt), t: V.t }; for (const id of ['vial', 'stopper', 'seal']) set(id, SPOT.vial[0], vv + d * Math.cos(vt), vial);
+  const c = s.cap; if (c.on) set('cap', SPOT.vial[0], vv + d * Math.cos(vt) + c.lift * F, vial); else { const q = glide('cap', c.u, c.v); set('cap', q.u, q.v, { x: 49.6, face: true }); } now.has('cap') || now.set('cap', { u: SPOT.vial[0], v: SPOT.vial[1] + 52 * F }); if (c.on) now.set('cap', { u: SPOT.vial[0], v: SPOT.vial[1] + (52 + c.lift) * F });
+  set('barrel', at.u, at.v, how); set('plunger', at.u, at.v, { ...how, x: -s.ml * ML });
+  for (const k of ['needle', 'filter']) {       // each needle and its cover
+    const n = s.nd[k], c = s.cv[k], cover = COVER[k]; if (s.fit === k) { set(k, at.u, at.v, { ...how, x: -MOUTH + n.k * 6, twist: -n.k * 7.5 }); const a = lean * Math.PI / 180, q = Math.cos(Math.PI * t); now.set(k, { u: at.u + MOUTH * F * Math.sin(a), v: at.v + (MOUTH - 6 * n.k) * F * q }); } else { const q = glide(k, n.u, n.v); set(k, q.u, q.v, { t: n.t, z: n.at === 'binned' ? 9 : 0, size: n.s }); if (n.gone) part[k].o.visible = false; }
+    if (c.on) { const q = now.get(k); s.fit === k ? set(cover, at.u, at.v, { ...how, x: -MOUTH }) : set(cover, q.u, q.v); now.set(cover, { ...q }); } else { const q = glide(cover, c.u, c.v); set(cover, q.u, q.v); }
+  }
+
+  const neck = [SPOT.amp[0], SPOT.amp[1] + OPEN * F], p = s.top, o = s.opener; set('amp', ...SPOT.amp); let g; if (o.on) { set('opener', ...neck, { x: -.8 - o.up, away: p.away }); now.set('opener', { u: neck[0], v: neck[1] + .8 * F }); } else { g = glide('opener', o.u, o.v); set('opener', g.u, g.v, { z: o.busy ? 13 : 0 }); }
+  if (p.on) { set('ampTop', ...neck, { x: OPEN, away: p.away }); now.set('top', { u: neck[0], v: neck[1] }); } else if (o.has) { set('ampTop', g.u, g.v - p.drop * F, { x: OPEN + .8, z: o.busy ? 13 : 0, size: p.s }); now.set('top', { ...g }); } else { const q = glide('top', p.u, p.v); set('ampTop', q.u, q.v, { x: OPEN, z: p.gone ? 9 : 0, size: p.s }); } if (p.gone && p.s < .02) part.ampTop.o.visible = false;
+  set('bin', ...SPOT.bin); const w = glide('wipe', s.wipe.u, s.wipe.v); set('wipe', w.u + s.wipe.rub, w.v, { z: s.wipe.busy ? 13 : 0 }); wet(t); return more;
+}
+function wet(t) {
+  const V = s.vial, down = V.t > .5, k = 1 - V.powder; fill(pools.amp, AMP, .7, height(AMP, Math.max(0, s.amp - (s.tapped || !s.top.on ? 0 : TRAP))), 1, WATER); fill(pools.top, TOP, OPEN + .1, s.tapped || !s.top.on ? OPEN + .1 : OPEN + 13, 1, WATER);
+  const mix = WATER.clone().lerp(MILK, V.wet ? Math.min(1, V.powder * 2.4) * .85 : 0).lerp(DONE, V.wet ? k * .75 : 0), dense = .74 + .2 * V.powder; down ? fill(pools.vial, VIAL, V.liq > .02 ? height(VIAL, brim - V.liq) : PLUG, PLUG, -1, mix, dense) : fill(pools.vial, VIAL, VIAL[0][0], V.liq > .02 ? height(VIAL, V.liq) : VIAL[0][0], 1, mix, dense);
+  powder.visible = V.powder > .02 && !down; powder.scale.set(Math.max(.02, V.powder), 1, 1); powder.position.x = 1.4 * (1 - V.powder); const top = height(VIAL, V.liq);
+  specks.forEach((q, i) => { q.visible = V.wet && V.powder > .04 && V.powder < .97 && !down; const b = -1.2 + 2.4 * ((i * 5 % 16) / 15); q.position.set(3 + (top - 5) * ((i * 7 % 16) / 16), 10.7 * Math.sin(b), 10.7 * Math.cos(b)); q.scale.setScalar(.3 + .8 * V.powder); });
+  const colour = s.sol ? WATER.clone().lerp(DONE, .75) : WATER, up = t > .5, lo = up ? spare() * ML - (spare() < .02 ? 1.3 : 0) : -1.3, hi = up ? s.ml * ML : (s.liq + s.bub) * ML; s.liq > .02 ? fill(pools.syr, BARREL, lo, hi, up ? (spare() > .02 ? -1 : null) : (spare() > .02 ? 1 : null), colour) : fill(pools.syr, BARREL, 0, 0);
+  bubbles.forEach((q, i) => { q.visible = s.bub > (i + .5) / 9 * BUBBLE && s.liq > .3; const a = -1.1 + 2.2 * [3, 7, 1, 5, 8, 0, 4, 6, 2][i] / 8, x = lo + 2.5 + (hi - lo - 5) * ((i * 4 % 9) / 8); q.position.set(x, 7 * Math.sin(a), 7 * Math.cos(a)); });
+  rubber.forEach((q, i) => { q.visible = i < s.bits; q.position.set(up ? hi - 1.6 : lo + 2.4, -2.6 + 4 * i, 7.1); }); crumbs.forEach((q, i) => { q.visible = i < V.bits; q.position.set(down ? 37.5 : V.liq > .1 ? top - .3 : 3 + 6 * V.powder, -4 + 7 * i, down ? 6.2 : 10.4); });
+  glass.amp.forEach((q, i) => { q.visible = s.glass.amp && s.amp > .05; q.position.set(1.6 + .5 * (i % 2), -4.5 + 3 * i, 6.9); }); glass.filter.forEach((q, i) => { q.visible = s.glass.filter; q.position.set(-8.8 - 1.3 * (i % 2), -1.5 + i, .8); }); glass.syr.forEach((q, i) => { q.visible = s.glass.syr && s.liq > .1; q.position.set((up ? hi - 1.8 : lo + 2.6) + (up ? -2 : 2) * (i % 2), -5 + 3.2 * i, 6.6); }); glass.vial.forEach((q, i) => { q.visible = s.glass.vial && V.liq > .02; q.position.set(down ? 37.6 : 2.4, -6 + 4 * i, down ? 6 : 9.6); });
+}
+// Take apart, on the same bench: the vial opens out upwards, and the plunger stands above its barrel.
+function pieces() {
+  put(rest, 0, 0); for (const q of Object.values(part)) q.o.visible = true; const [u, v] = SPOT.vial, g = 11 * F; set('vial', u, v); set('stopper', u, v + g); set('seal', u, v + g * 2.2); set('cap', u, v + g * 3.2); set('barrel', SPOT.syr[0], base + 13 * F); set('plunger', SPOT.syr[0], base + 110 * F);
+  set('amp', ...SPOT.amp); set('ampTop', SPOT.amp[0], SPOT.amp[1] + 52 * F); set('opener', ...SPOT.opener); set('bin', ...SPOT.bin); for (const k of ['needle', 'filter']) { set(k, ...SPOT[k], { z: 1 }); set(COVER[k], ...SPOT[COVER[k]]); } set('wipe', ...SPOT.wipe); now.clear(); wet(s.syr.t); fill(pools.syr, BARREL, 0, 0); for (const q of [...bubbles, ...rubber, ...glass.syr]) q.visible = false;
+}
+const loose = () => { const l = [], add = (it, f, h) => l.push({ it, foot: f, home: h }); add(s.wipe, foot.wipe(), SPOT.wipe); if (!s.cap.on) add(s.cap, foot.cap(), SPOT.cap); if (!s.opener.on) add(s.opener, foot.opener(), SPOT.opener); if (!s.top.on && !s.opener.has && !s.top.gone) add(s.top, foot.top(), SPOT.top); for (const k of ['needle', 'filter']) { if (!s.cv[k].on) add(s.cv[k], foot.cover(k), SPOT[COVER[k]]); if (s.nd[k].at === 'table') add(s.nd[k], foot.needle(k), SPOT[k]); } if (s.syr.at === 'home') add(s.syr, foot.syr(), syrHome()); return l; };
+
+// ---- the plunger. d is in mL; what lies at the needle's end goes out first ----
+function shift(d) {
+  const V = s.vial, up = (inside() ? V.t : s.syr.t) > .5, y = s.syr.at;
+  if (d > 0) {
+    s.ml += d; if (y === 'amp') { const x = Math.min(d, s.amp); s.amp -= x; s.liq += x; s.dil += x; if (x > 0 && s.fit === 'needle') s.changed = true; if (x > 0 && s.glass.amp) { if (s.fit === 'filter') s.glass.filter = true; else if (!s.glass.syr) { s.glass.syr = true; warn('noFilter'); } } }
+    else if (y === 'vial') { if (up && V.liq > 0) { const x = Math.min(d, V.liq), b = Math.min(s.due, x * .2); s.due -= b; s.bub += b; s.liq += x - b; V.liq -= x - b; s.sol = true; s.checked = false; if (V.bits) { s.bits += V.bits; V.bits = 0; } if (s.glass.vial) { s.glass.vial = false; s.glass.syr = true; } } V.air -= d; if (up && s.sol && V.air < -1.2 && !s.noAir) { s.noAir = true; if (!B.alone.on) warn('noAir'); } }
+    return;
+  }
+  const x = Math.min(-d, s.ml), air = spare(), lead = up ? Math.min(air, x) : 0, wet = Math.min(s.liq, x - lead), late = Math.min(air - lead, x - lead - wet);       // what leaves, in order: with the needle up the loose air and then the liquid, with it down the liquid and then the air; stuck bubbles go last. Read before the plunger moves
+  const dil = s.liq > 0 ? s.dil * wet / s.liq : 0; s.dil -= dil; if (y === 'vial') s.added += dil; s.ml -= x; s.liq -= wet; s.bub = Math.max(0, s.bub - (x - lead - wet - late)); if (s.liq < 1e-6) s.liq = s.dil = 0;
+  if (y === 'amp') s.amp += wet; else if (y === 'vial') { V.air += x; V.liq += wet; if (wet > 0) { V.wet = true; if (!up) s.poured = true; if (s.glass.syr) { s.glass.syr = false; s.glass.vial = true; } if (s.fit === 'filter' && !s.sol && !s.left) { s.left = true; warn('filterLeft'); } } }
+}
+function floorOf() { return s.syr.at !== 'home' ? 0 : s.syr.t > .5 ? s.liq + s.bub : s.liq > .02 ? s.ml : 0; }       // how far in the plunger can go: on the table no liquid is pushed out
+function move(to) { let told = null; if (s.syr.at === 'stopper') return W.why.stuck; if (to > MOST) { to = MOST; told = W.why.max; } const f = floorOf(); if (to < f - .01) { to = f; told = W.why.spill; } for (let d = to - s.ml, n = Math.ceil(Math.abs(d) / .05), i = 0; i < n; i++) shift(d / n); s.ml = Math.max(0, s.ml); sync(); redraw(); return told; }
+const run = async (to, ms = 1100) => { const a = s.ml; let why = null; await play(ms, k => { why = move(a + (to - a) * k) || why; }); why = move(to) || why; if (why) bench.note(brief(why), 'plunger', true); await after(); };
+const calmly = () => inside() && s.poured ? bench.run({ run: after }).then(changed) : (bench.refresh(), changed());       // a step clears the note that says why something stopped, so it runs only when there is one
+async function after() {       // the diluent has pushed air out of the vial: it comes back into the syringe when the plunger is let go
+  const V = s.vial; if (inside() && V.t < .5 && s.poured && s.liq < .02 && V.air > .2) { s.poured = false; const a = s.ml, d = Math.min(V.air, MOST - a); await wait(T); await play(900, k => { s.ml = a + d * k; sync(); redraw(); }); V.air -= d; bench.note(W.said.airReturns, WHO[which()]); }
+}
+
+// ---- what can be done. Each returns why not, in words ----
+const no = W.why, can = {
+  capOff: () => null, wipe: () => s.cap.on ? no.capOn : inside() || s.syr.at === 'stopper' ? no.stillIn : null, ampTap: () => null, openerOn: () => s.top.on ? null : no.needOpener, openerOff: () => null, snap: () => null, topBin: () => null,
+  screw: k => s.fit ? no.needleOn : s.nd[k].used ? no.used : null, unscrew: () => s.syr.at === 'vial' || s.syr.at === 'stopper' ? no.stillIn : null, coverOn: () => null,
+  toAmp: () => inside() ? no.stillIn : !s.fit ? no.noNeedle : s.cv[s.fit].on ? no.coverOn : s.top.on ? no.ampShut : null, toVial: () => inside() ? no.stillIn : !s.fit ? no.noNeedle : s.cv[s.fit].on ? no.coverOn : s.cap.on ? no.capOn : null,
+  turn: () => s.vial.liq < .02 && !s.sol ? no.needDiluent : s.vial.powder > .02 ? no.needDissolve : null, dissolve: () => s.vial.liq < .02 ? no.needDiluent : null, needleOn: () => can.screw('needle'), filterOn: () => can.screw('filter'), needleOff: () => can.unscrew(), filterOff: () => can.unscrew()
+};
+const above = async (u, v) => { Object.assign(s.syr, { at: 'home', u, v, lean: 0, pull: 0, share: null }); redraw(); await wait(T * 3); }, upright = async () => { if (s.syr.t < .5) return; await play(T * 2.4, k => { s.syr.t = 1 - k; redraw(); }); };
+const act = {
+  async capOff() { const c = s.cap; B.sound('vialCap'); await play(T, k => { c.lift = 9 * k; redraw(); }); c.on = false; home(c, SPOT.cap); redraw(); await wait(T * 2); },
+  async wipe() { const w = s.wipe; w.busy = true; w.u = SPOT.vial[0]; w.v = SPOT.vial[1] + 50 * F + 6 * F; redraw(); await wait(T * 2.6); await play(1500, k => { w.rub = 7 * F * Math.sin(k * Math.PI * 6); redraw(); }); w.rub = 0; w.busy = false; s.wiped = true; home(w, SPOT.wipe); redraw(); await wait(T * 2); },
+  async ampTap() { const y = s.top; for (let i = 0; i < 3; i++) await play(90, k => { y.away = .05 * Math.sin(k * Math.PI); redraw(); }); y.away = 0; s.tapped = true; redraw(); await wait(T); },
+  async openerOn() { const o = s.opener; o.busy = true; o.share = null; o.u = SPOT.amp[0]; o.v = SPOT.amp[1] + 72 * F; redraw(); await wait(T * 3); const v = o.v, to = SPOT.amp[1] + (OPEN + .8) * F; await play(T * 2, k => { o.v = v + (to - v) * k; now.set('opener', { u: o.u, v: o.v }); redraw(); }); o.on = true; o.up = 0; o.busy = false; },
+  async openerOff() { const o = s.opener; await play(T * 1.6, k => { o.up = 30 * k; redraw(); }); lay(1); o.on = false; o.up = 0; o.u = SPOT.amp[0]; o.v = SPOT.amp[1] + (OPEN + 30.8) * F; now.set('opener', { u: o.u, v: o.v }); home(o, SPOT.opener); redraw(); await wait(T * 2); },
+  async snap(k0 = 0) {       // k0: how far the finger has tilted it already, below 0 towards the student
+    const p = s.top, o = s.opener, way = k0 < 0 ? -1 : 1, a = p.away, covered = o.on; await play(T * 1.6, k => { p.away = a + (way * .62 - a) * k; redraw(); }); B.sound('ampoule'); if (!s.tapped) { s.amp -= TRAP; s.tapped = true; } s.glass.amp = true; p.on = false; p.drop = 0; if (covered) { o.on = false; o.has = true; o.u = SPOT.amp[0]; o.v = SPOT.amp[1] + (OPEN + 6) * F; now.set('opener', { u: o.u, v: o.v }); home(o, SPOT.opener); } else { now.set('top', { u: SPOT.amp[0], v: SPOT.amp[1] + (OPEN + 4) * F }); home(p, SPOT.top); }
+    p.away = 0; if (way < 0) warn('towards'); if (!covered) warn('bare'); redraw(); await wait(T * 3);
+  },
+  async topBin() {
+    const p = s.top, o = s.opener; if (o.has) { o.busy = true; o.share = null; o.u = SPOT.bin[0]; o.v = SPOT.bin[1] + 20 * F; redraw(); await wait(T * 3); await play(T * 2, k => { p.drop = 32 * k; p.s = 1 - .3 * k; redraw(); }); p.u = SPOT.bin[0]; p.v = SPOT.bin[1] - 12 * F; now.set('top', { u: p.u, v: p.v }); o.has = false; o.busy = false; home(o, SPOT.opener); } else { p.share = null; p.u = SPOT.bin[0]; p.v = SPOT.bin[1] - 6 * F; redraw(); await wait(T * 2.6); }
+    p.gone = true; const a = p.s, v = p.v; await play(T * 1.4, k => { p.s = a * (1 - k); p.v = v + 6 * F * k; now.set('top', { u: p.u, v: p.v }); redraw(); }); redraw(); await wait(T);
+  },
+  async screw(k) { const n = s.nd[k], y = s.syr; if (y.at !== 'home') await leave(); await upright(); n.share = null; n.u = y.u; n.v = y.v + (MOUTH - 14) * F; redraw(); await wait(T * 3); await play(T, q => { n.v = y.v + (MOUTH - 14 + 8 * q) * F; redraw(); }); n.at = 'syringe'; s.fit = k; n.k = 1; if (k === 'filter') { s.hadFilter = true; if (!s.vial.wet) s.changed = false; } await play(T * 2.6, q => { n.k = 1 - q; redraw(); }); },
+  async unscrew(k0 = 0) { const k = s.fit, n = s.nd[k]; if (!k) return; if (s.syr.at === 'amp') { await leave(); home(s.syr, syrHome()); redraw(); await wait(T * 2); } await play(T * 2.6 * (1 - k0) + 1, q => { n.k = k0 + (1 - k0) * q; redraw(); }); lay(1); const q0 = now.get(k); Object.assign(n, { at: 'table', k: 0, u: q0.u, v: q0.v, t: s.syr.t }); s.fit = null; if (k === 'filter') s.changed = true; const v = n.v, d = 12 * F * (n.t > .5 ? 1 : -1); await play(T, q => { n.v = v + d * q; redraw(); }); home(n, SPOT[k]); if (n.t) { redraw(); await play(T * 2, q => { n.t = 1 - q; redraw(); }); } redraw(); await wait(T * 2); },
+  needleOn: () => act.screw('needle'), filterOn: () => act.screw('filter'), needleOff: k => act.unscrew(k), filterOff: k => act.unscrew(k), coverOff: () => act.strip('needle'), fcoverOff: () => act.strip('filter'), toBin: () => act.throw('needle'), filterBin: () => act.throw('filter'),
+  async strip(k) { const c = s.cv[k]; lay(1); const q = now.get(COVER[k]); c.on = false; B.sound('needleCap'); const v = q.v; c.u = q.u; await play(T, p => { c.v = v - 10 * F * p; redraw(); }); home(c, SPOT[COVER[k]]); redraw(); await wait(T * 2); },
+  async coverOn(k) { const c = s.cv[k]; lay(1); const q = { ...now.get(k) }; c.u = q.u; c.v = q.v - 14 * F; c.share = null; redraw(); await wait(T * 2.4); await play(T, p => { c.v = q.v - 14 * F * (1 - p); redraw(); }); c.on = true; },
+  async toAmp() { const y = s.syr; if (y.at !== 'home') await leave(); await upright(); await above(SPOT.amp[0], SPOT.amp[1] + (OPEN + 6 + TIP()) * F); y.pull = OPEN + 5; y.at = 'amp'; s.nd[s.fit].wet = true; if (s.fit === 'filter') s.nd.filter.used = true; await play(T * 2.4, k => { y.pull = (OPEN + 5) * (1 - k); redraw(); }); if (spare() > .05) await run(0); },       // air drawn in on the table goes out before the diluent is drawn up
+  async toVial() { const y = s.syr, h = s.vial.holes; if (y.at !== 'home') await leave(); await upright(); y.spot = h.length ? h.at(-1) : 0; await above(SPOT.vial[0] + y.spot * F, SPOT.vial[1] + (FACE + 7 + TIP()) * F); y.pull = -7; y.at = 'stopper'; await play(T, k => { y.pull = -7 * (1 - k); redraw(); }); if (!s.wiped && !h.length) warn('noWipe'); if (h.length) bench.note(brief(W.said.hole), 'barrel'); },
+  async aside() { const y = s.syr, a = y.spot, b = fresher(); if (b == null) return; await play(T * 1.6, k => { y.spot = a + (b - a) * k; redraw(); }); },
+  async lean() { const y = s.syr, a = y.lean; await play(T * 1.6, k => { y.lean = a + (LEAN - a) * k; redraw(); }); }, async upright() { const y = s.syr, a = y.lean; await play(T * 1.4, k => { y.lean = a * (1 - k); redraw(); }); },
+  async pierce() {
+    const y = s.syr, V = s.vial, a = y.lean, straight = a < 20, same = pierced(y.spot); await play(T, k => { y.pull = 2 * k; redraw(); }); await play(T * 1.8, k => { y.lean = a * (1 - k); redraw(); });
+    y.pull = 0; y.tip = FACE - 2; y.at = 'vial'; await play(T * 2.4, k => { y.tip = FACE - 2 + (deep() - FACE + 2) * k; redraw(); }); y.tip = null; V.holes.push(y.spot); s.nd[s.fit].stuck = true; if (straight || same) V.bits = 1; if (same) warn('same'); if (straight) warn('straight');
+  },
+  async out() { const y = s.syr, V = s.vial; if (y.at === 'stopper') { await leave(); home(y, syrHome()); redraw(); await wait(T * 2); return; } const down = V.t > .5, far = down ? 30 : 34, a = y.pull; await play(T * 2, k => { y.pull = a + (far - a) * k; redraw(); }); const left = s.bub + spare() > .1 && s.liq > .2 && s.sol, q = zero(); if (inside() && down) V.lift = joined() + (middle - 23) * F - SPOT.vial[1] - 23 * F;
+    Object.assign(y, { at: 'home', t: down ? 1 : 0, u: q.u, v: q.v, pull: 0, lean: 0, tip: null, share: null }); if (down) s.nd[s.fit].used = true; if (left) warn('bubbles'); home(y, syrHome()); redraw(); if (down) { await wait(T * 1.5); const l = V.lift; await play(T * 3, k => { V.t = 1 - k; V.lift = l * (1 - k); redraw(); }); } await wait(T * 2); },
+  async dissolve() { while (s.vial.powder > 0) { dissolving(true); await new Promise(r => setTimeout(r, 60)); } },
+  async turn(k0 = 0) { const V = s.vial; await play(T * 5 * (1 - k0) + 1, k => { V.t = k0 + (1 - k0) * k; redraw(); }); V.t = 1; },
+  async tap() { const y = s.syr; for (let i = 0; i < 3; i++) await play(110, k => { y.shake = Math.sin(k * Math.PI); y.spot += (k === 1 ? 0 : 0); redraw(); }); y.shake = 0; s.bub = 0; redraw(); await wait(T); },
+  draw: () => run(EXAMPLE), ampAir: () => run(0), air: () => run(EXAMPLE), push: () => run(0), airIn: () => run(Math.max(0, s.ml - spare())), airBack: () => run(s.ml - spare(), 600),
+  async check() { s.checked = true; if (s.bits) warn('bits', ` ${W.said.bits.split('. ')[1]}`); if (s.glass.syr) warn('glass'); if (s.bits || s.glass.syr) return; bench.note(W.said.clear, WHO[which()]); },
+  async throw(k) { const n = s.nd[k], down = k === 'filter' ? 44 : 36; n.share = null; n.u = SPOT.bin[0]; n.v = SPOT.bin[1] + (HANG[k] + 6) * F; redraw(); await wait(T * 2.6); n.at = 'binned'; const v = n.v; await play(T * 2.4, q => { n.v = v - down * F * Math.min(1, q * 1.4); n.s = 1 - Math.max(0, q - .3) / .7; now.set(k, { u: n.u, v: n.v }); redraw(); }); n.gone = true; redraw(); await wait(T); if (bench.picked === k) bench.pick(null); },
+  async again() { bench.calmDown(); bench.pick(null); s = fresh(); bench.marks.reset(); for (const q of loose()) home(q.it, q.home); now.clear(); redraw(); }
+};
+async function leave() { if (inside()) return act.out(); const y = s.syr, q = zero(); Object.assign(y, { at: 'home', u: q.u, v: q.v + 10 * F, lean: 0, pull: 0 }); if (y.v > SPOT.amp[1]) await play(T, k => { y.v = q.v + (OPEN + 6) * F * k; redraw(); }); }
+let last = 0, melting = 0;
+function dissolving(on) { cancelAnimationFrame(melting); if (!on) { last = 0; return; } const go = t => { const dt = last ? Math.min(400, t - last) : 0; last = t; const V = s.vial; V.powder = Math.max(0, V.powder - dt / 2600); redraw(); if (bench.info) bench.info.textContent = V.powder ? brief(W.said.dissolving) : W.said.dissolved; if (!V.powder) { last = 0; bench.stopped(); bench.note(W.said.dissolved, WHO[which()]); bench.refresh(); changed(); return; } melting = requestAnimationFrame(go); }; const w = can.dissolve(); if (w || !s.vial.powder) { if (w) bench.note(w, 'vial', true); return false; } melting = requestAnimationFrame(go); }
+
+// ---- which step comes next, read from the table. The tour says it and the touch mark shows it ----
+const PHASE = { capOff: 0, wipe: 0, ampTap: 1, openerOn: 1, snap: 1, topBin: 1, filterOn: 2, fcoverOff: 2, toAmp: 2, ampAir: 2, draw: 2, filterOff: 3, filterBin: 3, needleOn: 3, coverOff: 3, toVial: 4, aside: 4, lean: 4, pierce: 4, push: 4, dissolve: 4, turn: 5, airIn: 5, drawUp: 5, air: 5, tap: 6, airBack: 6, topUp: 6, out: 7, check: 7, needleOff: 7, toBin: 7, again: 7 };
+const pierced = x => s.vial.holes.some(h => Math.abs(h - x) < 1), place = x => { let best = null; for (let i = -36; i <= 36; i++) { const q = i / 10; if (!s.vial.holes.some(h => Math.abs(h - q) < 1.05) && (best == null || Math.abs(q - x) < Math.abs(best - x))) best = q; } return best; };       // place: the nearest part of the stopper with no hole in it, or none
+const fresher = () => HOLES.find(q => s.vial.holes.every(h => Math.abs(h - q) >= 1.05)) ?? place(s.syr.spot);       // where the step to a new place goes, for its mark and for Next alike
+function which() {
+  const V = s.vial, y = s.syr, N = s.nd, plain = N.needle, old = s.fit === 'filter'; const first = s.cap.on ? 'capOff' : !s.wiped && !V.holes.length ? 'wipe' : null;
+  if (plain.at === 'binned') return s.sol && s.liq > .05 && !s.checked && y.at === 'home' ? 'check' : 'again';
+  if (y.at === 'stopper') return old ? 'out' : pierced(y.spot) ? place(y.spot) == null ? 'again' : 'aside' : y.lean < 20 ? 'lean' : 'pierce';
+  if (inside()) {
+    if (V.t < .5) { if (s.liq > .02 && !s.sol) return old && !s.left ? 'out' : 'push'; if (V.liq < .02) return 'out'; if (V.powder > 0) return 'dissolve'; return V.air + spare() > .9 && !s.liq ? 'turn' : 'out'; }
+    if (s.liq < .02 && spare() > .05 && V.liq > .02) return 'airIn'; if (s.liq < .02) return V.liq > .02 && V.air > .9 ? 'drawUp' : 'out'; if (s.bub > .02) return s.ml < 1.5 && V.liq > .5 ? 'drawUp' : 'tap'; if (spare() > .05) return 'airBack'; return s.ml < EXAMPLE - .15 && V.liq > .05 && V.air > .05 ? 'topUp' : 'out';
+  }
+  if (y.at === 'amp') return s.liq < EXAMPLE - .15 && s.amp > .05 && spare() > .05 ? 'ampAir' : s.liq < EXAMPLE - .15 && s.amp > .05 && s.ml < MOST - .1 ? 'draw' : s.liq > .05 || V.liq > .02 ? old ? 'filterOff' : first || 'toVial' : 'again';
+  if (first) return first; if (!s.top.on && !s.top.gone) return 'topBin'; for (const k of ['filter', 'needle']) if (N[k].at === 'table' && (N[k].used || k === 'filter' && N[k].wet)) return k === 'filter' ? 'filterBin' : 'toBin';
+  if (s.sol && s.liq > .05) return !s.checked ? 'check' : old ? 'filterOff' : s.fit ? 'needleOff' : 'again'; const ready = s.liq > .3 || V.liq > .02;
+  if (!ready) { if (s.top.on) return !s.tapped ? 'ampTap' : !s.opener.on ? 'openerOn' : 'snap'; if (s.amp < .5 || N.filter.at === 'binned') return s.fit === 'needle' && plain.wet ? 'needleOff' : 'again'; if (s.fit === 'needle') return 'needleOff'; if (!s.fit) return 'filterOn'; return s.cv.filter.on ? 'fcoverOff' : 'toAmp'; }
+  if (old) return 'filterOff'; if (!s.fit) return V.powder > 0 && V.liq > .02 && s.liq < .02 ? 'dissolve' : 'needleOn'; if (s.cv.needle.on) return 'coverOff'; if (s.liq > .3) return 'toVial'; return V.powder > 0 ? 'dissolve' : s.ml < .9 ? 'air' : 'toVial';
+}
+const KEY = { drawUp: 'draw', topUp: 'draw' }, WHO = { capOff: 'cap', wipe: 'wipe', ampTap: 'ampTop', openerOn: 'opener', snap: 'opener', filterOn: 'filter', fcoverOff: 'fcover', toAmp: 'barrel', ampAir: 'plunger', draw: 'plunger', filterOff: 'filter', filterBin: 'filter', needleOn: 'needle', coverOff: 'cover', toVial: 'barrel', aside: 'barrel', lean: 'barrel', pierce: 'barrel', push: 'plunger', dissolve: 'vial', turn: 'vial', airIn: 'plunger', drawUp: 'plunger', air: 'plunger', tap: 'barrel', airBack: 'plunger', topUp: 'plunger', out: 'barrel', check: 'barrel', needleOff: 'needle', toBin: 'needle', again: 'vial', get topBin() { return s.opener.has ? 'opener' : 'ampTop'; } };
+// One name for the step in hand, shared by the tour, the touch mark and the button on the card.
+function name() { const id = which(); if (id !== s.mark) { s.mark = id; s.marks = (s.marks || 0) + 1; } return `${KEY[id] || id}.${id}${s.n}-${s.marks}${['tap', 'check', 'again'].includes(id) ? `.${s.taps}` : ''}`; }
+const done = () => s.sol && s.liq > .05 && s.checked && !s.fit;       // the job is over: the solution is in the syringe, looked at, and no needle is on it
+// In a run there is no new set to take, so none is asked for, and the reason of a step that counts is the one of the end list
+const reason = id => { const q = STEPS.find(q => q.tour.includes(id)); return q && { why: q.why }; };
+const nextStep = () => { const id = which(), run = KEY[id] || id, key = name(); return id === 'again' && (done() || B.alone.on) ? null : { id, part: WHO[id], key, phase: PHASE[id], ...W.steps[id], ...B.alone.on && reason(id), run: () => { const w = can[run]?.(); if (w) { bench.note(w, WHO[id]); return; } return act[run](); } }; };
+function marks() {       // none in a run: they would not be drawn, yet a swipe along one would still do its step
+  if (B.alone.on) return [];
+  const id = which(), y = s.syr, key = name(), z = zero() || y, up = (inside() ? s.vial.t : y.t) > .5 ? -1 : 1, a = y.at === 'stopper' ? y.lean * Math.PI / 180 : 0, on_ = x => [z.u + x * F * Math.sin(a), z.v + x * F * Math.cos(a) * up], vial = [SPOT.vial[0], turned() ? joined() + (middle - 17) * F : SPOT.vial[1] + Math.max(17, Math.min(27, 27 / table.k / F)) * F], thumb = on_(THUMB + s.ml * ML - (up < 0 && s.ml > 1.2 ? clamp(THUMB + s.ml * ML - (z.v + table.side - table.px(37)) / F, 14, s.ml * ML + 6) : 1.2)),  to = (p, q) => { const d = [q[0] - p[0], q[1] - p[1]], n = Math.hypot(...d) || 1; return [d[0] / n, d[1] / n]; }, m = (sign, at, dir, more = {}) => [{ id: WHO[id], sign, at, to: dir, key, ...more }], hub = k => [s.nd[k].u, s.nd[k].v - 5 * F], onto = k => { const p = hub(k); return m('swipe', p, to(p, [y.u, y.v + (MOUTH - 14) * F])); }, pull = k => { const p = s.fit === k ? on_(MOUTH - HANG[k] + 45) : [s.nd[k].u, s.nd[k].v - (HANG[k] - 45) * F]; return m('swipe', p, [0, -up]); }, off = k => m('turn', on_(MOUTH - (k === 'filter' ? 7.7 : 7)), [1, 0]), bin = k => { const p = hub(k); return m('swipe', p, to(p, [SPOT.bin[0], SPOT.bin[1] + 10 * F])); }, top = SPOT.amp[1] + OPEN * F;
+  switch (id) {
+    case 'capOff': return m('swipe', [SPOT.vial[0], SPOT.vial[1] + 49.7 * F], [0, 1]); case 'wipe': { return m('swipe', [s.wipe.u, s.wipe.v + 5 * F], [s.wipe.u > SPOT.vial[0] ? -1 : 1, 0]); }       // level, so that it stays off its own label
+    case 'needleOn': return onto('needle'); case 'filterOn': return onto('filter'); case 'coverOff': return pull('needle'); case 'fcoverOff': return pull('filter'); case 'filterOff': return off('filter'); case 'filterBin': return bin('filter');
+    case 'ampTap': return m('tap', [SPOT.amp[0], top + 10 * F], null); case 'openerOn': { const p = [s.opener.u, s.opener.v + 45 * F]; return m('swipe', p, to(p, [SPOT.amp[0], top + 45 * F])); } case 'snap': return m('swipe', [SPOT.amp[0], top + 42 * F], [0, 1]); case 'topBin': return s.opener.has ? m('swipe', [s.opener.u, s.opener.v + 40 * F], [0, -1]) : m('swipe', [s.top.u, s.top.v + 9 * F], to([s.top.u, s.top.v], SPOT.bin));
+    case 'toAmp': return m('swipe', on_(45), to([y.u, y.v], [SPOT.amp[0], SPOT.amp[1] + (OPEN + TIP()) * F])); case 'toVial': return m('swipe', on_(45), y.at === 'amp' ? [-1, 0] : to([z.u, z.v], [SPOT.vial[0], SPOT.vial[1] + (FACE + TIP()) * F]));
+    case 'draw': case 'drawUp': case 'topUp': case 'air': return m('swipe', thumb, [0, up]); case 'ampAir': case 'push': case 'airIn': case 'airBack': return m('swipe', thumb, [0, -up]);
+    case 'aside': return m('swipe', on_(45), [fresher() < y.spot ? -1 : 1, 0]); case 'lean': return m('turn', on_(82.2), [1, 0]); case 'pierce': return m('swipe', on_(60), [-Math.sin(a), -Math.cos(a)]); case 'out': return m('swipe', on_(50), [0, up]);
+    case 'dissolve': return m('hold', vial); case 'turn': return m('turn', vial, [1, 0]); case 'tap': case 'check': return m('tap', on_(56), null); case 'needleOff': return off('needle'); case 'toBin': return bin('needle'); case 'again': return m('tap', vial, null);
+  } return [];
+}
+
+// ---- the card beside each part ----
+const named = key => { const q = name(); return q.split('.')[0] === key ? q : key; }, SAY = { fcoverOff: 'coverOff', filterBin: 'toBin' }, A = (key, why, more = {}) => ({ key: named(key), label: W.do[SAY[key] || key], why, run: async () => { await act[key](more.with); changed(); }, ...more });
+const warn = (key, more = '') => bench.caution(key, W.caution[key].what, `${W.caution[key].why}${more}`, WHO[which()]);       // kept clear of the part the next step needs
+// In a run. brief: what stays of the words that would give a step away. refuse: the page did not do what the finger asked, and nothing else says so; it is no mistake, so it goes on no list
+const brief = t => !B.alone.on ? t : t === W.said.dissolving ? W.cut.dissolving : t === W.said.hole ? W.cut.hole : t === W.why.max ? W.cut.max : t, refuse = part => { if (B.alone.on) bench.note(W.why.stillIn, part, true); };
+let sync = () => {};
+function gauge() {       // the volume, with a slider
+  const box = el('div', null, { className: 'ml' }), n = el('b', READ.mL(s.ml)), r = el('input', null, { type: 'range', min: 0, max: MOST, step: .2, value: s.ml }); r.setAttribute('aria-label', READ.slider); r.dataset.key = 'range';
+  r.oninput = () => { const w = move(+r.value); if (w) bench.note(brief(w), 'plunger', true); else bench.clear(); }; r.onchange = calmly; sync = () => { n.textContent = READ.mL(s.ml); if (document.activeElement !== r || Math.abs(r.value - s.ml) > .15) r.value = s.ml; }; box.append(n, r); return [box];
+}
+function describe(id) {
+  if (B.apart) { const q = W.parts[id.slice(5)]; return q && { ...q, actions: [] }; } const q = W.parts[id]; if (!q) return null; const d = { ...q, ...B.alone.on && id in W.cut && { job: W.cut[id] }, actions: [] }, a = d.actions, add = (k, more) => a.push(A(k, can[k]?.(), more)), y = s.syr, V = s.vial, W0 = which();
+  if (id === 'cap') { if (s.cap.on) add('capOff'); } else if (id === 'wipe') add('wipe');
+  else if (id === 'needle' || id === 'filter') { const f = id === 'filter', c = f ? 'fcoverOff' : 'coverOff'; if (s.fit === id) { const z = zero() || y; if (!s.cv[id].on && y.at !== 'stopper') d.lens = { at: B.world(z.u, z.v - (f ? 17 : 14) * F * (upended() ? -1 : 1)), wide: 46 * F }; add(f ? 'filterOff' : 'needleOff'); if (s.cv[id].on) add(c); } else { if (!s.nd[id].used) add(f ? 'filterOn' : 'needleOn'); add(s.cv[id].on ? c : f ? 'filterBin' : 'toBin'); } }
+  else if (OF[id]) { const k = OF[id], n = s.nd[k]; s.cv[k].on ? add(id === 'cover' ? 'coverOff' : 'fcoverOff') : !n.used && !n.wet && n.at !== 'binned' && (s.fit !== k || y.at === 'home' && y.t < .5) && add('coverOn', { with: k }); }
+  else if (id === 'ampTop') { if (s.top.on) { if (!s.tapped) add('ampTap'); add('snap'); } else add('topBin'); } else if (id === 'opener') { if (s.opener.on) { add('snap'); add('openerOff'); } else if (s.opener.has) add('topBin'); else add('openerOn'); } else if (id === 'amp') { if (s.top.on) { if (!s.tapped) add('ampTap'); if (!s.opener.on) add('openerOn'); } else if (y.at !== 'amp') add('toAmp'); }
+  else if (id === 'barrel') {
+    d.lens = { at: B.world((zero() || y).u, (zero() || y).v + 12 * F * ((inside() ? V.t : y.t) > .5 ? -1 : 1), 0), wide: 62 * F };
+    if (y.at === 'stopper') { d.job = ''; a.push(A('pierce', null)); a.push(A(y.lean < 20 ? 'lean' : 'upright', null)); if (V.holes.length) a.push(A('aside', null)); } else if (y.at === 'home') { if (s.sol && s.liq > .05) { d.job = ''; if (s.bub > .02 && y.t > .5) add('tap'); add('check'); } else { add('toAmp'); } add('toVial'); } else if (y.at === 'amp') add('toVial'); else { if (s.bub > .02 && V.t > .5) { d.job = ''; add('tap'); } add('out'); }
+  } else if (id === 'plunger') { d.job = y.at === 'home' && !s.liq ? d.job : ''; d.extra = gauge(); const up = turned(); if (y.at !== 'stopper') { if (inside() && !up) { if (s.liq > .02) add('push'); else if (spare() > .05) add('airIn'); } else if (up) { if (spare() > .05) a.push(A(s.liq > .02 ? 'airBack' : 'airIn', null)); if (s.ml < EXAMPLE - .05) add('draw'); } else if (y.at === 'amp') { if (spare() > .05) add('ampAir'); else if (s.ml < EXAMPLE - .05) add('draw'); } else if (s.ml < EXAMPLE - .05 && !s.sol) add('air'); } }
+  else if (id === 'vial') { if (W0 === 'again' && !B.alone.on) add('again'); else { if (V.powder > 0) a.push({ key: named('dissolve'), label: W.do.dissolve, why: can.dissolve(), hold: k => dissolving(k) }); if (inside() && V.t < .5) add('turn'); if (V.holes.length && !inside() && !B.alone.on) add('again'); } }
+  else if (id === 'stopper' || id === 'seal') { if (!s.cap.on && id === 'stopper') add('wipe'); d.lens = { at: B.world(SPOT.vial[0], inside() && V.t > .5 ? joined() + (middle - 44) * F : SPOT.vial[1] + 44 * F), wide: 34 * F }; }
+  else if (id === 'bin') { if (s.nd.filter.at === 'table' && s.nd.filter.used) add('filterBin'); if (s.nd.needle.at === 'table' && s.nd.needle.used) add('toBin'); if (!s.top.on && !s.top.gone) add('topBin'); } return d;
+}
+const nodes = id => { const q = part[id.replace('part:', '')]; if (!q) return []; if (id === 'vial') return [q.frame.getObjectByName('glass')]; if (id === 'barrel' || id === 'part:barrel') return ['barrel_tube', 'thread'].map(n => q.frame.getObjectByName(n)); return [q.o]; }, ORDER = ['vial', 'cap', 'seal', 'stopper', 'wipe', 'amp', 'ampTop', 'opener', 'barrel', 'plunger', 'filter', 'fcover', 'needle', 'cover', 'bin'];
+const parts = () => ORDER.filter(k => B.apart || !(s.nd[k]?.gone || k === 'ampTop' && s.top.gone)).map(k => [B.apart ? `part:${k}` : k, W.parts[k].name]);
+function tapped({ id }) { if (B.apart) return `part:${id}`; if (id === 'ampTop' && s.top.on && !s.tapped) { B.attempt(null, act.ampTap); return null; } if (id === 'barrel' && upended() && s.bub > .02) { B.attempt(null, act.tap); return null; } return id; }
+
+// ---- fingers ----
+const near = (p, q, w) => Math.hypot(p[0] - q[0], p[1] - q[1]) < w, syrNodes = () => ['barrel', 'plunger', ...s.fit ? [s.fit, ...s.cv[s.fit].on ? [COVER[s.fit]] : []] : []].map(k => part[k].o), settled = () => { bench.refresh(); changed(); };
+function grab({ id }) {
+  const g = {}, y = s.syr, V = s.vial, X = (key, dir, f = 1) => ({ axis: [0, 1, 0], wrong() {}, set: k => { f(k); redraw(); }, end: k => k > .4 ? bench.run({ run: () => act[key](k) }) : (f(0), redraw()) }), freely = (it, k, ids, drop, more) => carry(it, foot[k](more), ids.map(q => part[q].o), drop || settled);
+  if (id === 'cap') g.free = (x, v) => { if (!s.cap.on) return freely(s.cap, 'cap', ['cap']); hold([part.cap.o]); return { move: (dx, dy) => { s.cap.lift = clamp(dy / F, 0, 14); redraw(); }, drop: () => { letGo(); if (s.cap.lift > 7) return B.attempt(null, act.capOff); s.cap.lift = 0; settled(); } }; };
+  else if (id === 'wipe') g.free = () => { s.wipe.busy = true; return freely(s.wipe, 'wipe', ['wipe'], () => { s.wipe.busy = false; if (near([s.wipe.u, s.wipe.v], [SPOT.vial[0], SPOT.vial[1] + 48 * F], 22 * F)) return B.attempt(can.wipe(), act.wipe, () => home(s.wipe, SPOT.wipe)); settled(); }); };
+  else if (id === 'ampTop' && s.top.on || id === 'opener' && s.opener.on) g.free = (x0, v0) => {       // up the screen is away from the student, down is towards; sideways, the opener comes off again
+    if (id === 'opener' && Math.abs(x0) > Math.abs(v0) * 1.4) { let far = 0; hold([part.opener.o]); return { move: x => { far = Math.abs(x); s.opener.up = clamp(far / F, 0, 12); redraw(); }, drop: () => { letGo(); if (far > table.px(24)) return B.attempt(null, act.openerOff); s.opener.up = 0; settled(); } }; }
+    let k = 0, far = 0; hold([part.ampTop.o, part.opener.o]); return { move: (x, v) => { far = Math.max(far, Math.hypot(x, v)); k = clamp(v / table.px(60), -1, 1); s.top.away = .3 * k; redraw(); }, drop: () => { letGo(); if (Math.abs(k) > .4) return B.attempt(null, () => act.snap(k)); s.top.away = 0; if (far > table.px(30)) refuse(id); settled(); } }; };
+  else if (id === 'ampTop' || id === 'opener') { const it = id === 'opener' || s.opener.has ? s.opener : s.top, big = it === s.opener; g.free = () => freely(it, big ? 'opener' : 'top', [...big ? ['opener'] : [], ...!big || s.opener.has ? ['ampTop'] : []], () => { const low = [it.u, it.v]; if (!s.top.on && !s.top.gone && (s.opener.has || !big) && Math.abs(low[0] - SPOT.bin[0]) < 20 * F && low[1] < SPOT.bin[1] + 34 * F) return B.attempt(null, act.topBin); if (big && near(low, [SPOT.amp[0], SPOT.amp[1] + 50 * F], 30 * F)) return B.attempt(can.openerOn(), act.openerOn, () => home(it, SPOT.opener)); settled(); }); }
+  else if (OF[id] && !s.cv[OF[id]].on) { const k = OF[id], c = s.cv[k], n = s.nd[k]; g.free = () => freely(c, 'cover', [id], () => { lay(1); const q = now.get(k); if (!n.used && !n.wet && n.at !== 'binned' && (s.fit !== k || y.at === 'home') && near([c.u, c.v], [q.u, q.v], 22 * F)) return B.attempt(null, () => act.coverOn(k)); if (n.at !== 'binned' && near([c.u, c.v], [q.u, q.v], 22 * F)) refuse(k); settled(); }, k); }
+  else if (OF[id] || s.nd[id]) {
+    const k = OF[id] || id, c = s.cv[k], fitted = s.fit === k;
+    if (OF[id]) { const q = { ...now.get(id) }; g.free = (x, v) => { if (!(v < 0 && Math.abs(v) > Math.abs(x))) return fitted ? moveSyringe() : needleMove(k); Object.assign(c, { on: false, u: q.u, v: q.v }); let far = 0, off = false; hold([part[id].o]); return { move: (dx, dy) => { far = Math.hypot(dx, dy); if (!off && far >= 8 * F) { off = true; B.sound('needleCap'); } c.u = q.u + dx; c.v = q.v + dy; redraw(); }, drop: () => { letGo(); if (far < 8 * F) c.on = true; home(c, SPOT[id]); settled(); } }; }; }       // not held to the table's edge, because the syringe stands close to it
+    else if (fitted) { if (y.at === 'home' || y.at === 'amp') g.turn = X(k === 'filter' ? 'filterOff' : 'needleOff', 1, q => { s.nd[k].k = q; }); g.free = () => moveSyringe(); } else g.free = () => needleMove(k);
+  } else if (id === 'plunger') { g.free = (x, v) => Math.abs(v) > Math.abs(x) || y.at !== 'home' ? movePlunger() : moveSyringe(); }
+  else if (id === 'barrel') g.free = moveSyringe;
+  else if (['vial', 'stopper', 'seal'].includes(id)) { if (inside() && V.t < .5) g.free = () => { const w = can.turn(); if (w && B.alone.on) return unready(w); if (w) { bench.note(w, 'vial'); return null; } let k = 0; hold([part.vial.o]); return { move: (x, v) => { k = clamp(Math.hypot(x, v) / table.px(100)); V.t = .3 * k; redraw(); }, drop: () => { letGo(); if (k > .3) return B.attempt(null, () => act.turn(.3 * k)); V.t = 0; settled(); } }; }; if (id === 'vial' && V.powder > 0 && V.liq > .02) g.hold = k => dissolving(k); if (!g.free && B.alone.on) g.free = () => unready(W.why.stillIn); }
+  return g;
+}
+// In a run, the vial dragged when it cannot turn over. Only a drag that would have turned it was a try: one that goes to and fro mixes it, and a small one is nothing
+function unready(why) { let far = 0, end = 0, back = false; hold([]); return { move: (x, v) => { end = Math.hypot(x, v); far = Math.max(far, end); }, turned: () => { back = true; }, drop: () => { letGo(); if (far > table.px(30)) bench.note(end > table.px(30) && !back ? why : W.why.stillIn, 'vial', true); settled(); } }; }
+// Is the finger that moved a part now on the sharps bin, and did it come from elsewhere?
+let came = [0, 0], went = [0, 0]; for (const [n, set] of [['pointerdown', q => { came = went = q; }], ['pointermove', q => { went = q; }]]) addEventListener(n, e => set([e.clientX, e.clientY]), true);
+const onBin = () => { const q = bench.screen('bin'), r = stage.canvas.getBoundingClientRect(), on = ([x, y]) => x - r.left > q.l && x - r.left < q.r && y - r.top > q.t && y - r.top < q.d; return !!q && on(went) && !on(came); };
+function needleMove(k) { const n = s.nd[k]; return carry(n, foot.needle(k), [k, ...s.cv[k].on ? [COVER[k]] : []].map(q => part[q].o), () => { if (!s.cv[k].on && Math.abs(n.u - SPOT.bin[0]) < 22 * F && n.v - HANG[k] * F < SPOT.bin[1] + 8 * F) return B.attempt(null, () => act.throw(k)); if (s.syr.at === 'home' && near([n.u, n.v], [s.syr.u, s.syr.v + MOUTH * F * sway()], 24 * F)) return B.attempt(can.screw(k), () => act.screw(k), () => home(n, SPOT[k])); if (s.cv[k].on && onBin()) refuse('bin'); settled(); }); }
+function movePlunger() {
+  const up = (inside() ? s.vial.t : s.syr.t) > .5 ? -1 : 1, a = s.ml, gap = up < 0 && inside() && spare() > .05 ? a - spare() : 0; let told = null; hold([part.plunger.o]);       // one push stops where the air ends, one pull at the example's line; the next can go past
+  return { move: (x, v) => { const w = move(clamp(a + up * v / F / ML, gap, a < EXAMPLE - .1 ? EXAMPLE : MOST + .3)); if (w && w !== told) bench.note(brief(told = w), 'plunger', true); }, drop: () => { letGo(); const r = Math.abs(s.ml - gap) < .5 && s.ml < a ? gap : s.ml > a ? Math.abs(s.ml - EXAMPLE) < .3 ? EXAMPLE : Math.ceil(s.ml * 5 - .01) / 5 : Math.floor(s.ml * 5 + .01) / 5; if (!told) move(Math.max(gap, r)); if (Math.abs(s.ml - a) > .1) s.mark = null; calmly(); } };
+}
+const loaded = () => s.liq > .3 && s.fit === 'needle';       // on its way to the vial: it passes the ampoule by
+function moveSyringe() {
+  const y = s.syr; if (y.at === 'home') return carry(y, foot.syr(), syrNodes(), () => { const tip = [y.u, y.v - TIP() * F * sway()], on_ = q => Math.abs(tip[0] - q[0]) < 15 * F && tip[1] > q[1] && tip[1] < q[1] + 75 * F; if (on_(SPOT.vial)) return B.attempt(can.toVial(), act.toVial, () => home(y, syrHome())); if (on_(SPOT.amp) && !loaded()) return B.attempt(can.toAmp(), act.toAmp, () => home(y, syrHome())); if (on_(SPOT.amp)) refuse('amp'); else if (onBin()) refuse('bin'); settled(); });
+  hold([...syrNodes(), ...['vial', 'stopper', 'seal'].map(k => part[k].o)]);
+  if (y.at === 'stopper') { const a = y.spot, old = pierced(a); let way = '', most = 0; return { move: (x, v) => { if (!way && Math.hypot(x, v) < table.px(16)) return; way ||= Math.abs(x) > Math.abs(v) * (v > 0 ? .35 : .8) && y.lean < 20 ? old ? 'side' : 'lean' : 'line'; if (way === 'side') y.spot = clamp(a + x / F, -3.6, 3.6); else if (way === 'lean') y.lean = LEAN * clamp((B.alone.on ? Math.abs(x) : x) / table.px(60)); else { const q = y.lean * Math.PI / 180, d = (-v * Math.cos(q) - x * Math.sin(q)) / F; y.pull = clamp(d * .15, -12, 1.6); y.go = d; most = Math.max(most, d); } redraw(); }, drop: () => { letGo(); if (way === 'side' && pierced(y.spot)) y.spot = place(y.spot) ?? y.spot; if (way === 'lean') return B.attempt(null, y.lean > 14 ? act.lean : act.upright); const d = y.go || 0; y.go = 0; y.pull = 0; if (d > 12) return B.attempt(null, act.pierce); if (d < -14) return B.attempt(null, async () => { await leave(); home(y, syrHome()); redraw(); await wait(T * 2); }); if (most > 12) refuse('stopper'); settled(); } }; }
+  const up = turned() ? -1 : 1; let side = 0; return { move: (x, v) => { y.pull = clamp(up * v / F, 0, 20); side = x; redraw(); }, drop: () => { letGo(); if (y.pull > 11) { if (inside()) return B.attempt(null, act.out); return B.attempt(null, async () => { await leave(); home(y, syrHome()); redraw(); await wait(T * 2); }); } y.pull = 0; if (y.at === 'amp' && Math.abs(side) > 22 * F) return B.attempt(can.toVial(), act.toVial); settled(); } };
+}
+const takes = id => id === 'wipe' ? ['stopper'] : id === 'opener' ? s.opener.has ? ['bin'] : s.top.on ? ['ampTop'] : [] : id === 'ampTop' ? s.top.on ? [] : ['bin'] : s.nd[id] ? [...s.syr.at === 'home' && !can.screw(id) ? [[s.syr.u, s.syr.v + (MOUTH - 5) * F]] : [], ...s.fit === id || s.cv[id].on ? [] : ['bin']] : (id === 'barrel' || id === 'plunger') && s.syr.at === 'home' ? [...can.toAmp() || loaded() ? [] : ['amp'], ...can.toVial() ? [] : ['vial']] : [];
+const cutOpen = () => { const l = []; for (const [k, names] of [['stopper'], ['seal'], ...s.cap.on ? [['cap']] : [], ['plunger', ['piston']], ['needle', ['hub']], ['filter', ['fhub']], ['opener'], ['barrel', ['thread']]]) part[k].o.traverse(m => { if (m.isMesh && !m.userData.ghost && (!names || names.includes(m.name))) l.push(m); }); return l; };
+
+// ---- labels ----
+function labels() {
+  const l = [], add = (id, text, u, v, side = [0, 1]) => l.push({ id, text, at: [u, v], side }), name = k => W.parts[k].name, y = s.syr, z = zero() || y, up = (inside() ? s.vial.t : y.t) > .5 ? -1 : 1;
+  if (B.apart) { const [u, v] = SPOT.vial, g = 11 * F, r = 12 * F; add('vial', name('vial'), u, v - F); add('stopper', name('stopper'), u + r, v + 45 * F + g, [1, 0]); add('seal', name('seal'), u + r, v + 45 * F + g * 2.2, [1, 0]); add('cap', name('cap'), u + r, v + 50 * F + g * 3.2, [1, 0]); add('amp', 'Ampoule', SPOT.amp[0], base - F); add('barrel', 'Barrel', SPOT.syr[0], base - F); add('filter', 'Filter', SPOT.filter[0], SPOT.filter[1] + F, [0, -1]); add('needle', 'Drawing-up', SPOT.needle[0], SPOT.needle[1] - 58.5 * F); add('opener', 'Opener', SPOT.opener[0], SPOT.opener[1] + 81 * F, [0, -1]); add('plunger', name('plunger'), SPOT.syr[0] - 10 * F, base + 170 * F, [-1, 0]); }
+  else { const steady = s.vial.t === 0 || s.vial.t === 1; turned() && steady ? add('vial', name('vial'), SPOT.vial[0] + 13 * F, table.side - 12 * F, [1, 0]) : steady && add('vial', name('vial'), SPOT.vial[0], base - F); add('amp', 'Ampoule', SPOT.amp[0], base - F); if (y.at === 'home') add('syr', 'Syringe', y.u, y.v + Math.min(...foot.syr().slice(2)) - F); if (s.nd.filter.at === 'table') add('filter', 'Filter', s.nd.filter.u, s.nd.filter.v + F, [0, -1]); if (s.nd.needle.at === 'table') add('needle', 'Drawing-up', s.nd.needle.u, s.nd.needle.v - 58.5 * F); if (!s.opener.on) add('opener', 'Opener', s.opener.u, s.opener.v + 81 * F, [0, -1]); if (y.at !== 'stopper' && steady && (s.ml > .05 || y.at !== 'home')) add('ml', READ.mL(s.ml), z.u + 9.5 * F, z.v + s.ml * ML * F * up, [1, 0]); }       // not on the slant: the plunger cannot move there, and the mark needs the room
+  add('bin', name('bin'), SPOT.bin[0], base - F); add('wipe', 'Wipe', B.apart ? SPOT.wipe[0] : s.wipe.u, (B.apart ? SPOT.wipe[1] : s.wipe.v) + 12.5 * F, [0, -1]); return l;
+}
+bench.onpick = id => { if (!id && s) { s.taps++; redraw(); } };       // a card closed without its step done: its Tap mark comes back
+// ---- "Try it without help": what counts, and why, is in the private device notes ----
+const round1 = n => +n.toFixed(1), amount = (n, w) => Math.abs(n - EXAMPLE) > .2 + 1e-6 && { what: w.what.replace('{n}', round1(n)), why: w.why };       // one short mark on the scale either way counts as right
+const out_ = k => s.nd[k].at !== 'binned' && (s.nd[k].used || s.nd[k].wet || s.nd[k].stuck), air_ = () => s.bub + spare() > .1;
+// The bench just before each step, for "Show me this step"
+const ready = () => { s.cap.on = false; s.wiped = s.tapped = true; }, snapped = () => { ready(); s.top.on = false; s.glass.amp = true; }, cleared = () => { snapped(); s.top.gone = true; s.top.s = 0; }, filterOn_ = () => { cleared(); s.fit = 'filter'; s.nd.filter.at = 'syringe'; s.cv.filter.on = false; }, drawn = () => { filterOn_(); Object.assign(s.nd.filter, { used: true, wet: true }); s.glass.filter = true; s.amp = FULL - EXAMPLE; s.ml = s.liq = s.dil = EXAMPLE; };
+const atVial = () => { drawn(); Object.assign(s.nd.filter, { at: 'binned', gone: true }); s.fit = 'needle'; s.nd.needle.at = 'syringe'; s.cv.needle.on = false; s.syr.at = 'stopper'; }, added = () => { atVial(); s.syr.at = 'vial'; s.nd.needle.stuck = true; s.liq = s.dil = 0; s.added = EXAMPLE; Object.assign(s.vial, { liq: EXAMPLE, wet: true, holes: [0] }); }, over = () => { added(); s.vial.powder = 0; s.vial.t = 1; }, aired = () => { over(); s.ml = 0; s.vial.air = EXAMPLE; }, filled = () => { aired(); s.sol = true; s.ml = EXAMPLE; s.bub = BUBBLE; s.due = 0; s.liq = EXAMPLE - BUBBLE; s.vial.liq = BUBBLE; s.vial.air = 0; }, taken = () => { filled(); s.bub = s.vial.liq = 0; s.liq = EXAMPLE; s.syr.at = 'home'; s.syr.t = 1; s.vial.t = 0; s.nd.needle.used = true; };
+const SAY_ = W.steps, step_ = (id, tour, before, missed, more) => ({ id, tour, do: SAY_[tour[0]].do, why: SAY_[tour[0]].why, missed, before: () => { before(); for (const q of loose()) home(q.it, q.home); now.clear(); }, ...more }), STEPS = [
+  step_('wipe', ['wipe'], () => { s.cap.on = false; }, () => !s.wiped),
+  step_('snap', ['openerOn', 'snap'], ready, () => s.top.on),
+  step_('filter', ['filterOn'], cleared, () => !s.hadFilter),
+  step_('change', ['filterOff', 'needleOn'], drawn, () => !s.changed),
+  step_('diluent', ['draw', 'ampAir', 'push'], () => { filterOn_(); s.syr.at = 'amp'; Object.assign(s.nd.filter, { used: true, wet: true }); }, () => s.added < .05 || amount(s.added, W.run.added), { why: W.run.diluent }),
+  step_('slant', ['lean', 'pierce', 'aside'], atVial, () => !s.vial.holes.length),
+  step_('dissolve', ['dissolve'], added, () => s.vial.powder > .02),
+  step_('drawUp', ['drawUp', 'turn', 'topUp'], aired, () => !s.sol || s.liq < .05 || amount(s.liq, W.run.drew)),
+  step_('bubbles', ['tap', 'airBack'], filled, () => inside() && s.sol && s.liq > .2 && air_(), { do: `${SAY_.tap.do} ${SAY_.airBack.do}`, why: SAY_.airBack.why }),
+  step_('bin', ['topBin', 'filterBin', 'needleOff', 'toBin'], () => { snapped(); s.opener.has = true; s.top.drop = 0; }, () => !s.top.on && !s.top.gone || out_('filter') || out_('needle'), { do: W.run.bin, why: SAY_.toBin.why }),
+  step_('airIn', ['airIn', 'air'], over, () => s.noAir, { advice: true }),
+  step_('check', ['check'], taken, () => s.sol && s.liq > .05 && !s.checked, { advice: true })
+];
+// For the tests: a button on a part's card, with the card open as a student has it; the slider on the plunger's card; and a real finger (B.finger in learning.js), which comes down at a place on the table and goes on to others
+const tap = (id, key) => async () => { const k = typeof id === 'function' ? id() : id; bench.pick(k); const a = describe(k)?.actions.find(q => q.key.split('.')[0] === key); if (!a) throw new Error(`the card of ${k} has no ${key}`); await bench.run(a, false, k); if (bench.picked && bench.picked !== k) throw new Error(`${key}: the card of ${bench.picked} opened by itself`); bench.pick(null); };
+const slide = to => async () => { bench.pick('plunger'); const q = bench.bubble.querySelector('input'); q.value = to; q.oninput(); await q.onchange(); }, pause = ms => new Promise(q => setTimeout(q, ms)), noted = (want, words) => async () => { const n = bench.notes.querySelector('.plain')?.textContent || ''; if (!!n !== want || words && n !== words) throw new Error(`the note says "${n}"`); };
+const hand = (id, from, way, more) => () => { let o; return B.finger(typeof id === 'function' ? id() : id, () => B.px(o = from()), () => way(o).map(go => typeof go === 'number' ? async () => { await pause(go); } : at => B.px(go).map((p, i) => p - at[i])), { steps: 12, soon: true, ...more }); }, by = (...all) => ([u, v]) => all.map(q => typeof q === 'number' ? q : [u + q[0] * F, v + q[1] * F]);
+const along = x => { const q = zero() || s.syr, a = s.syr.at === 'stopper' ? s.syr.lean * Math.PI / 180 : 0; return [q.u + x * F * Math.sin(a), q.v + x * F * Math.cos(a) * (upended() ? -1 : 1)]; }, neck_ = () => [SPOT.amp[0], SPOT.amp[1] + OPEN * F], glassOf = () => [SPOT.vial[0], turned() ? joined() + (middle - 17) * F : SPOT.vial[1] + 17 * F], tipTo = q => o => [[o[0], o[1] + 20 * F], [q()[0] + o[0] - s.syr.u, q()[1] + (45 + TIP()) * F + o[1] - s.syr.v]], hub_ = k => () => [s.nd[k].u, s.nd[k].v - 5 * F], onSyr = o => [[s.syr.u, s.syr.v + (MOUTH - 12) * F * sway()]], toBin_ = o => [[SPOT.bin[0], SPOT.bin[1] + 10 * F]], cover_ = k => () => { const q = s.fit === k ? along(MOUTH - HANG[k] + 25) : [s.nd[k].u, s.nd[k].v - (HANG[k] - 25) * F]; return q; };
+const pullTo = to => hand('plunger', () => along(THUMB + s.ml * ML), o => [[o[0], o[1] + (to() - s.ml) * ML * F * (upended() ? -1 : 1)]]), turnOff = k => hand(k, () => along(MOUTH - 7.5), o => [[o[0] + table.px(90), o[1]]]);
+
+if (location.hash === '#test') window.__vial = { get s() { return s; }, which, act, move, SPOT, get F() { return F; } };
+B.start({ spots, reset: () => { s = fresh(); }, lay, pieces, nodes, parts, describe, labels, loose, grab, tapped, marks, takes, next: nextStep, inside: { cut: cutOpen }, stop: () => dissolving(false), moved: () => {}, ground: () => [], begin: () => { if (which() === 'again') { s = fresh(); for (const q of loose()) home(q.it, q.home); } }, hint: () => [0, base + 188 * F],
+  alone: {
+    task: W.run.task, given: () => s.sol && s.liq > .05 && !inside(), shows: t => [W.said.airReturns, W.said.dissolved, W.said.clear, W.cut.dissolving, W.cut.hole, W.cut.max].includes(t), steps: STEPS,
+    slips: { noWipe: 'wipe', bare: 'snap', towards: 'snap', noFilter: 'filter', filterLeft: 'change', straight: 'slant', same: 'slant', bubbles: 'bubbles' }, tries: { [no.needDissolve]: { step: 'dissolve', what: W.run.tooSoon } },
+    act: {
+      capOff: tap('cap', 'capOff'), wipe: tap('wipe', 'wipe'), ampTap: tap('amp', 'ampTap'), openerOn: tap('opener', 'openerOn'), snap: tap('ampTop', 'snap'), topBin: tap('bin', 'topBin'), filterOn: tap('filter', 'filterOn'), fcoverOff: tap('filter', 'fcoverOff'), toAmp: tap('barrel', 'toAmp'), draw: tap('plunger', 'draw'), filterOff: tap('filter', 'filterOff'), filterBin: tap('bin', 'filterBin'), needleOn: tap('needle', 'needleOn'), coverOff: tap('needle', 'coverOff'),
+      toVial: tap('barrel', 'toVial'), aside: tap('barrel', 'aside'), lean: tap('barrel', 'lean'), pierce: tap('barrel', 'pierce'), push: tap('plunger', 'push'), dissolve: () => bench.run({ run: act.dissolve }), turn: tap('vial', 'turn'), airIn: tap('plunger', 'airIn'), drawUp: tap('plunger', 'draw'), tap: tap('barrel', 'tap'), airBack: tap('plunger', 'airBack'), topUp: tap('plunger', 'draw'), out: tap('barrel', 'out'), check: tap('barrel', 'check'), needleOff: tap('needle', 'needleOff'), toBin: tap('bin', 'toBin'), air: tap('plunger', 'air'),
+      ...Object.fromEntries(Object.entries({ pull5: 5, pull42: 4.2, pull34: 3.4, pull3: 3, pull38: 3.8, pull6: 6, push2: 2 }).map(([k, to]) => [k, slide(to)])), pull7: pullTo(() => 7), help: () => B.alone.stuck(), refused: noted(true), silent: noted(false), noYellow: async () => { const n = bench.notes.querySelector('.caution'); if (n) throw new Error(`a caution shows in the run: ${n.textContent}`); }, mostSaid: noted(true, W.cut.max), bitsSaid: async () => { if (!bench.notes.querySelector('[data-key="bits"]')) throw new Error('nothing says that there are bits of rubber'); }, finishTidy: async () => { for (const e of [B.alone.done, document.querySelector('#tidy'), B.alone.done]) e.click(); while (B.alone.ending) await new Promise(requestAnimationFrame); },
+      capHand: hand('cap', () => [SPOT.vial[0], SPOT.vial[1] + 49.7 * F], by([0, 12])), wipeHand: hand('wipe', () => [s.wipe.u, s.wipe.v], () => [[SPOT.vial[0], SPOT.vial[1] + 48 * F]]), ampTapHand: hand('ampTop', () => [neck_()[0], neck_()[1] + 10 * F], () => []), openerHand: hand('opener', () => [s.opener.u, s.opener.v + 45 * F], () => [[neck_()[0], neck_()[1] + 50 * F]]), snapHand: hand('opener', () => [neck_()[0], neck_()[1] + 42 * F], o => [[o[0], o[1] + table.px(60)]]), snapDown: hand('opener', () => [neck_()[0], neck_()[1] + 42 * F], o => [[o[0], o[1] - table.px(60)]]), snapBareDown: hand('ampTop', () => [neck_()[0], neck_()[1] + 14 * F], o => [[o[0], o[1] - table.px(50)]]), topSideways: hand('ampTop', () => [neck_()[0], neck_()[1] + 14 * F], o => [[o[0] + table.px(50), o[1]]]), topHand: hand('opener', () => [s.opener.u, s.opener.v + 40 * F], () => [[SPOT.bin[0], SPOT.bin[1] + 50 * F]]),
+      filterHand: hand('filter', hub_('filter'), onSyr), needleHand: hand('needle', hub_('needle'), onSyr), fcoverHand: hand('fcover', cover_('filter'), by([0, -14])), coverHand: hand('cover', cover_('needle'), by([0, -14])), filterTurn: turnOff('filter'), needleTurn: turnOff('needle'), filterToBin: hand('filter', hub_('filter'), toBin_), needleToBin: hand('needle', hub_('needle'), toBin_), syrToAmp: hand('barrel', () => along(45), tipTo(() => SPOT.amp)), syrToVial: hand('barrel', () => along(45), tipTo(() => SPOT.vial)),
+      pullHand: pullTo(() => MOST), pushHand: pullTo(() => 0), leanHand: hand('barrel', () => along(45), o => [[o[0] + table.px(70), o[1]]]), leanLeft: hand('barrel', () => along(45), o => [[o[0] - table.px(70), o[1]]]), pierceHand: hand('barrel', () => along(45), by([-14, -17])), jab: hand('barrel', () => along(45), by([-14, -17], [0, 0])), outHand: hand('barrel', () => along(45), o => [[o[0], o[1] + 18 * F * (upended() ? -1 : 1)]]), tapHand: hand('barrel', () => along(20), () => []),
+      holdVial: hand('vial', glassOf, () => [], { rest: 3400 }), holdDrift: hand('vial', glassOf, o => [[o[0] + table.px(14), o[1]], [o[0], o[1]]], { rest: 600 }), turnHand: hand('vial', glassOf, o => [[o[0] + table.px(80), o[1]]]), swirl: hand('vial', glassOf, o => [1, -1, 1, -1, 1].map(k => [o[0] + k * table.px(45), o[1]])), dragVial: hand('vial', glassOf, o => [[o[0] + table.px(60), o[1]]]), syrOnBin: hand('barrel', () => along(45), () => [[SPOT.bin[0], SPOT.bin[1]]]), coveredOnBin: hand('needle', hub_('needle'), toBin_), coverOnUsed: hand('cover', () => [s.cv.needle.u, s.cv.needle.v - 25 * F], () => [[s.nd.needle.u, s.nd.needle.v - 25 * F]]), almost: () => { s.vial.powder = .015; changed(); }, syrAbout: hand('barrel', () => along(45), by([10, 8], [-8, 12], [3, 0]))
+    }
+  },
+  leads: true, keep: id => ['vial', 'amp', 'plunger', s.fit || 'needle'].filter(k => k !== id),
+  colours: [{ name: READ.cap, value: '#3f7f8c', paint: [paint.cap] }] });
+</script>
+</html>

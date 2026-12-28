@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en-NZ">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood glucose meter kit, 3D</title>
+<style>
+  html,body{ margin:0; height:100%; background:#e9e5de } .poster{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+</style>
+<img class="poster" src="poster.webp" alt="A dark meter, a white and grey lancing device, three lancets, a strip container, a grey fingertip, a yellow sharps bin and a grey rubbish bin on a table.">
+<script type="importmap">{"imports":{"three":"../three/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { loadModel } from '../device-model.js';
+import { openBench, el, lies, play, wait, clamp } from '../learning.js';
+
+// Every word a student reads. The source behind each one is in the private device notes.
+const W = {
+  "heading": "How a blood glucose meter works",
+  "groups": {"meter": "Meter", "lancer": "Lancing device", "lancet": "Lancets", "vial": "Test strips", "finger": "Fingertip", "bin": "Sharps bin", "waste": "Rubbish bin"},
+  "do": {"tipOff": "Unscrew the tip", "tipOn": "Put the tip on", "load": "Put a lancet in", "diskOff": "Twist the disk off", "shallower": "Make it shallower", "deeper": "Make it deeper", "cock": "Pull the sliding barrel", "toFinger": "Hold against the finger", "release": "Press the release button", "lift": "Take the device away", "ejectLancet": "Push the lancet out", "stripOut": "Take a strip out", "stripIn": "Push the strip in", "toDrop": "Touch strip to drop", "down": "Put the meter down", "ejectStrip": "Eject the used strip", "wash": "Wash and dry", "binDisk": "Put it in the rubbish bin"},
+  "said": {"loaded": "Click. The window is red, so the lancing device is loaded.", "lancetIn": "The lancet is in the holder.", "diskOff": "The disk is off. It is not needed again.", "depthSet": "The depth is set to {n}.", "pricked": "The finger is pricked. Now take the device away.", "dropComing": "Wait for the drop to form.", "dropReady": "The drop has formed.", "stripIn": "Beep. The strip is in and the drop symbol shows.", "filled": "Beep. The strip has enough blood.", "result": "The meter shows {n} mmol/L. This is an example reading, not advice.", "off": "The strip is in the rubbish. The meter switches off after 3 seconds.", "lancetGone": "The used lancet is in the sharps bin.", "diskGone": "The disk is in the rubbish bin.", "stripGone": "The used strip is in the rubbish bin.", "tidied": "Everything is back in its place.", "washed": "The hands and finger are clean and dry.", "lancetGoneNew": "The lancet is in the sharps bin. It had not pricked a finger.", "stripGoneNew": "The strip is in the rubbish bin. It had no blood on it."},
+  "reading": "Example only, not advice",
+  "why": {"tipFirst": "The tip covers the holder. Unscrew it first.", "diskFirst": "The disk is in the way. Twist it off before the tip goes on.", "noLancet": "There is no lancet in the holder yet.", "hasLancet": "There is already a lancet in the holder.", "tipOnFirst": "Put the tip on before you go to the finger.", "notCocked": "Nothing happens. Pull the sliding barrel first.", "alreadyCocked": "The lancing device is already loaded. The window is red.", "needPrick": "There is no drop on the finger yet.", "needStrip": "There is no strip in the meter yet.", "hasStrip": "There is already a strip in the meter.", "stripFull": "This strip already has blood on it. Take out a new one.", "diskOnUsed": "Do not put the disk back on a used lancet. It goes straight into the sharps bin.", "diskDone": "The disk is not needed again. It can go in the rubbish bin.", "stripFromVial": "Take a strip out of the container first.", "dropThere": "There is already a drop on the finger. Touch the strip to it.", "wrongBinLancet": "This is the rubbish bin. Lancets must go in the sharps bin.", "wrongBinStrip": "This is the sharps bin. Test strips can go in the general rubbish.", "newLancet": "This lancet has not been used. Put it in the lancing device.", "newStrip": "This strip has not been used. Put it in the meter.", "wrongBinDisk": "This is the sharps bin. The disk can go in the rubbish bin.", "keepTip": "The tip goes back on the lancing device.", "keepVial": "This container still holds test strips."},
+  "hint": {"wash": "Wash hands and the place to be pricked with soap and warm water. Rinse and dry thoroughly.", "site": "Choose a different place each time you test. Repeated pricks in one place may cause pain or hard skin."},
+  "alt": "A dark meter, a white and grey lancing device, three lancets, a strip container, a grey fingertip, a yellow sharps bin and a grey rubbish bin on a table.",
+  "phases": ["wash hands", "load the lancet", "set depth and load device", "put a strip in", "get a drop", "read the number", "put used things away"],
+  "finished": "That was the last step. Test again if you like, and choose a different place on the finger each time.",
+  "hints": ["Drag things to use them, such as a lancet to the holder or the meter to the finger.", "Drag up or down on the clear nose to change the depth.", "Drag the sliding barrel back to load the lancing device.", "Choose a different place each time. Repeated pricks in one place may cause pain or hard skin."],
+  "about": ["The numbers are examples, not targets."],
+  "caution": {"reuse": ["This lancet has already been used.", "Lancets are for single use only, to avoid infection."]},
+  "colour": "Meter colour",
+  "depthNow": "Depth: {n}",
+  "steps": {
+    "wash": {"do": "Wash hands and the finger with soap and warm water.", "why": "Rinse and dry thoroughly. Test strips are handled only with clean, dry hands."},
+    "tipOff": {"do": "Unscrew the tip and take it off.", "why": "The lancet holder is under the tip."},
+    "load": {"do": "Push a new lancet firmly into the holder.", "why": "Always use a new sterile lancet."},
+    "diskOff": {"do": "Hold the lancet and gently twist off the protective disk.", "why": "The disk covers the needle. It does not go back on after use."},
+    "tipOn": {"do": "Put the tip back on.", "why": "Line it up with the window and the release button."},
+    "depth": {"do": "Turn the end of the tip to choose a depth.", "why": "1 is the shallowest and 7 the deepest. The depth needed differs between people and places."},
+    "cock": {"do": "Pull the sliding barrel until it clicks.", "why": "The window turns red when the lancing device is loaded."},
+    "stripOut": {"do": "Take a test strip out of the container.", "why": "Close the container tightly and use the strip straight away."},
+    "stripIn": {"do": "Push the strip gently into the meter until it beeps.", "why": "The contact bars face up. Be careful not to bend the strip."},
+    "toFinger": {"do": "Hold the lancing device against the side of the fingertip.", "why": "The middle and ring fingers are the best places to prick."},
+    "release": {"do": "Press the release button.", "why": ""},
+    "lift": {"do": "Take the lancing device away from the finger.", "why": "Wait a few seconds for a drop of blood to form."},
+    "toDrop": {"do": "Hold the strip upright to the drop until the meter beeps.", "why": "The blood goes in at the narrow end of the strip."},
+    "count": {"do": "Wait while the meter counts down from 5 to 1.", "why": "The result then appears and is stored in the meter's memory."},
+    "down": {"do": "Put the meter back on the table.", "why": ""},
+    "ejectStrip": {"do": "Slide the ejector to push the used strip out.", "why": "Test strips can go in the general rubbish."},
+    "tipOffUsed": {"do": "Unscrew the tip again.", "why": ""},
+    "ejectLancet": {"do": "Push the lancet ejector forward with the thumb.", "why": "The used lancet drops straight into the sharps bin. Do not put the disk back on."},
+  },
+  "parts": {
+    "meter": {"name": "Meter", "job": "Measures the amount of glucose in the blood sample."},
+    "display": {"name": "Display", "job": "Shows results and messages."},
+    "arrows": {"name": "Left and right buttons", "job": "Turn the meter on, and select or change information."},
+    "skey": {"name": "S button", "job": "Turns the meter on or off, and confirms menu choices."},
+    "port": {"name": "Test strip port", "job": "The test strip goes in here."},
+    "dataport": {"name": "Data port", "job": "Sends data from the meter to a computer through a cable."},
+    "stripEject": {"name": "Test strip ejector", "job": "Slides down to push out the used strip."},
+    "battery": {"name": "Battery cover", "job": "Covers the two batteries that power the meter."},
+    "lancer": {"name": "Lancing device", "job": "Used with a lancet to collect a blood sample."},
+    "tip": {"name": "Adjustable tip", "job": "Turns to set the puncture depth, from 1 (shallow) to 7 (deeper)."},
+    "holder": {"name": "Lancet holder", "job": "Holds the lancet inside the lancing device."},
+    "window": {"name": "Load confirmation window", "job": "Turns red when the lancing device is loaded."},
+    "release": {"name": "Release button", "job": "Press it to puncture the finger."},
+    "barrel": {"name": "Sliding barrel", "job": "Pull it until it clicks to load the lancing device."},
+    "lancetEject": {"name": "Lancet ejector", "job": "Push it forward with the thumb to remove the used lancet."},
+    "lancet": {"name": "New lancet", "job": "Punctures the skin once to draw a blood sample."},
+    "lancetUsed": {"name": "Used lancet", "job": "Goes straight into the sharps bin. Its disk does not go back on."},
+    "disk": {"name": "Protective disk", "job": "Covers the needle of a new lancet. It does not go back on a used one."},
+    "strip": {"name": "Test strip", "job": "Draws in the blood sample at its narrow edge."},
+    "stripUsed": {"name": "Used test strip", "job": "Can go in the general rubbish after the test."},
+    "vial": {"name": "Test strip container", "job": "Stores the test strips, and is closed tightly after each use."},
+    "finger": {"name": "Fingertip", "job": "The lancing device is held against the side of the fingertip."},
+    "waste": {"name": "Rubbish bin", "job": "Takes used test strips, which can go in the general rubbish."},
+    "bin": {"name": "Sharps bin", "job": "Takes used lancets, which must go in a sharps bin."},
+    "tipLoose": {"name": "Adjustable tip", "job": "Goes back on the lancing device once the lancet is in."},
+  },
+  "run": {
+    "task": "Measure the blood glucose.",
+    "why": {"wash": "Food on the skin, such as fruit juice, can make the reading too high.", "load": "Always use a new sterile lancet, to avoid infection.", "toDrop": "The meter measures the glucose in the blood on the strip."},
+    "tried": {"noLancet": "You tried to use the lancing device with no lancet in it.", "diskOnUsed": "You tried to put the disk back on the used lancet.", "wrongBinLancet": "You tried to put the lancet in the rubbish bin."},
+    "notYet": "That can't be done yet."
+  },
+  "cut": {
+    "said": {"pricked": "The finger is pricked.", "diskOff": "The disk is off."},
+    "jobs": {"disk": "Covers the needle of a new lancet.", "lancetUsed": "", "tipLoose": "", "lancetEject": "", "bin": ""}
+  }
+};       // run and cut: for "Try it without help". Approved wording: do not change it here alone
+
+// The same numbers as SPEC in build.py. u runs to the right, v away from you and z up from the table, in millimetres; the table lies at z = FLOOR.
+const NOSE = 35.3, LANCET = -28, REACH = 6.3, STEP = .3, TURN = Math.PI / 5, DISK = -5, STRIP = [0, -37, 9.15], TIP_END = -72, SIDE = [8, 0, 7.4], FLOOR = -10, DOCK = 34;
+const HIGH = 72, OVER_BIN = { z: 90, ry: -65 * Math.PI / 180 }, OVER_WASTE = { z: 104, rx: 65 * Math.PI / 180 };       // a thing carried over the bins; how each is held over its bin
+const READINGS = ['5.9', '5.7', '7.8', '5.6'];       // example results the maker's manual prints, pages 37, 38 and 48
+const T = 280, sleep = ms => new Promise(r => setTimeout(r, ms)), fill = (t, n) => t.replace('{n}', n);
+const LINKS = [{ name: 'Healthify: blood glucose test meters', url: 'https://healthify.nz/health-a-z/b/blood-glucose-test-meters' }, { name: 'Diabetes New Zealand: testing with type 1 diabetes', url: 'https://www.diabetes.org.nz/type-1-diabetes-blood-glucose' }, { name: 'Diabetes New Zealand: testing with type 2 diabetes', url: 'https://www.diabetes.org.nz/type-2-diabetes-blood-glucose' }];       // for patients, under the i button
+const B = openBench({ heading: W.heading, alt: W.alt, phases: W.phases, hints: W.hints, about: W.about, links: LINKS, finished: W.finished, least: { long: 214, wide: 138 }, turns: false, floor: FLOOR }), { stage, table, bench, rig, put, redraw, changed, settle, home, carry, attempt } = B;
+
+// ---- the model ----
+const model = await loadModel('glucose-meter'), node = n => model.getObjectByName(n);
+model.traverse(o => { if (!o.isMesh) return; const m = o.material.name; o.castShadow = m !== 'nose'; o.receiveShadow = !['glass', 'picture', 'nose'].includes(m); if (m === 'nose') Object.assign(o.material, { transparent: true, opacity: .32, depthWrite: false }); });
+const unit = (...parts) => { const g = new THREE.Group(), up = new THREE.Group(); up.rotation.x = Math.PI / 2; for (const p of parts) { p.position.set(0, 0, 0); up.add(p); } g.add(up); return g; };       // its own axes are then the ones in build.py
+const thing = (id, ...units) => { const g = new THREE.Group(); g.userData.id = id; g.add(...units); rig.add(g); return g; }, own = (g, n) => { const m = g.getObjectByName(n); m.material = m.material.clone(); return m; };
+const raw = Object.fromEntries(['meter', 'lancer', 'lancet', 'strip', 'vial', 'finger', 'bin', 'waste', 'drop'].map(n => [n, node(n)])), rawTip = raw.lancer.getObjectByName('tip'), rawDisk = raw.lancet.getObjectByName('disk'); rawTip.removeFromParent(); rawDisk.removeFromParent();
+const O = {}, I = {}, copy = n => n.clone(true);
+I.body = unit(copy(raw.lancer)); I.tip = unit(copy(rawTip)); I.lancet = unit(copy(raw.lancet)); I.diskOn = unit(copy(rawDisk)); I.lancet.add(I.diskOn); I.spin = new THREE.Group(); I.spin.add(I.body, I.tip, I.lancet); O.lancer = thing('lancer', I.spin);
+I.meter = unit(copy(raw.meter)); I.strip = unit(copy(raw.strip)); O.meter = thing('meter', I.meter, I.strip); O.strip = thing('strip', unit(copy(raw.strip))); O.tip = thing('tip', unit(copy(rawTip))); O.disk = thing('disk', unit(copy(rawDisk)));
+for (const k of [0, 1, 2]) { const d = unit(copy(rawDisk)); d.position.x = DISK; O['lancet' + k] = thing('lancet' + k, unit(copy(raw.lancet)), d); }
+O.vial = thing('vial', unit(raw.vial)); O.bin = thing('bin', unit(raw.bin)); O.waste = thing('waste', unit(raw.waste)); I.drop = unit(raw.drop); I.drop.position.set(...SIDE); I.finger = unit(raw.finger); I.finger.rotation.x = -Math.PI / 2; O.finger = thing('finger', I.finger, I.drop);       // it lies nail up, so its side is what faces the lancing device, and SIDE is the spot that is pricked
+I.foam = new THREE.Group(); { const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .3 }); for (let k = 0; k < 16; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(2 + k % 4 * .7, 14, 10), m); b.position.set(-22 + k * 2.9, (k * 7 % 11 - 5) * 1.2, 7.4 + k % 3); I.foam.add(b); } } O.finger.add(I.foam);
+const window_ = own(I.body, 'load_window'), needle = own(I.lancet, 'needle'), blood = own(I.strip, 'strip_window'), edge = own(I.strip, 'strip_edge'), RED = new THREE.Color('#9c1218'), PAPER = blood.material.color.clone(), STEEL = needle.material.color.clone(), DARK = window_.material.color.clone();
+const G = { barrel: I.body.getObjectByName('barrel'), holder: I.body.getObjectByName('holder'), release: I.body.getObjectByName('release'), ejector: I.body.getObjectByName('lancet_ejector'), slider: I.meter.getObjectByName('strip_ejector'), vial: O.vial.getObjectByName('vial_lid'), bin: O.bin.getObjectByName('bin_lid'), noses: [I.tip, O.tip].map(g => g.getObjectByName('nose')) };
+// taken apart: a second, untouched set
+const A = { tip: thing('tip', unit(copy(rawTip))), disk: thing('disk', unit(copy(rawDisk))), lancet: thing('lancet', unit(copy(raw.lancet))), body: thing('lancer', unit(copy(raw.lancer))), front: thing('meter', unit(copy(raw.meter))), back: thing('meter', unit(copy(raw.meter))) };
+const slot = new THREE.Mesh(new THREE.BoxGeometry(9, 3, 4), new THREE.MeshStandardMaterial({ color: '#0c0d0f' })); slot.name = 'data_port'; slot.position.set(0, 49.6, 8.5); slot.userData.ghost = true; A.front.add(slot);       // inside the socket: what the ring goes round
+const paint = []; rig.traverse(o => { if (o.isMesh && o.material.name === 'case' && !paint.includes(o.material)) paint.push(o.material); });
+
+// The meter's display, drawn as the manual draws it (pages 16, 34 to 37).
+const face = el('canvas', null, { width: 385, height: 500 }), pen = face.getContext('2d'), faceMap = new THREE.CanvasTexture(face); Object.assign(faceMap, { colorSpace: THREE.SRGBColorSpace, flipY: false, anisotropy: 8 }); I.meter.getObjectByName('screen').material = new THREE.MeshBasicMaterial({ map: faceMap, toneMapped: false });
+const SEGS = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abcf', 8: 'abcdefg', 9: 'abfgcd' };
+function digit(ch, x, y, w, h) {
+  const t = w * .2, g = 3, bar = (cx, cy, l, up) => { const a = l / 2 - g, b = t / 2, p = up ? [[0, -a], [b, -a + b], [b, a - b], [0, a], [-b, a - b], [-b, -a + b]] : [[-a, 0], [-a + b, -b], [a - b, -b], [a, 0], [a - b, b], [-a + b, b]]; pen.beginPath(); for (const [i, j] of p) { const Y = cy + j; pen.lineTo(cx + i - (Y - y - h / 2) * .06, Y); } pen.fill(); };
+  const L = x + t / 2, R = x + w - t / 2, U = y + t / 2, M = y + h / 2, D = y + h - t / 2, at = { a: [(L + R) / 2, U, R - L], g: [(L + R) / 2, M, R - L], d: [(L + R) / 2, D, R - L], f: [L, (U + M) / 2, M - U, 1], b: [R, (U + M) / 2, M - U, 1], e: [L, (M + D) / 2, D - M, 1], c: [R, (M + D) / 2, D - M, 1] }; for (const q of SEGS[ch]) bar(...at[q]);
+}
+let lit = false; function show(what, n) {       // off | wait: the drop and strip symbol | fill: segments going round | count | result
+  pen.fillStyle = '#15181d'; pen.fillRect(0, 0, 385, 500); pen.fillStyle = '#c3cad6'; faceMap.needsUpdate = true; redraw(); lit = what !== 'off'; if (!lit) return;
+  if (what === 'wait') { pen.beginPath(); pen.moveTo(98, 330); pen.bezierCurveTo(98, 350, 128, 362, 122, 388); pen.arc(102, 388, 20, 0, Math.PI); pen.bezierCurveTo(76, 366, 96, 350, 98, 330); pen.fill(); pen.beginPath(); for (const p of [[146, 388], [176, 358], [330, 358], [330, 418], [176, 418]]) pen.lineTo(...p); pen.fill(); pen.fillStyle = '#15181d'; pen.fillRect(182, 380, 15, 15); }
+  if (what === 'fill') [[100, 90, 82, 20], [203, 90, 82, 20], [275, 118, 20, 70], [275, 212, 20, 70], [203, 290, 82, 20], [100, 290, 82, 20], [90, 212, 20, 70], [90, 118, 20, 70]].forEach((b, i) => { if ((i - n + 80) % 8 < 5) pen.fillRect(...b); });
+  if (what === 'count') digit(String(n), 225, 60, 118, 225);
+  if (what === 'result') { const [a, b] = n.split('.'); digit(a, 92, 60, 118, 225); digit(b, 228, 60, 118, 225); pen.beginPath(); pen.arc(212, 278, 8, 0, 7); pen.fill(); pen.font = '600 34px system-ui,sans-serif'; pen.fillText('mmol/L', 118, 332); }
+}
+
+// ---- where things lie, and how they stand ----
+const FOOT = { lancer: [-37, 75, -11, 10], meter: [-27, 27, -73, 52], vial: [-17, 17, -18, 18], finger: [-35, 24, -9, 9], bin: [-25, 25, -20, 21], waste: [-17, 17, -17, 17], tip: [-36, 1, -10, 10], disk: [-5, 5, -5, 5], strip: [-4, 4, -35, 1], lancet: [-10, 27, -5, 5] }, foot = id => FOOT[id.replace(/\d$/, '')];
+// two plans for the smallest table, one for an upright screen and one for a wide one; a bigger table spreads them out
+const PLAN = {
+  up: { half: [69, 107], lancer: [-8, 92], meter: [-40, 26], lancet: [[8, 67], [8, 55], [8, 43]], disk: [54, 67], tip: [62, 18], strip: [-2, 27], finger: [32, -28], bin: [-43, -82], waste: [-1, -83], vial: [38, -83] },
+  wide: { half: [107, 69], lancer: [-8, 55], meter: [-78, 15], lancet: [[-29, 31], [-29, 19], [-29, 7]], disk: [14, 31], tip: [64, 28], strip: [-46, 30], finger: [36, -48], bin: [-25, -44], waste: [79, -47], vial: [89, 34] }
+};
+const SPOT = {}, v = {}, KEEP = { lancer: 1, meter: 1, vial: 1, finger: 1, bin: 1, waste: 1 }; let s, go = 0;
+function spots() { const P = table.upright ? PLAN.up : PLAN.wide, fu = (table.hi - table.lo) / 2 / P.half[0], fv = table.side / P.half[1], near = [1, 1 + (fv - 1) * .3], at = ([a, b], id) => table.clear([a * fu, b * fv], foot(id)); for (const k of ['lancer', 'meter', 'disk', 'tip', 'strip', 'finger', 'bin', 'waste', 'vial']) SPOT[k] = at(P[k], k); const m = at(P.lancet[1], 'lancet'); for (const k of [0, 1, 2]) SPOT['lancet' + k] = [m[0], m[1] + (1 - k) * 12 * near[1]]; }
+function reset() {
+  go++; s = { at: {}, tip: true, tipDock: false, held: null, disk: 'on', used: false, once: false, cocked: false, depth: 1, set: false, raise: 22, lancer: 'table', meter: 'table', strip: 'vial', filled: false, drop: false, washed: false, read: false, done: false, reading: null, counting: false, dock: null, stripDock: false, diskDock: false, hz: {}, grip: {}, times: {}, unwashed: false, touched: false, got: false, binned: false };       // the last four are for a run without help, and stay until all is tidied up: pricked before washing, blood on a strip, a reading came, a used lancet in the sharps bin
+  Object.assign(v, { spin: 0, tipX: 0, tipR: 0, cock: 0, pull: 0, fire: 0, press: 0, eject: 0, thumb: 0, diskX: 0, stripY: 0, slide: 0, vial: 0, bin: 0, drop: 0, nose: 1, foam: 0 }); for (const k of Object.keys(O)) { const [a, b] = SPOT[k]; s.at[k] = { u: a, v: b }; } blood.material.color.copy(PAPER); edge.material.color.copy(PAPER); needle.material.color.copy(STEEL); window_.material.color.copy(DARK); show('off');
+}
+const raisedV = () => Math.min(s.at.finger.v, table.side - 122), prick = () => [s.at.finger.u + SIDE[0], (s.up ? raisedV() : s.at.finger.v) + SIDE[2]];       // up: the finger is held up off the table, so that what touches it clears the things lying there
+// How high the finger is held: clear of small things on the table, or of the bins and the strip container if one stands where the meter will be
+const lift = () => { const [a] = prick(), b = raisedV(), room = [a - 30, a + 30, b - 10, b + 140]; s.raise = ['vial', 'bin', 'waste'].some(k => covers(ground(k), room, 0) > 0) ? 66 : 22; s.up = true; };
+const lancerAt = () => s.lancer === 'finger' ? [prick()[0], prick()[1] + NOSE + (7 - s.depth) * STEP + (s.off || 0), s.raise] : s.lancer === 'bin' ? [s.at.bin.u + 17, s.at.bin.v, OVER_BIN.z] : [s.at.lancer.u, s.at.lancer.v, 0], meterAt = () => s.meter === 'finger' ? [prick()[0], prick()[1] + 1.2 - TIP_END + (s.off || 0), s.raise - STRIP[2]] : s.meter === 'waste' ? [s.at.waste.u, s.at.waste.v + 30, OVER_WASTE.z] : [s.at.meter.u, s.at.meter.v, FLOOR];
+function lay() {
+  const [a, b, c] = lancerAt(), [d, e, f] = meterAt(), hz = s.hz, inBin = s.lancer === 'bin' && !hz.lancer;
+  put(O.lancer, a, b, hz.lancer || c, 0, { ry: inBin || s.tilt ? OVER_BIN.ry : 0 }); put(O.meter, d, e, hz.meter || f, s.lean ? OVER_WASTE.rx : 0); put(O.finger, s.at.finger.u, s.up ? raisedV() : s.at.finger.v, s.up ? s.raise : hz.finger || -1.6, -Math.PI / 2); for (const k of ['vial', 'bin', 'waste']) put(O[k], s.at[k].u, s.at[k].v, (hz[k] || 0) + FLOOR);
+  s.tip ? put(O.tip, a - DOCK, b, 0, 0, { hide: true }) : s.tipDock ? put(O.tip, a - DOCK, b, hz.tip || 0) : put(O.tip, s.at.tip.u, s.at.tip.v, hz.tip || -.7);
+  for (const k of [0, 1, 2]) { const o = O['lancet' + k], q = s.at['lancet' + k]; s.held === k ? put(o, a + LANCET - 18, b, 0, 0, { hide: true }) : s.dock === k ? put(o, a + LANCET - 18, b, hz['lancet' + k] || 0) : put(o, q.u, q.v, hz['lancet' + k] || FLOOR + 1.8); }
+  s.disk === 'off' && !s.diskDock ? put(O.disk, s.at.disk.u, s.at.disk.v, hz.disk || FLOOR + 1.9) : put(O.disk, a + LANCET + DISK - 8, b, hz.disk || 0, 0, { hide: s.disk !== 'off' });
+  s.strip === 'table' ? s.stripDock ? put(O.strip, d, e + STRIP[1] - 14, hz.strip || (hz.meter || f) + STRIP[2]) : put(O.strip, s.at.strip.u, s.at.strip.v, hz.strip || FLOOR + .1) : s.strip === 'meter' ? put(O.strip, d, e + STRIP[1] - 14, f + STRIP[2], 0, { hide: true }) : put(O.strip, s.at.vial.u, s.at.vial.v + 17, FLOOR + 62, 0, { hide: true });
+  // the moving pieces inside
+  I.spin.rotation.z = v.spin * Math.PI / 2; I.tip.visible = s.tip; I.tip.position.x = -v.tipX; I.tip.rotation.x = v.tipR; I.lancet.visible = s.held != null && v.eject < 48; const out = REACH * v.fire - 4 * v.cock; I.lancet.position.x = LANCET - out - v.eject; I.diskOn.visible = s.disk === 'on'; I.diskOn.position.x = DISK - v.diskX; I.diskOn.rotation.x = v.diskX * .8;
+  G.barrel.position.x = 5.4 * v.pull; G.holder.position.x = -out; G.release.position.y = -.8 * v.press; G.ejector.position.x = -v.thumb; G.slider.position.z = 3.5 * v.slide; for (const n of G.noses) { n.position.x = -(7 - v.nose) * STEP; n.rotation.x = (v.nose - 1) * TURN; } I.strip.visible = s.strip === 'meter' && v.stripY < 29.5; I.strip.position.set(STRIP[0], STRIP[1] - v.stripY, STRIP[2]);
+  G.vial.rotation.x = -2 * v.vial; G.bin.rotation.x = -1.85 * v.bin; I.drop.visible = v.drop > .02; I.drop.scale.setScalar(Math.max(.02, v.drop)); I.foam.visible = v.foam > .02; I.foam.scale.setScalar(Math.max(.02, v.foam)); for (const o of Object.values(A)) put(o, 0, 0, 0, 0, { hide: true });
+}
+const slideTo = (key, to, ms) => { const a = v[key] || 0; return play(ms, k => { v[key] = a + (to - a) * k; redraw(); }); };
+// Rise above the bins and the strip container first, then go across, then come down.
+async function travel(id, set, high = HIGH, ms = 700) { s.hz[id] = high; redraw(); await wait(T); set(); redraw(); await wait(ms); s.hz[id] = 0; redraw(); await wait(T); }
+const clock = async (ms, set, t) => { const t0 = performance.now(); for (let k = 0; k < 1 && t === go;) { k = clamp((performance.now() - t0) / ms); set(k); redraw(); await sleep(90); } };       // by the clock, with reduced motion too, because the wait is part of the test
+const say = (t, refused) => { const m = marks()[0]; bench.note(t, m && ['load', 'tipOn'].includes(m.key.split('.')[0]) ? 'lancer' : m?.id, refused); }, told = k => B.alone.on && W.cut.said[k] || W.said[k], lead = id => bench.pick(B.alone.on ? null : id), aside = id => { if (s.at[id]) { if (KEEP[id]) home(s.at[id], SPOT[id]); else settle(s.at[id], SPOT[id]); } redraw(); };
+
+// ---- what can be done, and why not ----
+const loaded = () => s.held != null, noLancet = () => B.alone.on ? W.run.notYet : W.why.noLancet, can = {       // noLancet: in a run its own words count as a mistake, and only at the fingertip
+  tipOff: () => null, tipOn: () => !loaded() || s.disk !== 'on' ? null : W.why.diskFirst, load: () => loaded() ? W.why.hasLancet : s.tip ? W.why.tipFirst : null, diskOff: () => !loaded() ? noLancet() : null, cock: () => s.cocked ? W.why.alreadyCocked : null, wash: () => null, lift: () => null, down: () => null, release: () => null,
+  toFinger: () => !s.tip ? W.why.tipOnFirst : !loaded() ? W.why.noLancet : s.drop ? W.why.dropThere : null, noDisk: () => s.used ? W.why.diskOnUsed : W.why.diskDone, binDisk: () => null, ejectLancet: () => !loaded() ? noLancet() : s.tip ? W.why.tipFirst : null,
+  stripOut: () => s.strip === 'meter' ? W.why.hasStrip : null, stripIn: () => s.strip === 'meter' ? W.why.hasStrip : s.strip === 'vial' ? W.why.stripFromVial : null, toDrop: () => s.strip !== 'meter' ? W.why.needStrip : s.filled ? W.why.stripFull : !s.drop ? W.why.needPrick : null, ejectStrip: () => s.strip !== 'meter' ? W.why.needStrip : null,
+  wrongLancet: () => loaded() ? W.why.wrongBinLancet : noLancet(), wrongStrip: () => s.strip === 'meter' ? W.why.wrongBinStrip : W.why.needStrip
+};
+const again = () => { if (s.done) Object.assign(s, { washed: false, read: false, done: false }); }, finished = () => { if (s.read && !underWay()) s.done = true; };       // a new test begins once the last one is over
+const act = {
+  async wash() { await slideTo('foam', 1, 500); await wait(700); await slideTo('foam', 0, 500); s.washed = true; say(W.said.washed); },
+  async tipOff() { const a = v.tipX, r = v.tipR; await play(700, k => { v.tipX = a + (DOCK - a) * k; v.tipR = r - 5 * k; redraw(); }); s.tip = false; s.tipDock = true; v.tipX = v.tipR = 0; await travel('tip', () => { s.tipDock = false; settle(s.at.tip, SPOT.tip); }, HIGH, 520); },
+  async tipOn() { await travel('tip', () => { s.tipDock = true; }, HIGH, 520); s.tip = true; s.tipDock = false; v.tipX = DOCK; await play(700, k => { v.tipX = DOCK * (1 - k); v.tipR = -5 * (1 - k); redraw(); }); },
+  async load(k = [0, 1, 2].find(i => s.held !== i)) { await travel('lancet' + k, () => { s.dock = k; }, HIGH, 520); s.held = k; s.dock = null; s.disk = 'on'; s.used = false; v.diskX = 0; v.eject = 18; needle.material.color.copy(STEEL); await slideTo('eject', 0, 420); say(W.said.lancetIn); },
+  async diskOff() { await slideTo('diskX', 8, 600); s.disk = 'off'; s.diskDock = true; v.diskX = 0; await travel('disk', () => { s.diskDock = false; settle(s.at.disk, SPOT.disk); }, HIGH, 520); say(told('diskOff')); },
+  async depth(to) { s.depth = clamp(to, 1, 7); s.set = true; await slideTo('nose', s.depth, 200); },
+  async cock() { const p = v.pull; await play(380, k => { v.pull = p + (1 - p) * k; v.cock = k; redraw(); }); s.cocked = true; B.sound('load'); window_.material.color.set('#d3202a'); await slideTo('pull', 0, 220); say(W.said.loaded); },
+  async toFinger() { if (s.meter !== 'table') await act.down(); lift(); s.hz.lancer = Math.max(HIGH, s.raise + 12); redraw(); await wait(T); s.off = 14; s.lancer = 'finger'; redraw(); await Promise.all([slideTo('spin', 1, 600), wait(700)]); s.hz.lancer = 0; redraw(); await wait(T); await play(260, k => { s.off = 14 * (1 - k); redraw(); }); lead('lancer'); },
+  async release() {
+    await slideTo('press', 1, 90); if (!s.cocked) { await slideTo('press', 0, 120); say(W.why.notCocked, true); return; } s.cocked = false; window_.material.color.copy(DARK); const c = v.cock, on = s.lancer === 'finger', again = on && s.used; B.sound('fire');
+    await play(80, k => { v.cock = c * (1 - k); v.fire = k; redraw(); }); await play(170, k => { v.fire = 1 - k; redraw(); }); await slideTo('press', 0, 100); if (!on) return; if (!s.pricked) s.read = false; if (!s.once) s.unwashed = !s.washed; s.used = s.pricked = s.once = true; needle.material.color.copy(RED); if (again) bench.caution('reuse', ...W.caution.reuse, 'finger'); if (!again || B.alone.on) say(told('pricked'));
+  },
+  async lift() {
+    const t = go; await play(260, k => { s.off = 14 * k; redraw(); }); s.hz.lancer = Math.max(HIGH, s.raise + 12); redraw(); await wait(T); s.lancer = 'table'; s.up = false; redraw(); await Promise.all([slideTo('spin', 0, 600), wait(700)]); s.hz.lancer = 0; s.off = 0; redraw(); await wait(T); if (!s.pricked) return;
+    s.pricked = false; say(W.said.dropComing); await clock(2400, k => { v.drop = k; }, t); if (t !== go) return; s.drop = true; say(W.said.dropReady);
+  },
+  async stripOut() { await slideTo('vial', 1, 300); s.strip = 'table'; s.stripDock = false; Object.assign(s.at.strip, { u: s.at.vial.u, v: s.at.vial.v + 17 }); O.strip.userData.now = null; await travel('strip', () => settle(s.at.strip, SPOT.strip), HIGH, 520); await slideTo('vial', 0, 300); if (bench.picked === 'vial') lead('strip'); },
+  async stripIn() { go++; s.reading = null; const { u, v: w } = s.at.meter, tall = ['vial', 'bin', 'waste'].some(k => covers(ground(k), [u - 6, u + 6, w - 90, w - 50], 0) > 0); if (tall) { s.hz.meter = HIGH; redraw(); await wait(T); }       // the strip starts its stroke below the meter, and something tall stands there
+    await travel('strip', () => { s.stripDock = true; }, tall ? HIGH + 30 : HIGH, 520); s.strip = 'meter'; s.stripDock = false; v.stripY = 14; await slideTo('stripY', 0, 420); if (tall) { s.hz.meter = 0; redraw(); await wait(T); } B.sound('beep'); show('wait'); say(W.said.stripIn); if (bench.picked === 'strip') lead('meter'); },
+  async toDrop() {
+    if (s.lancer !== 'table') await act.lift(); const t = go; lift(); s.off = 14; await travel('meter', () => { s.meter = 'finger'; }, Math.max(HIGH, s.raise + 6)); await play(260, k => { s.off = 14 * (1 - k); redraw(); }); s.filled = s.touched = true; B.sound('beep', { seconds: .3 }); edge.material.color.copy(RED); say(W.said.filled);
+    await clock(1500, k => { show('fill', Math.round(k * 13)); v.drop = 1 - .75 * k; blood.material.color.copy(PAPER).lerp(RED, k); }, t); if (t !== go) return; s.counting = true; count(t); lead('meter');
+  },
+  async down() { await play(260, k => { s.off = 14 * k; redraw(); }); s.hz.meter = Math.max(HIGH, s.raise + 6); redraw(); await wait(T); s.meter = 'table'; s.up = false; redraw(); await wait(700); s.hz.meter = 0; s.off = 0; redraw(); await wait(T); if (s.filled && s.drop) { s.drop = false; await slideTo('drop', 0, 200); } },
+  async ejectStrip() {
+    if (s.meter === 'finger') await act.down(); const had = s.reading, used = s.filled, t = ++go; s.counting = false; s.hz.meter = OVER_WASTE.z + 14; redraw(); await wait(T); s.meter = 'waste'; redraw(); await wait(700); s.lean = true; s.hz.meter = 0; redraw(); await wait(T * 1.6);
+    await play(350, k => { v.slide = k; v.stripY = 8 * k; redraw(); }); await play(380, k => { v.stripY = 8 + 22 * k * k; redraw(); }); s.strip = 'vial'; s.filled = false; finished(); v.stripY = 0; blood.material.color.copy(PAPER); edge.material.color.copy(PAPER); await slideTo('slide', 0, 200);
+    s.lean = false; s.hz.meter = OVER_WASTE.z + 14; redraw(); await wait(T * 1.6); s.meter = 'table'; redraw(); await wait(700); s.hz.meter = 0; redraw(); await wait(T); say(had ? W.said.off : used ? W.said.stripGone : W.said.stripGoneNew); sleep(3000).then(() => { if (t === go) { s.reading = null; show('off'); bench.refresh(); } });
+  },
+  async binDisk() { await travel('disk', () => { Object.assign(s.at.disk, { u: s.at.waste.u, v: s.at.waste.v }); }, HIGH, 520); s.disk = 'gone'; O.disk.userData.now = null; say(W.said.diskGone); },       // the next one twisted off lies where this one lay
+  async ejectLancet() {
+    const k = s.held, used = s.used, gone = used ? W.said.lancetGone : W.said.lancetGoneNew; s.hz.lancer = OVER_BIN.z + 10; redraw(); await wait(T); s.lancer = 'bin'; redraw(); await Promise.all([slideTo('bin', 1, 500), wait(700)]); s.tilt = true; s.hz.lancer = 0; redraw(); await wait(T * 1.4); await play(320, q => { v.thumb = 9 * q; v.eject = 9 * q; redraw(); }); await play(420, q => { v.eject = 9 + 40 * q * q; redraw(); });
+    s.held = null; s.used = false; s.binned ||= used; v.eject = 0; O['lancet' + k].userData.now = null; home(s.at['lancet' + k], SPOT['lancet' + k]); settle(s.at['lancet' + k], SPOT['lancet' + k]); await slideTo('thumb', 0, 200); s.tilt = false; s.hz.lancer = OVER_BIN.z + 10; redraw(); await wait(T * 1.4); s.lancer = 'table'; redraw(); await Promise.all([slideTo('bin', 0, 500), wait(700)]); s.hz.lancer = 0; redraw(); await wait(T);
+    if (s.disk === 'off') { await act.binDisk(); say(`${gone} ${W.said.diskGone}`); } else say(gone); finished();       // the loose disk is tidied away too, so the table is clear for the next test
+  }
+};
+// However an action is asked for, by a card, a drag or the tour, it looks again at how things stand before it starts
+const tried = key => { for (const k of new Set([key, ...marks().map(q => q.key.split('.')[0])])) if (k) s.times[k] = (s.times[k] || 0) + 1; };       // how often a movement was made or tried, or something else was done in its place: what is still to do then has a fresh mark
+for (const [key, run] of Object.entries(act)) act[key] = async (...a) => {
+  tried(key);
+  if (key === 'lift' && s.lancer !== 'finger' || key === 'down' && s.meter !== 'finger' || key === 'stripOut' && s.strip === 'table' || key === 'tipOn' && s.tip || key === 'tipOff' && !s.tip || key === 'binDisk' && s.disk !== 'off') return;
+  if (['tipOff', 'tipOn', 'load', 'diskOff', 'ejectLancet'].includes(key) && s.lancer === 'finger') await act.lift(); const why = can[key]?.(); if (why) return say(why, true); if (['wash', 'load', 'diskOff', 'depth', 'cock', 'stripOut', 'stripIn', 'toFinger'].includes(key)) again(); return run(...a);
+};
+async function count(t) {       // the clock runs on whatever else is done meanwhile, and says nothing behind the end list of a run
+  const { on } = B.alone; tried('count'); bench.clear(); for (let n = 5; n > 0; n--) { s.counting = n; show('count', n); await sleep(1000); if (t !== go) return; } s.counting = false; s.read = true; if (!B.alone.ending) s.got = true;       // a run is judged by how things stood when "I've finished" was pressed
+  s.reading = READINGS[turns++ % READINGS.length]; show('result', s.reading); if (!bench.busy && B.alone.on === on) { if (bench.picked === 'meter') bench.refresh(); else say(fill(W.said.result, s.reading)); } changed();
+} let turns = 0;
+
+// ---- the card beside each part ----
+const BY_MESH = { screen: 'display', glass: 'display', key_left: 'arrows', key_right: 'arrows', key_left_mark: 'arrows', key_right_mark: 'arrows', key_s: 'skey', key_s_mark: 'skey', port_mark: 'port', strip_ejector: 'stripEject', battery_door: 'battery', door_latch: 'battery', holder: 'holder', load_window: 'window', release: 'release', barrel: 'barrel', lancet_ejector: 'lancetEject', disk_body: 'disk' };
+const PIECES = { tip: ['tip'], lancet: ['lancet'], disk: ['disk'], holder: ['body', 'holder'], window: ['body', 'load_window'], release: ['body', 'release'], lancetEject: ['body', 'lancet_ejector'], barrel: ['body', 'barrel'], display: ['front', 'glass'], arrows: ['front', 'key_left', 'key_right'], skey: ['front', 'key_s'], port: ['front', 'port_mark'], dataport: ['front', 'data_port'], stripEject: ['back', 'strip_ejector'], battery: ['back', 'battery_door'] };
+const action = (key, more = {}) => ({ key, label: W.do[key], why: can[key](), run: async () => { await act[key](); changed(); }, ...more }), base = id => id.replace(/\d$/, ''), idle = () => s.lancer === 'table';
+function dial() {       // the depth: one number at a time
+  const row = el('div', null, { className: 'row' }); for (const by of [-1, 0, 1]) { if (!by) { row.append(el('b', fill(W.depthNow, s.depth))); continue; } const key = by < 0 ? 'shallower' : 'deeper', b = el('button', by < 0 ? '\u2212' : '+', { type: 'button', disabled: s.depth + by < 1 || s.depth + by > 7, onclick: () => bench.run({ run: () => act.depth(s.depth + by) }) }); b.style.width = '44px'; b.setAttribute('aria-label', W.do[key]); b.dataset.key = key; if (bench.guide?.key === key) b.classList.add('next'); row.append(b); } return row;
+}
+// The meter's own display again, whole and larger than on the table, in a card as wide as the room beside the meter
+function closeUp() {
+  const [w, h] = stage.size(), [u, v, z] = meterAt(), x = a => stage.spot(B.world(u + a, v, z + 16))[0], wide = clamp(Math.max(x(-27) - 46, w - x(27) - 46), 170, 290), inner = Math.min(wide - 16, (h - stage.inset.top - 215) * .77); bench.bubble.style.width = `${Math.round(wide)}px`;
+  face.style.cssText = `display:block;justify-self:center;margin:0 -8px;width:${Math.round(inner)}px;border-radius:6px`; face.setAttribute('role', 'img'); face.setAttribute('aria-label', s.reading ? fill(W.said.result, s.reading) : W.parts.display.name); return face;
+}
+let fine = null;       // the smaller part last touched: its card has that part's own name and job
+function describe(id) {
+  if (id.startsWith('part:') !== B.apart) return null;
+  bench.bubble.style.width = ''; if (B.apart) { const q = W.parts[id.slice(5)]; return q && { ...q, actions: [] }; } const kind = base(id), alone = B.alone.on, part = k => ({ ...W.parts[k], ...alone && k in W.cut.jobs && { job: W.cut.jobs[k] } }), d = { ...part(fine && fine[0] === id ? fine[1] : kind), info: '', actions: [] }, a = d.actions, add = (...k) => a.push(...k.map(q => action(q)));
+  const low = stage.size()[1] < 520, q = low && (kind === 'meter' || kind === 'tip' || kind === 'lancer' && s.lancer === 'finger') && bench.screen(id); if (q) bench.bubble.style.width = `${Math.round(clamp(Math.max(q.l, stage.size()[0] - q.r) - 40, 170, 290))}px`;       // on a short phone a card goes beside a tall part, not over it
+  if (kind === 'lancer') {
+    if (s.lancer === 'finger') { d.job = ''; d.lens = { at: B.world(prick()[0], prick()[1] + 3, s.raise), mm: 20 }; s.pricked ? add('lift') : s.cocked ? add('release', 'lift') : add('cock', 'lift'); }
+    else if (s.tip) {
+      const dials = !low || !fine || fine[0] !== id || fine[1] === 'tip'; if (dials) d.extra = [dial()]; if (!low) d.lens = { at: B.world(s.at.lancer.u - 20, s.at.lancer.v), mm: 13 };
+      if (loaded() && !s.used) { if (!s.cocked) add('cock'); if (s.cocked || !low) add('toFinger'); add('tipOff'); } else { add('tipOff'); if (!s.cocked) add('cock'); if (loaded() && !low) add('toFinger'); } if (fine?.[1] === 'release') add('release');
+    } else if (!loaded()) add('load', 'tipOn'); else if (s.disk === 'on') add('diskOff'); else s.used ? add('ejectLancet', 'tipOn') : add('tipOn');
+    if (loaded() && fine?.[1] === 'lancet') Object.assign(d, part(s.used ? 'lancetUsed' : 'lancet'));
+  } else if (kind === 'tip') { Object.assign(d, part('tipLoose')); add('tipOn'); }
+  else if (kind === 'lancet') a.push(action('load', { run: async () => { await act.load(+id.slice(-1)); lead('lancer'); changed(); } })); else if (kind === 'disk') add('binDisk');
+  else if (kind === 'vial') { if (s.strip !== 'table') add('stripOut'); } else if (kind === 'strip') add('stripIn');
+  else if (kind === 'meter') { if (s.strip === 'meter' || s.reading) { d.extra = [closeUp()]; d.job = ''; } if (s.meter === 'finger') { d.job = ''; add('down'); } else if (s.strip !== 'meter') add(s.strip === 'vial' ? 'stripOut' : 'stripIn'); else if (!s.filled) add('toDrop'); else if (!s.counting) add('ejectStrip'); if (s.reading) d.info = W.reading; }
+  else if (kind === 'finger') { if (s.lancer === 'finger' || s.meter === 'finger') return { ...d }; if (s.drop) add('toDrop'); if (!s.drop || alone) { add('wash'); if (!low || alone) add('toFinger'); d.info = s.once ? W.hint.site : alone ? '' : W.hint.wash; } }
+  else if (kind === 'bin') { if (loaded() && s.used) add('ejectLancet'); } else if (kind === 'waste') { if (s.filled && !s.counting) add('ejectStrip'); }
+  return d;
+}
+const nodes = id => { if (id.startsWith('part:') !== B.apart) return []; if (B.apart) {       // a card asked for just as the table changed
+     const [g, ...m] = PIECES[id.slice(5)]; return m.length ? m.map(n => A[g].getObjectByName(n)) : [A[g]]; } return id === 'display' ? [I.meter.getObjectByName('screen')] : [O[id]]; };
+const loose = () => ['lancer', 'meter', 'vial', 'finger', 'bin', 'waste', ...(s.tip ? [] : ['tip']), ...[0, 1, 2].filter(k => s.held !== k).map(k => 'lancet' + k), ...(s.disk === 'off' ? ['disk'] : []), ...(s.strip === 'table' ? ['strip'] : [])];
+const nameOf = id => id === 'strip' && s.filled ? W.parts.stripUsed.name : id === 'tip' ? W.parts.tipLoose.name : W.parts[base(id)].name;
+
+// ---- fingers ----
+const GO = { lancer: { finger: 'toFinger', bin: 'ejectLancet', waste: 'wrongLancet' }, tip: { lancer: 'tipOn', bin: 'keepTip', waste: 'keepTip' }, lancet: { lancer: 'load', bin: 'newLancet', waste: 'newLancet' }, disk: { lancer: 'noDisk', bin: 'wrongBinDisk', waste: 'binDisk' }, strip: { meter: 'stripIn', bin: 'newStrip', waste: 'newStrip' }, vial: { meter: 'stripBoth', bin: 'keepVial', waste: 'keepVial' }, meter: { finger: 'toDrop', waste: 'ejectStrip', bin: 'wrongStrip' } };
+for (const k of ['keepTip', 'newLancet', 'wrongBinDisk', 'newStrip', 'keepVial']) can[k] = () => W.why[k]; can.notYet = () => W.run.notYet;
+can.stripBoth = () => s.strip === 'table' ? W.why.hasStrip && null : can.stripOut(); act.stripBoth = async () => { if (s.strip === 'vial') await act.stripOut(); await act.stripIn(); };
+const covers = (a, b, more = 5) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]) + more) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[2], b[2]) + more), ground = id => lies([s.at[id].u, s.at[id].v], foot(id));
+// In a run no arrow helps, so where a part is let go has to show what was meant, and the right place wins: a reasonable attempt is enough. RIGHT: the one right place for what is held now, if there is one. END: the working end, from the middle of what is dragged: the point of the lancet, the
+// disk, the strip in the meter. With the finger or the working end on the right place, or within 4 mm of it, whatever else lies under the part does not matter. Else it went to what is truly under the finger, then under the working end, then within 4 mm of the finger, and a refusal there can go on the list. A part that only
+// overlaps something is told "That can't be done yet.", and a meter that only overlaps the rubbish bin keeps its strip. The nose of an empty device counts until the first prick: after that it is being cleared up. The disk's own target is the lancet in its holder, not the whole device
+const RIGHT = { lancer: () => loaded() && (!s.used ? 'finger' : !s.tip && 'bin'), meter: () => s.strip === 'meter' && (s.filled ? !s.counting && 'waste' : s.drop && 'finger') }, END = { lancer: [-35, 0], disk: [0, 0], meter: [0, -62] }, SURE = 1e4;
+function aim(id, to, finger, middle) {       // the higher the surer: SURE and more if it was meant, else how much of the two lies over each other. middle: where the drag asked the part to go, for the table's edge may stop it sooner
+  const g = id === 'disk' && to === 'lancer' ? lies([s.at.lancer.u, s.at.lancer.v], [-47, 0, -11, 11]) : ground(to), end = END[id] && !(id === 'lancer' && !loaded() && s.once) && middle.map((q, i) => q + END[id][i]);
+  const on = (p, by = 0) => p && p[0] > g[0] - by && p[0] < g[1] + by && p[1] > g[2] - by && p[1] < g[3] + by;
+  return SURE * (RIGHT[id]?.() === to && (on(finger, 4) || on(end, 4)) ? 4 : on(finger) ? 3 : on(end) ? 2 : on(finger, 4) ? 1 : 0) || (id === 'meter' && to === 'waste' ? 0 : covers(ground(id), ground(to)));
+}
+function take(id, held) {       // held: the spot under the finger, which counts first. Pick a thing up; it rises over the bins, and what is under it when it is let go decides what happens
+  const m = asked(id, 'swipe'); s.hz[id] = HIGH; const mine = s.grip[id] = (s.grip[id] || 0) + 1, it = s.at[id], from = [it.u, it.v]; let far = [0, 0]; const c = carry(it, foot(id), [O[id]], async () => {
+    const alone = B.alone.on, best = Object.entries({ ...GO[base(id)], ...alone && ['lancet', 'strip'].includes(base(id)) && { finger: 'notYet' } }).map(([to, key]) => { if (alone) return [aim(id, to, [held.x + far[0], held.y + far[1]], [from[0] + far[0], from[1] + far[1]]), key]; const g = ground(to), a = held.x + far[0], b = held.y + far[1]; return [covers(ground(id), g) + (a > g[0] - 4 && a < g[1] + 4 && b > g[2] - 4 && b < g[3] + 4 ? 1e4 : 0), key]; }).sort((a, b) => b[0] - a[0])[0]; const done = () => { if (s.grip[id] === mine) { s.hz[id] = 0; redraw(); } }, across = () => wait(520), moved = Math.hypot(it.u - from[0], it.v - from[1]);
+    // Let go near where the arrow leads, or anywhere on the way there, it goes on by itself, however slowly it was moved; let go right over something else, only if the arrow led straight across it
+    if (m && best) { const n = Math.hypot(...far), on = far[0] * m.to[0] + far[1] * m.to[1], sure = best[0] < 1e4 ? .8 : .95, left = Math.hypot(m.goal[0] - m.at[0] - far[0], m.goal[1] - m.at[1] - far[1]); if (left < 30 && sure < .9 || on > sure * n && on < Math.hypot(m.goal[0] - m.at[0], m.goal[1] - m.at[1]) + 25) { best[0] = 1e4; best[1] = m.key.split('.')[0]; } }
+    const sure = !alone || best?.[0] > SURE / 2; if (best && best[0] > 60 && moved > 8) { const why = can[best[1]](); if (why) { tried(); await bench.run({ run: async () => { say(sure ? why : W.run.notYet, true); aside(id); await across(); done(); await wait(T); } }); changed(); } else await attempt(null, async () => { if (KEEP[id]) aside(id); if (id === 'vial') await across(); if (id !== 'lancer' && id !== 'meter') done(); await act[best[1]](base(id) === 'lancet' ? +id.slice(-1) : undefined); }); }
+    else { tried(); settle(it, [it.u, it.v]); it.share = table.share([it.u, it.v]); bench.refresh(); changed(); await across(); } done();       // it crosses to its place before it comes down
+  }); return { ...c, move: (x, y) => { far = [x, y]; c.move(x, y); } };
+}
+function grab({ id, mesh, point }) {
+  if (!O[id] || !loose().includes(id)) return {};       // it has just gone on, and the picture has not caught up
+  const m = mesh.name, axis = B.axis, away = key => () => { bench.pick(null); attempt(null, act[key]); return null; };
+  if (id === 'lancer' && s.lancer === 'finger') return { free: away('lift') }; if (id === 'meter' && s.meter === 'finger') return { free: away('down') }; if (id === 'finger' && s.up) return {};
+  const g = { free: () => take(id, point) }; if (id !== 'lancer') return g;
+  if (m === 'barrel' || m === 'lancer_body' && rig.worldToLocal(point.clone()).x > s.at.lancer.u + 42) g.slide = { dir: axis(1), reach: 8, set: k => { if (!s.cocked) v.pull = k; redraw(); }, end: k => k > .6 && !can.cock() ? attempt(null, act.cock)   : (tried(), v.pull = 0, can.cock() && say(can.cock(), true), redraw()) };
+  else if (['collar', 'depth_arrow', 'nose_shell', 'nose_sleeve', 'depth_numbers'].includes(m)) {
+    g.slide = { dir: axis(-1), reach: 18, set: k => { v.tipX = 12 * k; v.tipR = -2 * k; redraw(); }, end: k => k > .45 ? attempt(null, act.tipOff) : (tried(), v.tipX = v.tipR = 0, redraw()) }; const a = s.depth; if (m !== 'collar' && m !== 'depth_arrow') g.dial = { axis: axis(1), by: k => { s.depth = clamp(a + Math.round(k / 2), 1, 7); s.set = true; v.nose = s.depth; redraw(); }, end: () => { tried('deeper'); bench.pick(null); say(fill(W.said.depthSet, s.depth)); changed(); } };
+  } else if (['disk_body', 'lancet_body'].includes(m) && s.disk === 'on') g.slide = { dir: axis(-1), reach: 14, set: k => { v.diskX = 6 * k; redraw(); }, end: k => k > .45 ? attempt(null, act.diskOff) : (tried(), v.diskX = 0, redraw()) };
+  return g;
+}
+function tapped({ id, mesh, point }) {       // the socket is on the meter's end and the ejector is seen edge on, so the case beside each counts too
+  const m = mesh.name, part = BY_MESH[m]; if (B.apart) { if (id === 'meter') { const q = A.front.worldToLocal(point.clone()), end = Math.abs(q.x) < 28 && (q.y > 40 ? 'dataport' : q.y < -42 && 'port'); return part ? `part:${part}` : end ? `part:${end}` : null; } if (id === 'lancer') { const q = A.body.worldToLocal(point.clone()), near = q.x < -4 ? 'holder' : q.y < -5.5 && q.x > -2 && q.x < 31 && 'lancetEject'; return part ? `part:${part}` : near ? `part:${near}` : null; } return `part:${id}`; }
+  if (!bench.busy && asked(id, 'tap')) { const m = asked(id, 'tap'); if (id === 'meter') tried('count');       // with its card shut again, the display can still be shown larger
+    if (id === 'finger' || id === 'vial') { attempt(null, act[m.key.split('.')[0]]); return null; } if (part === 'release') { attempt(null, act.release); return id; } }
+  fine = part ? [id, part] : id === 'lancer' && (m === 'needle' || m === 'lancet_body') ? [id, 'lancet'] : id === 'lancer' && ['collar', 'depth_arrow', 'nose_shell', 'nose_sleeve', 'depth_numbers'].includes(m) ? [id, 'tip'] : null; if (part === 'disk' && id !== 'lancer') fine = null; return id;
+}
+
+// ---- the tour, in the maker's order, read from how the table stands ----
+const step = (id, part, phase, key = id, run = act[key]) => ({ id, part, key, phase, run: run && (async () => { await run(); }), ...W.steps[id], ...B.alone.on && W.run.why[id] && { why: W.run.why[id] } });       // in a run the reason is only read on the end list
+const next = () => s.done ? null : rest(B.alone.on && s.got ? { ...s, read: true } : s);       // the task is one reading: "Stuck? Show me" must not lead to a second test
+// The one place that says what comes next, for the tour and the touch marks alike. q: how the round stands; everything else is read from what is on the table
+function rest(q) {       // the depth, once chosen, stays as it is from one test to the next
+  const used = loaded() && s.used, late = q.read ? 6 : 1;
+  if (s.lancer === 'finger') return s.cocked && !s.used ? step('release', 'lancer', 4) : s.pricked ? step('lift', 'lancer', 4) : { ...step('lift', 'lancer', q.read ? 6 : 2), why: '' };       // no drop comes if nothing was pricked
+  if (s.counting) return step('count', 'meter', 5, 'count', async () => { while (s.counting) await sleep(100); }); if (s.meter === 'finger') return step('down', 'meter', 5); if (s.filled) return step('ejectStrip', 'meter', 6);
+  if (!s.drop) {
+    if (used) return s.tip ? step('tipOffUsed', 'lancer', late, 'tipOff') : step('ejectLancet', 'lancer', late); if (q.read) return null; if (!q.washed) return step('wash', 'finger', 0);
+    if (!loaded()) return s.tip ? step('tipOff', 'lancer', 1) : step('load', 'lancet0', 1); if (s.disk === 'on') return step('diskOff', 'lancer', 1); if (!s.tip) return step('tipOn', 'tip', 1); if (!s.set) return step('depth', 'lancer', 2, 'deeper', () => act.depth(3)); if (!s.cocked) return step('cock', 'lancer', 2);
+  }
+  if (s.strip === 'vial') return step('stripOut', 'vial', 3); if (s.strip === 'table') return step('stripIn', 'strip', 3); return s.drop ? step('toDrop', 'meter', 5) : step('toFinger', 'lancer', 4);
+}
+const underWay = () => s.up || s.drop || s.filled || loaded() && s.used;       // something of a test is still on the table: the tour goes on from there and does not start afresh
+// ---- touch marks: what the step after this one asks the finger to do, and where a dragged part can go ----
+const flat = p => { const [x, y] = stage.spot(p), b = stage.canvas.getBoundingClientRect(), q = rig.worldToLocal(stage.on(x + b.left, y + b.top)); return [q.x, q.y]; }, box = (o, n) => new THREE.Box3().setFromObject(n ? O[o].getObjectByName(n) : O[o]);       // where a thing is seen against the table, however high it is held
+const mid = (o, n, x = .5, y = .5) => { const b = box(o, n); return flat(new THREE.Vector3(b.min.x + (b.max.x - b.min.x) * x, b.min.y + (b.max.y - b.min.y) * y, b.max.z)); }, toward = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], n = Math.hypot(x, y) || 1; return [x / n, y / n]; };
+const over = (o, n, ...at) => at.map(([x, y]) => mid(o, n, x, y)), BODY = [[.5, .5], [.3, .5], [.7, .5], [.2, .6], [.8, .6], [.4, .7], [.6, .7], [.9, .5]], WHOLE = [[.5, .5], [.5, .75], [.3, .6], [.7, .6], [.3, .8], [.7, .8], [.2, .5], [.8, .5]], CHIN = [[.5, .12], [.75, .12], [.25, .12], [.85, .3], [.15, .3]];
+const device = () => [mid('lancer', 'holder'), ...over('lancer', 'lancer_body', [.1, .5], [.4, .5], [.7, .5])], chin = () => over('meter', 'meter_case', ...CHIN), SIGN = {       // what the finger does, where on the part it can start, and which way it can go or what it goes to; the first that is clear of names and notes is taken
+  wash: () => ['tap', over('finger', null, ...WHOLE)], tipOff: () => ['swipe', over('lancer', 'collar', [.5, .5], [.2, .5], [.5, .7]), [[-1, 0]]], load: () => ['swipe', over('lancet0', null, [.6, .5], [.2, .5], [.08, .5], [.9, .5]), device()], diskOff: () => ['swipe', [mid('lancer', 'disk_body'), mid('lancer', 'lancet_body', .3)], [[-1, 0]]], tipOn: () => ['swipe', over('tip', null, [.7, .5], [.4, .5]), device()],
+  deeper: () => { const k = s.depth < 7 ? -1 : 1, q = bench.screen('lancer'), half = q ? (q.d - q.t) / 2 : 20, [a, b] = mid('lancer', 'nose_sleeve'); return ['turn', [[a, b + k * (clamp(half + 8, 24, 46) - half * .55) / stage.scale()]], [[0, k]], { both: s.depth > 1 && s.depth < 7 }]; }, cock: () => ['swipe', over('lancer', null, [.9, .5], [.85, .5], [.95, .5], [.8, .5]), [[1, 0]]], stripOut: () => ['tap', over('vial', null, ...WHOLE)], stripIn: () => ['swipe', over('strip', null, [.5, .5], [.5, .8], [.5, .2]), [mid('meter', 'port_mark'), ...over('meter', 'meter_case', [.8, .3], [.2, .3], [.8, .6])]], toFinger: () => ['swipe', over('lancer', 'lancer_body', ...BODY), over('finger', null, [.5, .5], [.2, .5], [.9, .5])],
+  release: () => ['tap', [mid('lancer', 'release')]], count: () => ['tap', chin()], lift: () => ['swipe', over('lancer', 'lancer_body', [.5, .5], [.5, .3], [.5, .7]), [[0, 1], [1, 0], [-1, 0]]], toDrop: () => ['swipe', chin(), over('finger', null, [.8, .5], [.2, .5])], down: () => { const k = Math.sign(s.at.meter.u - prick()[0]) || 1; return ['swipe', chin(), [[k, 0], [-k, 0]]]; },
+  ejectStrip: () => ['swipe', chin(), over('waste', null, [.5, .5], [.2, .8], [.8, .8])], ejectLancet: () => ['swipe', over('lancer', 'lancer_body', ...BODY), over('bin', null, [.5, .5], [.2, .8], [.8, .8])]
+};
+const quiet = new Map();       // names left out while a mark needs their place: the mark's key, and the ids of those names
+function clear(sign, at, to) {       // is there room for this sign, and for its word if it still carries one? null if not, else the names that would have to go
+  const o = bench.over.getBoundingClientRect(), [w, h] = stage.size(), hit = (p, q) => p[0] < q[2] && p[2] > q[0] && p[1] < q[3] && p[3] > q[1], px = (a, b) => stage.spot(B.world(a, b)), rect = e => { const q = e.getBoundingClientRect(); return [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]; };
+  const names = [...bench.labs].filter(([id]) => id !== 'reading').map(([id, e]) => [id, rect(e)]), full = [...bench.over.querySelectorAll('.note,.bubble:not([hidden]),.start:not([hidden]),.bar button:not([hidden])')].map(rect); if (bench.labs.has('reading')) full.push(rect(bench.labs.get('reading')));
+  for (const [a, b, c, d] of shown()) { const p = px(a, c), q = px(b, d); full.push([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]); } const [x, y] = px(...at), L = clamp(17 * stage.scale(), 32, 46), [e, f] = to ? [to[0] * L, -to[1] * L] : [0, 0], i = to ? 5 + 7 * Math.abs(to[1]) : 21, j = to ? 5 + 7 * Math.abs(to[0]) : 21, r = [x + Math.min(0, e) - i, y + Math.min(0, f) - j, x + Math.max(0, e) + i, y + Math.max(0, f) + j];
+  const free = q => q[0] > 0 && q[1] > 0 && q[2] < w && q[3] < h && !full.some(z => hit(q, z)), under = q => names.filter(([, z]) => hit(q, z)).map(([id]) => id); if (!free(r)) return null; if (!bench.marks || bench.marks.known.has(sign)) return under(r);
+  const a = (r[0] + r[2]) / 2, b = (r[1] + r[3]) / 2, words = [[r[2] + 25, b], [r[0] - 25, b], [a, r[3] + 13], [a, r[1] - 13]].map(([i, j]) => [i - 25, j - 12, i + 25, j + 12]).filter(free).map(under).sort((p, q) => p.length - q.length); return words.length ? [...new Set([...under(r), ...words[0]])] : null;
+}
+const shown = () => { if (!lit) return []; const b = box('meter', 'screen'), a = flat(b.min.setZ(b.max.z)), c = flat(b.max); return [[a[0], c[0], a[1], c[1]]]; };       // the display, which no sign may cover while it shows something
+function marks() {
+  if (B.apart) return []; if (B.alone.on) { quiet.clear(); return []; }       // none in a run: they would not be drawn, yet a tap or a swipe on one would still do its step
+  const guided = B.tour.on && bench.guide, q = s.done ? { ...s, washed: false, read: false } : s, first = rest(q), list = [first, first?.key === 'wash' && rest({ ...q, washed: true })].map(q => q?.key === 'count' && !guided ? s.meter === 'finger' ? step('down', 'meter', 5) : bench.picked === 'meter' ? null : q : q).filter(q => q && SIGN[q.key]);       // while it counts, the meter can go down, and a tap shows its display larger
+  const all = list.map(({ part, key }) => { const [sign, from, to, more] = SIGN[key](), ways = (to || [null]).flatMap(t => from.map(at => [at, t && (Math.abs(t[0]) + Math.abs(t[1]) === 1 ? t : toward(at, t)), t])), tag = guided ? key : `${key}.${s.times[key] || 0}`, room = []; let best = null; for (const q of ways) { const n = clear(sign, q[0], q[1]); if (n && (!best || n.length < best.length)) { best = n; room[0] = q; if (!n.length) break; } } const [at, way, goal] = room[0] || ways[0]; if (best?.length) { quiet.set(tag, [...quiet.get(tag) || [], ...best]); redraw(); } return { id: part, sign, at, to: way, goal, key: tag, ...more }; }); for (const k of quiet.keys()) if (!all.some(q => q.key === k)) quiet.delete(k); return all;
+}
+const asked = (id, sign) => marks().find(q => q.id === id && q.sign === sign), takes = id => Object.entries(GO[base(id)] || {}).filter(([to, key]) => !can[key]() && !(to === 'bin' && !s.used) && !(to === 'waste' && id === 'meter' && !s.filled)).map(([to]) => to);
+// ---- names beside things ----
+function labels() {
+  const L = (id, text, a, b, side = [0, 1]) => ({ id, text, at: [a, b, 0], side });
+  if (B.apart) return Object.entries(APART).map(([id, [a, b, side]]) => L(id, W.parts[id].name, a, b, side || [0, 1]));
+  const q = s.at, under = (id, text, x = 0, z = 0) => ({ ...L(id, text, q[id].u + x, q[id].v + foot(id)[2] - 1), at: [q[id].u + x, q[id].v + foot(id)[2] - 1, z] }), list = [under('vial', W.groups.vial, 0, FLOOR + 50), under('bin', W.groups.bin, 0, FLOOR + 38), under('waste', W.groups.waste, 0, FLOOR + 38)];       // the tall things carry their names at the height of their tops
+  if (!s.up) list.push(under('finger', W.groups.finger)); if (s.lancer === 'table') list.push(under('lancer', W.groups.lancer, !table.upright ? 18 : !s.tip && s.used ? -4 : 50)); if (s.meter === 'table') list.push(L('meter', W.groups.meter, q.meter.u - 16, q.meter.v - 53)); if (!s.tip && !s.tipDock) list.push(under('tip', W.parts.tipLoose.name, -17)); if (s.strip === 'table' && !s.stripDock) list.push(under('strip', W.parts.strip.name));
+  const low = [2, 1, 0].find(k => s.held !== k && s.dock !== k), mute = new Set([...quiet.values()].flat()); list.push(under('lancet' + low, W.groups.lancet, 9)); if (s.meter === 'finger') { const [a, b] = meterAt(); for (const q of [...list]) if (Math.abs(q.at[0] - a) < 62 && Math.abs(q.at[1] - b) < 75) list.splice(list.indexOf(q), 1); }       // no name lies over the meter while it is read
+  if (s.reading && s.meter !== 'waste') { const [a, b, c] = meterAt(); list.push({ id: 'reading', text: W.reading, at: [a, b - 11, c + 17] }); } return list.filter(q => !mute.has(q.id));
+}
+let APART = {};
+function pieces() {
+  for (const o of Object.values(O)) put(o, 0, 0, 0, 0, { hide: true }); const up = table.upright, f1 = Math.min(1.35, table.long / 214), P = up ? { tip: [-27, 88], disk: [-9, 88], lancet: [4, 88], body: [-22, 54], front: [-33, -30], back: [33, -30] } : { tip: [-66 * f1, 42], disk: [-46 * f1, 42], lancet: [-32 * f1, 42], body: [-80 * f1, -14], front: [30 * f1, 2], back: [88 * f1, 2] };
+  put(A.tip, ...P.tip, 0); put(A.disk, ...P.disk, -4); put(A.lancet, ...P.lancet, -4); put(A.body, ...P.body, 0); put(A.front, ...P.front, FLOOR); put(A.back, ...P.back, FLOOR + 17, 0, { ry: Math.PI });
+  const [x, y] = P.body, [f, g] = P.front, [b, h] = P.back, up1 = [0, -1]; APART = { tip: [P.tip[0] - 18, P.tip[1] + 11, up1], disk: [P.disk[0], P.disk[1] - 6], lancet: [P.lancet[0] + 14, P.lancet[1] + 6, up1], holder: [x - 13, y - 10], window: [x + 8, y + 11, up1], release: [x + 22, y - 10], lancetEject: [x + 10, y - 17], barrel: [x + 68, y - 10], display: [f, g + 8, [0, 0]], arrows: [f, g - 37], skey: [f, g - 24, up1], port: [f, g - 53], dataport: [f, g + 53, up1], stripEject: [b, g - 53], battery: [b, h + 18, [0, 0]] };
+}
+
+// ---- "Try it without help": what counts, and why, is in the private device notes ----
+const SAYS = [...['washed', 'lancetIn', 'loaded', 'depthSet', 'diskGone', 'lancetGone', 'lancetGoneNew', 'stripIn', 'filled', 'dropReady', 'result', 'stripGone', 'stripGoneNew', 'off'].map(k => W.said[k].split('{n}')[0]), ...Object.values(W.cut.said)];       // the notes a run shows, by how they begin
+// The bench just before a step, for "Show me this step": all that comes first done once. AT: the steps in their order.
+const AT = ['wash', 'load', 'toDrop', 'count', 'ejectLancet'], before = id => () => {
+  const k = AT.indexOf(id); s.washed = k > 0; s.tip = ![1, 4].includes(k); if (k < 2) return; Object.assign(s, { held: 0, used: true, once: true, disk: 'off', set: true, depth: 3 }); v.nose = 3; needle.material.color.copy(RED);
+  if (k === 4) { s.read = true; return; } Object.assign(s, { drop: true, strip: 'meter' }); v.drop = 1; show('wait'); if (k < 3) return;
+  lift(); Object.assign(s, { meter: 'finger', filled: true, counting: true }); v.drop = .25; for (const m of [blood, edge]) m.material.color.copy(RED); count(go);
+};
+const counts = (id, missed, more) => ({ id, tour: id, ...W.steps[id], ...W.run.why[id] && { why: W.run.why[id] }, missed, before: before(id), ...more });
+// For the tests: a button on a part's card, with the card open as a student has it; and a real tap or drag (B.finger in learning.js).
+// from: [thing, part of it, how far along it from 0 to 1]. A place: another such part, or [x, y] in mm from where it began, or what gives one once the table is at rest
+const until = async done => { while (!done()) await sleep(20); }, tap = (id, key) => async () => {
+  bench.pick(id); const a = describe(id).actions.find(q => q.key === key); if (!a) throw new Error(`the card of ${id} has no ${key}`); await bench.run(a, false, id); if (bench.picked && bench.picked !== id) throw new Error(`${key}: the card of ${bench.picked} opened by itself`);
+};
+const spot = ([o, n, x = .5, y = .5]) => { const b = box(o, n); return stage.spot(new THREE.Vector3(b.min.x + (b.max.x - b.min.x) * x, b.min.y + (b.max.y - b.min.y) * y, b.max.z)); };
+const touch = (from, ...way) => () => { bench.pick(null); return B.finger(from[0], () => spot(from), way.map(q => start => { const go = q.call ? q() : q, k = stage.scale(); return typeof go[0] === 'string' ? spot(go).map((p, i) => p - start[i]) : [go[0] * k, -go[1] * k]; })); };
+// The device dragged so that the lancet's point is asked to go to the middle of a target, or some mm beside it. x: how far along the body it is held
+const pointTo = (id, x, by = 0) => touch(['lancer', 'lancer_body', x], () => { const [a, b, c, d] = ground(id); return [(a + b) / 2 + by - END.lancer[0] - s.at.lancer.u, (c + d) / 2 - s.at.lancer.v]; });
+const FINGER = ['finger', 'finger_body'], BODY_ = ['lancer', 'lancer_body'], CASE = ['meter', 'meter_case', .5, .12], SHARPS = ['bin', 'bin_body'], RUBBISH = ['waste', 'waste_body'], lancetNow = () => 'lancet' + [0, 1, 2].find(k => s.held !== k), noted = () => document.querySelector('.note')?.textContent, says = test => () => { if (!test(noted())) throw new Error(`the note is: ${noted()}`); };
+
+B.start({
+  spots, reset, lay, pieces, nodes, describe, grab, tapped, labels, next, marks, takes, read: shown, parts: () => B.apart ? Object.keys(PIECES).map(k => [`part:${k}`, W.parts[k].name]) : loose().map(id => [id, nameOf(id)]),
+  loose: () => loose().map(id => ({ it: s.at[id], foot: foot(id), ...(KEEP[id] || base(id) === 'lancet' ? { home: SPOT[id] } : { near: SPOT[id] }) })), keep: id => [...marks().map(q => q.id), ...s.reading ? ['display'] : s.up ? ['finger'] : []],
+  hint: () => [0, (SPOT.finger[1] - 15 + SPOT.vial[1] + 24) / 2], begin: () => { if (!underWay()) Object.assign(s, { washed: false, read: false, done: false }); }, colours: [{ name: W.colour, value: '#2b2d31', paint }],
+  alone: {
+    task: W.run.task, given: () => s.got, shows: t => SAYS.some(k => t.startsWith(k)),
+    steps: [
+      counts('load', () => !s.once && !loaded()),
+      counts('toDrop', () => !s.touched),
+      counts('count', () => !s.got),
+      counts('ejectLancet', () => !s.binned || loaded() && s.used),       // the last: another used one is still in the device
+      counts('wash', () => s.unwashed, { advice: true })
+    ],
+    slips: { reuse: 'load' },
+    tries: Object.fromEntries(Object.entries({ noLancet: 'load', diskOnUsed: 'ejectLancet', wrongBinLancet: 'ejectLancet' }).map(([k, step]) => [W.why[k], { step, what: W.run.tried[k] }])),
+    act: {
+      ...Object.fromEntries(Object.entries({ wash: 'finger', tipOff: 'lancer', diskOff: 'lancer', tipOn: 'lancer', cock: 'lancer', stripOut: 'vial', stripIn: 'strip', toFinger: 'finger', release: 'lancer', lift: 'lancer', toDrop: 'meter', down: 'meter', ejectStrip: 'meter', ejectLancet: 'bin' }).map(([k, id]) => [k, tap(id, k)])), load: () => tap(lancetNow(), 'load')(), count: () => until(() => !s.counting),
+      tipByHand: touch(['lancer', 'collar'], [-20, 0]), lancetByHand: () => touch([lancetNow()], ['lancer', 'holder'])(), diskByHand: touch(['lancer', 'disk_body'], [-16, 0]), tipBackByHand: touch(['tip'], ['lancer', 'holder']), barrelByHand: touch(['lancer', 'barrel'], [12, 0]), stripByHand: touch(['strip'], ['meter', 'port_mark']), deviceByHand: touch(BODY_, FINGER), deviceByTail: touch(['lancer', 'lancer_body', .8], FINGER), liftByHand: touch(BODY_, [0, 30]), meterByHand: touch(CASE, FINGER), downByHand: touch(CASE, [-20, 0]),
+      stripAwayByHand: touch(CASE, RUBBISH), sharpsByHand: touch(BODY_, SHARPS), rubbishByHand: pointTo('waste', .1), lancetOverSharps: pointTo('bin', .5), lancetBesideSharps: pointTo('bin', .2, -6), pointOnFinger: () => pointTo('finger', table.upright ? .05 : .5)(), noseOnFinger: pointTo('finger', .05), usedToRubbish: touch(['lancer', 'holder'], () => [s.at.waste.u + 25 - s.at.lancer.u, s.at.waste.v - s.at.lancer.v]), sharpsRightEdge: touch(BODY_, () => [s.at.bin.u + 23.5 - 31 - s.at.lancer.u, s.at.bin.v - s.at.lancer.v]), meterFingerLeft: touch(['meter', 'screen'], ['finger', 'finger_body', .15]), stripOverRubbish: touch(['meter', 'screen'], () => [s.at.waste.u - s.at.meter.u, s.at.waste.v - END.meter[1] - s.at.meter.v]), diskBack: touch(['disk'], ['lancer', 'holder']), diskFarEnd: touch(['disk'], ['lancer', 'barrel']), lancetToFinger: () => touch([lancetNow()], FINGER)(), stripToFinger: touch(['strip'], FINGER),
+      shiftDevice: touch(BODY_, [6, -12]), shiftDisk: touch(['disk'], [0, 9]), shiftMeter: touch(['meter', 'screen'], [22, -44]),
+      tapFinger: async () => { await touch(FINGER)(); const keys = describe('finger').actions.map(q => q.key).join(); if (bench.picked !== 'finger' || keys !== 'wash,toFinger' || v.foam) throw new Error(`a tap on the fingertip: card ${bench.picked}, buttons ${keys}, foam ${v.foam}`); },
+      toDropAndFinish: () => Promise.all([tap('meter', 'toDrop')(), B.alone.finish()]), to1: () => until(() => s.counting === 1), slow: async () => { const end = performance.now() + 4000, on = () => { redraw(); if (performance.now() < end) requestAnimationFrame(on); }; on(); await sleep(200); },       // slow: a phone whose picture is still moving
+      help: () => B.alone.stuck(), again: () => B.alone.begin(), sixSeconds: () => sleep(6000), refused: says(t => t === W.run.notYet), silent: says(t => !t), pricked: says(t => t === W.cut.said.pricked), stripGone: async () => { if (s.strip !== 'vial') throw new Error('the used strip is still in the meter'); }
+    }
+  }
+});
+Object.assign(window, { __B: B, __O: O, __v: v, __act: k => attempt(null, act[k]), __state: () => ({ ...s, busy: bench.busy }), __mesh: (o, m) => { const c = new THREE.Box3().setFromObject(O[o].getObjectByName(m)).getCenter(new THREE.Vector3()), b = B.stage.canvas.getBoundingClientRect(), [x, y] = B.stage.spot(c); return [x + b.left, y + b.top]; } });       // for tests: where a part is on the screen, and how things stand
+</script>
+</html>

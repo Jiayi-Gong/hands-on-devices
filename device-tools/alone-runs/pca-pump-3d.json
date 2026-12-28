@@ -1,0 +1,206 @@
+{
+  "heading": "2. PCA pump",
+  "right": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+  "early": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no"],
+  "fixed": { "step": "join", "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "start", "join", "give", "press", "dose"] },
+  "leaveOut": {
+    "clampShut": {
+      "run": [],
+      "list": [["clampShut", "Close the clamp on the line."], ["latch", "Close the latch."], ["lock", "Turn the key clockwise to lock it."], ["prime", "Press Prime."], ["join", "Join the line to the cannula."], ["run", "Press Yes to start the pump."], ["press", "Now act as the patient and press the button."]]
+    },
+    "latch": {
+      "run": ["clampShut", "hook", "push"],
+      "list": [["latch", "Close the latch."], ["lock", "Turn the key clockwise to lock it."], ["prime", "Press Prime."], ["join", "Join the line to the cannula."], ["clampOpen", "Open the clamp."], ["run", "Press Yes to start the pump."], ["press", "Now act as the patient and press the button."]]
+    },
+    "lock": {
+      "run": ["clampShut", "hook", "push", "latchOn"],
+      "list": [["lock", "Turn the key clockwise to lock it."], ["prime", "Press Prime."], ["join", "Join the line to the cannula."], ["clampOpen", "Open the clamp."], ["run", "Press Yes to start the pump."], ["press", "Now act as the patient and press the button."]]
+    },
+    "prime": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "no"],
+      "list": [["prime", "Press Prime."], ["join", "Join the line to the cannula."], ["clampOpen", "Open the clamp."], ["run", "Press Yes to start the pump."], ["press", "Now act as the patient and press the button."]]
+    },
+    "join": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no"],
+      "list": [["join", "Join the line to the cannula."], ["run", "Press Yes to start the pump."], ["press", "Now act as the patient and press the button."]]
+    },
+    "clampOpen": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "clampShut"],
+      "list": [["clampOpen", "Open the clamp."], ["run", "Press Yes to start the pump."], ["press", "Now act as the patient and press the button."]]
+    },
+    "run": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "give"],
+      "list": [["run", "Press Yes to start the pump."], ["press", "Now act as the patient and press the button."]]
+    },
+    "press": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give"],
+      "list": [["press", "Now act as the patient and press the button."]]
+    }
+  },
+  "extra": {
+    "all by hand, with ordinary moves on the way": {
+      "run": ["clampShut", "cassetteAbout", "endAbout", "buttonAbout", "hookByHand", "pushByHand", "latchByHand", "pullLatched", "refused", "keyByHand", "silent", "lock", "review", "yes", "clampOpen", "yes", "no", "joinByHand", "start", "giveByHand", "press", "dose"],
+      "list": []
+    },
+    "the button given before the start": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "give", "start", "press", "dose"],
+      "list": []
+    },
+    "the cassette hooked on with the line open": {
+      "run": ["hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": [["clampShut", "The line is open and the cassette is not latched."]]
+    },
+    "the cassette hooked on with the line open, then the clamp closed": {
+      "run": ["hook", "clampShut", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": [["clampShut", "The line is open and the cassette is not latched."]]
+    },
+    "started before the latch was closed, then all done well": {
+      "run": ["clampShut", "hook", "push", "ask", "yes", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": [["latch", "The cassette is not latched, so the pump will not start."]]
+    },
+    "started before it was locked, then all done well": {
+      "run": ["clampShut", "hook", "push", "latchOn", "ask", "yes", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": [["lock", "The cassette is not locked, so the pump will not start."]]
+    },
+    "started with no line filled, then all done well": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "no", "ask", "refused", "yes", "yes", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": [["prime", "You tried to start the pump with air in the line."]]
+    },
+    "started with no line filled, and left at that": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "no", "ask"],
+      "list": [["prime", "Press Prime."], ["join", "Join the line to the cannula."], ["clampOpen", "Open the clamp."], ["run", "Press Yes to start the pump."], ["press", "Now act as the patient and press the button."]]
+    },
+    "joined before it was filled, taken off again and filled": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "join", "part", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": [["prime", "There is still air in this line."]]
+    },
+    "filled while joined": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "join", "yes", "clampOpen", "yes", "no", "start", "give", "press", "dose"],
+      "list": [["prime", "There is still air in this line."], ["prime", "The line was filled while joined to the patient."]]
+    },
+    "Prime pressed with the clamp shut": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "yes", "refused", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": []
+    },
+    "started with the line not joined, then joined before the dose": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "start", "join", "give", "press", "dose"],
+      "list": [["join", "The pump started with the line not joined."]]
+    },
+    "a dose on a line that was not joined, then one that was": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "start", "give", "press", "dose", "join", "skip", "press", "dose", "waits"],
+      "list": [["join", "The pump started with the line not joined."]]
+    },
+    "a dose on a line that was not joined, and left at that": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "start", "give", "press", "dose"],
+      "list": [["join", "The pump started with the line not joined."]]
+    },
+    "the clamp closed again before the dose, until the alarm, then opened": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "clampShut", "start", "give", "press", "alarm", "clampOpen", "dose"],
+      "list": [["clampOpen", "Alarm: the line is blocked, so the dose has paused."]]
+    },
+    "the clamp closed again, and left at the alarm": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "clampShut", "start", "give", "press", "alarm"],
+      "list": [["clampOpen", "Alarm: the line is blocked, so the dose has paused."]]
+    },
+    "the clamp closed again once the dose is in": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "clampShut"],
+      "list": [["clampOpen", "Open the clamp."]]
+    },
+    "finished while the dose goes in with the clamp closed": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "clampShut", "start", "give", "pressAndFinish"],
+      "list": [["clampOpen", "Open the clamp."]]
+    },
+    "finished while the dose goes in": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "pressAndFinish"],
+      "list": []
+    },
+    "one dose, then finished while a second goes in": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "skip", "pressAndFinish"],
+      "list": []
+    },
+    "the button pressed before the start, then all done well": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "give", "press", "refused", "start", "press", "dose"],
+      "list": [["run", "You tried to ask for a dose before starting the pump."]]
+    },
+    "the button pressed before the start, and left at that": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "give", "press"],
+      "list": [["run", "Press Yes to start the pump."], ["press", "Now act as the patient and press the button."]]
+    },
+    "two doses": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "skip", "press", "dose"],
+      "list": [["press", "You gave 2 doses."]]
+    },
+    "three doses": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "skip", "press", "dose", "skip", "press", "dose"],
+      "list": [["press", "You gave 3 doses."]]
+    },
+    "pressed again too soon": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "press", "says"],
+      "list": []
+    },
+    "unlocked while it runs, then locked again": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "keyIn", "unlock", "keyIn", "lock"],
+      "list": [["lock", "The cassette is unlocked while the pump runs."]]
+    },
+    "unlocked and unlatched while it runs": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "keyIn", "unlock", "clampShut", "latchOff"],
+      "list": [["lock", "The cassette is unlocked while the pump runs."], ["latch", "Alarm: the cassette came loose, so the pump has stopped."]]
+    },
+    "stopped and pressed, then taken off with the clamp closed": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "waits", "ask", "yes", "waits", "press", "refused", "clampShut", "keyIn", "unlock", "latchOff", "off"],
+      "list": []
+    },
+    "taken off with the line open": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "ask", "yes", "keyIn", "unlock", "latchOff", "off"],
+      "list": [["clampShut", "The line is open and the cassette is not latched."]]
+    },
+    "the dose stopped half way, then clamped and taken off": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "halfADose", "ask", "yes", "yes", "clampShut", "keyIn", "unlock", "latchOff", "off"],
+      "list": []
+    },
+    "the same, then help": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "halfADose", "ask", "yes", "yes", "clampShut", "keyIn", "unlock", "latchOff", "off", "stuck"],
+      "list": [["latch", "Hook the cassette under the pump."]]
+    },
+    "finished while the first dose goes in: it counts as given": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "pressAndGiven"],
+      "list": []
+    },
+    "the clamp opened again before the latch is closed": {
+      "run": ["clampShut", "hook", "push", "clampOpen", "latchOn", "keyIn", "lock", "review", "yes", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": [["clampShut", "The line is open and the cassette is not latched."]]
+    },
+    "the line taken off before the dose, then joined again": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "part", "press", "dose", "join"],
+      "list": [["join", "Join the line to the cannula."]]
+    },
+    "the line joined by its tube": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "tubeByHand", "start", "give", "press", "dose"],
+      "list": []
+    },
+    "the cassette let go high on the pump": {
+      "run": ["clampShut", "dropHigh", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": []
+    },
+    "the cassette let go just over the edge of the pump": {
+      "run": ["clampShut", "dropShort", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": []
+    },
+    "the cassette let go to one side of the pump": {
+      "run": ["clampShut", "dropBeside", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": []
+    },
+    "help with the clamp, then all done well": {
+      "run": ["stuck", "clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": [["clampShut", "Close the clamp on the line."]]
+    },
+    "help with the hooks, then all done well": {
+      "run": ["clampShut", "stuck", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose"],
+      "list": [["latch", "Hook the cassette under the pump."]]
+    },
+    "help after the dose says there is nothing left": {
+      "run": ["clampShut", "hook", "push", "latchOn", "keyIn", "lock", "review", "yes", "clampOpen", "yes", "no", "join", "start", "give", "press", "dose", "stuck"],
+      "list": []
+    }
+  }
+}
