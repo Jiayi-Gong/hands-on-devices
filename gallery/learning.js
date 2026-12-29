@@ -634,6 +634,7 @@ export function openBench({ heading, alt, least, turns = true, comfort = 1, floo
   // Every part glides to where the state says it is; whatever is under the finger is there at once.
   const put = (o, u, v, z = 0, rx = 0, more = {}) => goal.set(o, { u, v, z, rx, ry: 0, s: 1, sx: 1, ...more });
   stage.before.push((dt, step) => {
+    if (dev && laid !== `${stage.size()}`) sized();       // the strip can shut and open again between two pictures: the table was laid out while it was shut, and nobody is told of a size that came back
     let moving = false; const turn = table.turned ? Math.PI / 2 : 0; if (turnNow == null || calm) turnNow = turn; const dr = turn - turnNow; if (Math.abs(dr) > .001) { turnNow += dr * step; moving = true; } else turnNow = turn; rig.rotation.z = turnNow;
     goal.clear(); for (const o of gone) o.visible = true; gone.clear(); if ((B.apart && dev.pieces || dev.lay)(calm || dragging ? 1 : step) === true) moving = true; if (dev.inside) (cut ||= new Cut(stage)).show(B.inside ? dev.inside.cut() : []);       // hidden for one frame at a time, so a part comes back by itself
     for (const [o, g] of goal) {
