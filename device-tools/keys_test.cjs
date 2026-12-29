@@ -2,7 +2,8 @@
 //   node keys_test.cjs <out> [device folder ...]      two to four minutes for all. A picture of each loss goes in <out>. Needs playwright: set NODE_PATH to the folder that holds it (npm root -g)
 // The soft mist inhaler is left out unless it is named.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), [, , out, ...named] = process.argv, gallery = path.join(__dirname, '../gallery'); if (!out) { console.error('usage: node keys_test.cjs <out folder> [device folder ...]'); process.exit(2); } fs.mkdirSync(out, { recursive: true });
-const devices = named.length ? named : fs.readdirSync(gallery).filter(d => d !== 'soft-mist-inhaler-3d' && d !== 'bench-template' && fs.existsSync(path.join(gallery, d, 'demo.html'))), types = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp' }, MOST = 70;       // MOST: presses on one device
+const devices = named.length ? named : fs.readdirSync(gallery).filter(d => d !== 'bench-template' && fs.existsSync(path.join(gallery, d, 'demo.html'))), types = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp' }, MOST = 70;       // MOST: presses on one device
+if (!devices.length) { console.error('no device pages in ' + gallery); process.exit(2); }
 const srv = http.createServer((q, s) => fs.readFile(path.join(gallery, decodeURIComponent(q.url.split('?')[0])), (e, d) => { s.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(q.url)] || 'application/octet-stream' }); s.end(d); }));
 let bad = 0;
 const one = async (b, root, device) => {
