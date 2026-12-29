@@ -107,7 +107,7 @@ const host = (name, page = 'stand-in') => `<!doctype html><meta charset="utf-8">
 
 const WAYS = ['Guided tour', 'Try it without help'], RUN = ['Stuck? Show me', "I've finished"], NOT_YET = "That can't be done yet.";
 const fits = (id, tour) => !!id?.startsWith(tour) && !/[a-z]/i.test(id.charAt(tour.length));       // the rule by which a tour step's id belongs to a listed step: the same, or followed by something that is not a letter
-// Each case: [the frame's name, what it does, { size: only at this one, query, form: the form's address, moves: true for real movement }]
+// Each case: [the frame's name, what it does, { size: only at this one, query, form: the form's address (none unless given, whatever the page has), moves: true for real movement }]
 const PHONE = [375, 812], WIDE = [1440, 900], NARROW = [360, 740];
 const cases = {
   'not in the app: the page is as it is today': ['x', async t => {
@@ -210,6 +210,9 @@ const cases = {
     for (const id of ['ring', 'press', 'shake']) { await t.f.evaluate(k => __alone.showMe(k), id); q = await at(); t.say(`showMe('${id}') lands on it`, fits(q.id, id) && q.tour && !q.run, JSON.stringify(q)); } await t.f.evaluate(() => { __alone.begin(); __alone.showMe('press'); }); q = await at(); t.say('and in the middle of a run', fits(q.id, 'press') && q.tour && !q.run, JSON.stringify(q)); t.say('a caution shows again', await t.act('press').then(() => t.seen('.caution')).then(w => w.length === 1));
     await t.f.evaluate(() => __alone.showMe('ring')); await t.press('Next'); t.is('to do the last step alone is not to finish the tour', [await t.f.evaluate(() => T.B.tour.q), await t.got()], [null, ['alone']]); await t.press('Tidy up'); for (let k = 0; k < 4; k++) await t.press('Next'); t.is('to go through it from there is', await t.got(), ['alone', 'tour']);
   }, { size: PHONE }],
+  'begun again at once: the table is laid out for the room it has': ['hands-on', async t => {
+    await t.press('Try it without help'); const [was, is] = await t.f.evaluate(async () => { const st = T.B.stage, whole = () => JSON.stringify([st.whole, st.inset]), wait = () => new Promise(r => setTimeout(r, 1000)); await __alone.finish(); await __alone.begin(); await wait(); const was = whole(); st.sized(); await wait(); return [was, whole()]; }); t.is('laying it out once more changes nothing', was, is);
+  }],
   'stopped before the end': ['hands-on', async t => {
     await t.press('Try it without help'); await t.press("I've finished"); await t.sheet(); t.is('it says so, and lists every step left', [(await t.seen('dialog h2,dialog h2 + .x + p')), (await t.list()).map(q => q[0])], [['Look at these again', 'You stopped before the end.'], ['Shake the inhaler.', 'Press the canister once.', 'Turn the ring back.']]); t.is('no message', await t.got(), []); t.is('no feedback link while the form has no address', await t.seen('dialog a'), []); await t.p.keyboard.press('Escape');
     const now = () => { const e = document.activeElement; return { list: document.querySelector('dialog')?.checkVisibility() ? 'open' : 'gone', focus: e.id || `${e.tagName} ${e.textContent.trim().slice(0, 30)}` }; }; await t.f.waitForFunction(() => !document.querySelector('dialog')?.checkVisibility() && document.activeElement.id === 'strip-toggle', null, { timeout: 5000 }).catch(() => {}); t.is('Escape closes it, and the focus stays on the page', await t.f.evaluate(now), { list: 'gone', focus: 'strip-toggle' });
@@ -296,8 +299,8 @@ const gallery = path.join(__dirname, '../gallery'), site = async (out, work) => 
 };
 const benchForm = out => site(out, async (root, b) => {
   const todo = Object.entries(cases).flatMap(([name, [frame, go, more = {}]]) => (more.size ? [more.size] : [PHONE, WIDE]).map(size => ({ name, frame, go, size, ...more, size })));
-  const one = async ({ name, frame, go, size, query = '', form, moves }) => {
-    const wide = size[0] > 1000, c = await b.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: !wide, isMobile: !wide, reducedMotion: moves ? 'no-preference' : 'reduce' }), p = await c.newPage(), wrong = [], asked = []; p.setDefaultTimeout(8000); if (form) await p.route('**/alone.js', r => { const was = fs.readFileSync(path.join(gallery, 'alone.js'), 'utf8'), body = was.replace(/FORM = '[^']*'/, `FORM = '${form}'`); if (body === was) wrong.push('alone.js no longer has a FORM to fill in'); return r.fulfill({ contentType: 'text/javascript', body }); });
+  const one = async ({ name, frame, go, size, query = '', form = '', moves }) => {
+    const wide = size[0] > 1000, c = await b.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: !wide, isMobile: !wide, reducedMotion: moves ? 'no-preference' : 'reduce' }), p = await c.newPage(), wrong = [], asked = []; p.setDefaultTimeout(8000); await p.route('**/alone.js', r => { const was = fs.readFileSync(path.join(gallery, 'alone.js'), 'utf8'), body = was.replace(/FORM = '[^']*'/, `FORM = '${form}'`); if (form && body === was) wrong.push('alone.js no longer has a FORM to fill in'); return r.fulfill({ contentType: 'text/javascript', body }); });
     p.on('pageerror', e => wrong.push(`an error on the page: ${String(e).slice(0, 200)}`)); p.on('request', q => asked.push(new URL(q.url()).pathname)); const say = (what, ok, more = '') => { if (!ok) wrong.push(`${what}${more && `: ${more}`}`); };
     try {
       await p.goto(`${root}/host/${encodeURIComponent(frame)}${query}`); const f = await (await p.waitForSelector('iframe')).contentFrame(); await f.waitForFunction('window.__ready', null, { timeout: 40000 }); await p.waitForTimeout(300);

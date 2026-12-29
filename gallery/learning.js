@@ -634,6 +634,7 @@ export function openBench({ heading, alt, least, turns = true, comfort = 1, floo
   // Every part glides to where the state says it is; whatever is under the finger is there at once.
   const put = (o, u, v, z = 0, rx = 0, more = {}) => goal.set(o, { u, v, z, rx, ry: 0, s: 1, sx: 1, ...more });
   stage.before.push((dt, step) => {
+    if (dev && laid !== `${stage.size()}`) sized();       // the strip can shut and open again between two pictures: the table was laid out while it was shut, and nobody is told of a size that came back
     let moving = false; const turn = table.turned ? Math.PI / 2 : 0; if (turnNow == null || calm) turnNow = turn; const dr = turn - turnNow; if (Math.abs(dr) > .001) { turnNow += dr * step; moving = true; } else turnNow = turn; rig.rotation.z = turnNow;
     goal.clear(); for (const o of gone) o.visible = true; gone.clear(); if ((B.apart && dev.pieces || dev.lay)(calm || dragging ? 1 : step) === true) moving = true; if (dev.inside) (cut ||= new Cut(stage)).show(B.inside ? dev.inside.cut() : []);       // hidden for one frame at a time, so a part comes back by itself
     for (const [o, g] of goal) {
@@ -646,7 +647,7 @@ export function openBench({ heading, alt, least, turns = true, comfort = 1, floo
   const world = (u, v, z = 0) => rig.localToWorld(new THREE.Vector3(u, v, z)), across = (x, y) => { const c = Math.cos(turnNow), k = Math.sin(turnNow); return [x * c + y * k, -x * k + y * c]; };       // a movement on the screen, along and across the device
   // A loose thing is at home, or where the student put it (share), or in a free place near the one it would like.
   const home = (o, to) => { o.share = null; [o.u, o.v] = to; };
-  const settle = (o, near, waiting = new Set()) => { const all = dev.loose(), me = all.find(q => q.it === o), taken = dev.ground?.() || []; for (const q of all) if (q !== me && !waiting.has(q.it)) for (const f of [q.foot, q.words]) if (f) taken.push(lies([q.it.u, q.it.v], f)); home(o, table.free(near || me.near, me.foot, taken, me.words)); };
+  const settle = (o, near, waiting = new Set()) => { const all = dev.loose(), me = all.find(q => q.it === o), taken = dev.ground?.() || []; if (late) return home(o, near || me.near); for (const q of all) if (q !== me && !waiting.has(q.it)) for (const f of [q.foot, q.words]) if (f) taken.push(lies([q.it.u, q.it.v], f)); home(o, table.free(near || me.near, me.foot, taken, me.words)); };
   // What stands on the table can still reach up under the row of buttons on a very small screen. Then the table starts that much lower. In the same way it ends a little higher when a part would be cut off by the foot of the screen; one that runs far off the screen is meant to. Looked at once for each size, and again after Tidy up, at rest and with the whole table in view.
   const lower = new Map(); let laid = '';       // laid: the size that the table was last laid out for; a picture can be drawn at a new size just before that
   const headroom = () => {
@@ -695,7 +696,7 @@ export function openBench({ heading, alt, least, turns = true, comfort = 1, floo
   //   way    the places it goes to, in px from there: [x, y], or [x, y, ms] to take that long over it; or what gives one, told where the finger came down. That may wait for something with the finger still down, and give nothing. way may also be a function that gives them all
   //   rest   how many ms it lies still first.   steps: in how many moves it goes to each place.   soon: do not wait for the picture to be still, for a page that draws all the time
   const px = ([u, v, z = 0]) => stage.spot(world(u, v, z)), picture = () => new Promise(requestAnimationFrame), finger = async (id, at, way = [], { rest = 0, steps = 8, soon = false } = {}) => {
-    await settled(() => true, soon); redraw(); for (let n = 0; n < 3; n = stage.moving || !soon && stage.queued ? 0 : n + 1) await picture();       // the marks are worked out for what lies there now
+    await settled(() => true, soon); redraw(); for (let n = 0; n < 3; n = stage.moving || laid !== `${stage.size()}` || !soon && stage.queued ? 0 : n + 1) await picture();       // the marks are worked out for what lies there now
     const r = canvas.getBoundingClientRect(), from = at(), hit = stage.hit(from[0] + r.left, from[1] + r.top)?.id, send = (type, [x, y]) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', clientX: from[0] + r.left + x, clientY: from[1] + r.top + y })); if (hit !== id) throw new Error(`the finger would come down on ${hit}, not on ${id}`);
     let was = [0, 0]; const all = way.call ? way() : way; send('pointerdown', was); if (rest) await new Promise(q => setTimeout(q, rest));
     for (const go of all) {
